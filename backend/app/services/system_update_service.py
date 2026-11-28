@@ -13,6 +13,7 @@ import io
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import zipfile
@@ -62,6 +63,16 @@ def read_current_version(root: Optional[Path] = None) -> Tuple[str, int]:
         try:
             data = json.loads(vfile.read_text(encoding="utf-8"))
             return str(data.get("versionName") or "0.0.0"), int(data.get("versionCode") or 0)
+        except Exception:
+            pass
+    # Fallback: read FastAPI app version from backend/app/main.py if version.json is absent
+    main_py = base / "backend" / "app" / "main.py"
+    if main_py.is_file():
+        try:
+            txt = main_py.read_text(encoding="utf-8", errors="ignore")
+            m = re.search(r'version\s*=\s*["\'](\d+\.\d+\.\d+)["\']', txt)
+            if m:
+                return m.group(1), 0
         except Exception:
             pass
     return "0.0.0", 0
@@ -143,7 +154,10 @@ async def check_ota_server_update(
     latest_build = int(data.get("version_code") or 0)
     update_available = False
     if has_pkg:
-        if latest_build > cur_build or _parse_semver(latest_ver) > _parse_semver(cur_ver):
+        if cur_build > 0:
+            if latest_build > cur_build or _parse_semver(latest_ver) > _parse_semver(cur_ver):
+                update_available = True
+        elif _parse_semver(latest_ver) > _parse_semver(cur_ver):
             update_available = True
 
     return {

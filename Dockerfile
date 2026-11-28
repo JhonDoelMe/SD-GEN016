@@ -54,6 +54,7 @@ COPY backend /app/backend
 COPY frontend /app/frontend
 COPY alembic.ini /app/alembic.ini
 COPY .env.example /app/.env.example
+COPY version.json /app/version.json
 
 # Restrict permissions: source code is read-only (755), uploads/backups/data are writable (INF-14)
 RUN mkdir -p /app/uploads /app/backups /app/data && \
