@@ -647,16 +647,28 @@ def _parse_minfin_fuel_html(html: str, provider: str = "wog") -> Optional[Tuple[
             continue
         cells = []
         for c in raw_cells:
-            clean = c.replace("&shy;", "").replace("\u00ad", "")
+            clean = c.replace("&shy;", "").replace("\u00ad", "").replace("&nbsp;", " ")
             clean = re.sub(r"<[^>]+>", " ", clean)
             cells.append(" ".join(clean.split()))
         label = cells[0]
-        price_str = cells[1]
-        pm = re.match(r"^(\d{2,3})[.,](\d{2})$", price_str)
-        if not pm:
+        if not label:
             continue
-        val = round(float(f"{pm.group(1)}.{pm.group(2)}"), 2)
-        if not (10.0 <= val <= 300.0):
+        # Live Minfin HTML includes an empty spacer <td></td> between fuel name (cells[0])
+        # and price (cells[2]); scan cells[1:] for the first valid numeric price cell.
+        val = None
+        for cell in cells[1:]:
+            if not cell:
+                continue
+            pm = re.match(r"^(\d{2,3})[.,](\d{2})$", cell)
+            if pm:
+                cand = round(float(f"{pm.group(1)}.{pm.group(2)}"), 2)
+                if 10.0 <= cand <= 300.0:
+                    val = cand
+                    break
+            else:
+                # Non-empty non-price cell before price (e.g. header row) — keep scanning only empty spacers
+                break
+        if val is None:
             continue
         lu = label.upper()
         # Only take the top summary table rows (skip regional rows like "Київська", "Дніпропетровська")
@@ -705,7 +717,7 @@ def _parse_minfin_fuel_html(html: str, provider: str = "wog") -> Optional[Tuple[
     return base_prices, lineup
 
 
-async def fetch_wog_fuel_prices_online(timeout: float = 6.0) -> Tuple[Dict[str, float], list, str, bool]:
+async def fetch_wog_fuel_prices_online(timeout: float = 10.0) -> Tuple[Dict[str, float], list, str, bool]:
     """
     Парсить офіційні актуальні ціни на пальне АЗК WOG:
     1) Основне джерело: https://wog.ua/ua/fuels/
@@ -747,7 +759,7 @@ async def fetch_wog_fuel_prices_online(timeout: float = 6.0) -> Tuple[Dict[str, 
     return dict(DEFAULT_INTERNET_PRICES), list(DEFAULT_WOG_LINEUP), "АЗК WOG (резервний кеш)", False
 
 
-async def fetch_okko_fuel_prices_online(timeout: float = 6.0) -> Tuple[Dict[str, float], list, str, bool]:
+async def fetch_okko_fuel_prices_online(timeout: float = 10.0) -> Tuple[Dict[str, float], list, str, bool]:
     """
     Парсить офіційні актуальні ціни на пальне АЗК OKKO:
     1) Основне джерело: https://www.okko.ua/fuels

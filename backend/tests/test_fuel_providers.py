@@ -227,13 +227,15 @@ def test_is_fuel_prices_stale():
 
 
 def test_parse_minfin_wog_secondary_live_source():
+    # Matches exact live index.minfin.com.ua DOM with empty spacer <td></td> in column 1
     html = """
     <table>
-      <tr><td>Бензин А-95 Mustang</td><td>87,90</td><td>0.00</td></tr>
-      <tr><td>Бензин А-95 Євро 5</td><td>84,90</td><td>0.00</td></tr>
-      <tr><td>Дизельне паливо Євро 5</td><td>99,99</td><td>0.00</td></tr>
-      <tr><td>Газ авто&shy;мобільний</td><td>62,90</td><td>0.00</td></tr>
-      <tr><td>Дніпро&shy;петровська</td><td>87,90</td><td>84,90</td></tr>
+      <tr><th>Вид палива</th><th></th><th>Ціна (грн.)</th></tr>
+      <tr><td>Бензин А-95 Mustang</td><td></td><td>87,90</td><td>0.00</td><td>0%</td></tr>
+      <tr><td>Бензин А-95 Євро 5</td><td></td><td>84,90</td><td>0.00</td><td>0%</td></tr>
+      <tr><td>Дизельне паливо Євро 5</td><td></td><td>99,99</td><td>0.00</td><td>0%</td></tr>
+      <tr><td>Газ авто&shy;мобільний</td><td></td><td>62,90</td><td>0.00</td><td>0%</td></tr>
+      <tr><td>Дніпро&shy;петровська</td><td>87,90</td><td>84,90</td><td></td><td>99,99</td><td>62,90</td></tr>
     </table>
     """
     parsed = _parse_minfin_fuel_html(html, provider="wog")
@@ -242,6 +244,26 @@ def test_parse_minfin_wog_secondary_live_source():
     assert prices["А-95 Mustang"] == 87.90
     assert prices["А-95"] == 84.90
     assert prices["ДП"] == 99.99
+    assert prices["ГАЗ"] == 62.90
+    assert len(lineup) == 4
+
+
+def test_parse_minfin_okko_with_spacer_column():
+    html = """
+    <table>
+      <tr><th>Вид палива</th><th></th><th>Ціна (грн.)</th></tr>
+      <tr><td>Бензин А-95 Pulls</td><td></td><td>87,90</td><td>0.00</td><td>0%</td></tr>
+      <tr><td>Бензин А-95 Євро</td><td></td><td>84,90</td><td>0.00</td><td>0%</td></tr>
+      <tr><td>Дизельне паливо Євро</td><td></td><td>99,90</td><td>0.00</td><td>0%</td></tr>
+      <tr><td>Газ автомобільний</td><td></td><td>62,90</td><td>0.00</td><td>0%</td></tr>
+    </table>
+    """
+    parsed = _parse_minfin_fuel_html(html, provider="okko")
+    assert parsed is not None
+    prices, lineup = parsed
+    assert prices["А-95 Pulls"] == 87.90
+    assert prices["А-95"] == 84.90
+    assert prices["ДП"] == 99.90
     assert prices["ГАЗ"] == 62.90
     assert len(lineup) == 4
 
