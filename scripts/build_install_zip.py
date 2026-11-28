@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """
-Build a clean, Zero-.env ready-to-install distribution ZIP archive (`dist/sd-gen016-v<version>-install.zip`)
-plus SHA-256 checksum file (`*.sha256`), strictly excluding secrets, local DBs, build caches, and git metadata.
+Build a lean, clean, Zero-.env ready-to-install server/hosting distribution ZIP archive
+(`dist/sd-gen016-v<version>-install.zip`) plus SHA-256 checksum file (`*.sha256`).
+
+Uses a strict ALLOWLIST containing ONLY the files required to install and run SD-GEN016
+on Shared Hosting (Python/ASGI/Uvicorn) or VPS (Docker Compose) — strictly excluding
+Android/Capacitor, OTA server, dev/release scripts, tests, AI agent instructions,
+CI/git metadata, secrets, local DBs, and build caches.
 """
 
 from __future__ import annotations
@@ -13,39 +18,40 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 
-EXCLUDED_DIRS = {
-    ".git",
-    ".pytest_cache",
-    "__pycache__",
-    ".venv",
-    "venv",
-    "env",
-    "node_modules",
-    "dist",
-    "build-apk",
-    "data",
-    "htmlcov",
-    ".gradle",
-    "captures",
-}
-
-EXCLUDED_PATH_PREFIXES = (
-    "android/build/",
-    "android/.gradle/",
-    "android/app/build/",
-    "ota-server/data/",
-    "uploads/",
-    "backups/",
-    "docker/ssl/",
-    "docker/ssl-fallback/",
-    "docker/firebase/",
+# Directories whose runtime files are included recursively
+ALLOWED_DIR_PREFIXES = (
+    "backend/app/",
+    "backend/alembic/",
+    "frontend/",
 )
 
-KEEP_PLACEHOLDERS = {
-    "uploads/.gitkeep",
-    "backups/.gitkeep",
+# Exact top-level and config files needed for Shared Hosting / VPS Docker deployment
+ALLOWED_EXACT_FILES = {
+    "backend/requirements.txt",
+    "alembic.ini",
+    "Dockerfile",
+    "docker-compose.yml",
+    ".dockerignore",
+    ".env.example",
+    "docker/nginx.conf",
     "docker/ssl/.gitkeep",
     "docker/ssl-fallback/.gitkeep",
+    "docker/firebase/.gitkeep",
+    "uploads/.gitkeep",
+    "backups/.gitkeep",
+    "version.json",
+    "LICENSE",
+    "docs/DEPLOYMENT_VPS.md",
+    "docs/USER_AND_ADMIN_MANUAL.md",
+}
+
+# Defensive exclusions even inside allowed directories
+EXCLUDED_DIR_PARTS = {
+    "__pycache__",
+    ".pytest_cache",
+    ".git",
+    "node_modules",
+    "tests",
 }
 
 EXCLUDED_FILENAMES = {
@@ -75,27 +81,28 @@ EXCLUDED_SUFFIXES = (
 
 
 def should_include(rel_posix: str) -> bool:
-    if rel_posix in KEEP_PLACEHOLDERS:
-        return True
+    """Return True strictly if `rel_posix` belongs to the minimal server/hosting allowlist."""
+    rel_posix = rel_posix.lstrip("/")
+    if not rel_posix:
+        return False
 
     parts = rel_posix.split("/")
-    if any(part in EXCLUDED_DIRS for part in parts):
-        return False
-
     name = parts[-1]
-    if name in EXCLUDED_FILENAMES or name.startswith("local_") or name.startswith("deploy_local."):
+
+    # Always reject forbidden dirs, secrets, caches, or artifacts
+    if any(part in EXCLUDED_DIR_PARTS for part in parts[:-1]):
         return False
-    if rel_posix.startswith("scripts/local_"):
+    if name in EXCLUDED_FILENAMES or name.startswith("local_") or name.startswith("deploy_local."):
         return False
     if "firebase-adminsdk" in name.lower() and name.endswith(".json"):
         return False
-    if any(rel_posix.startswith(prefix) for prefix in EXCLUDED_PATH_PREFIXES):
-        return False
-    if rel_posix.startswith("ota-server/") and name == ".env":
-        return False
     if name.lower().endswith(EXCLUDED_SUFFIXES):
         return False
-    return True
+
+    if rel_posix in ALLOWED_EXACT_FILES:
+        return True
+
+    return any(rel_posix.startswith(prefix) for prefix in ALLOWED_DIR_PREFIXES)
 
 
 def build_zip() -> Path:
