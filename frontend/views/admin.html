@@ -1044,10 +1044,14 @@
             <div id="srvUpdateOtaResult" style="display: none; padding: 0.75rem 0.9rem; border-radius: 8px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.03); font-size: 0.84rem; margin-bottom: 0.9rem;"></div>
 
             <div id="srvUpdateSharedUploadBox" style="display: none; border-top: 1px solid var(--border-color); padding-top: 0.85rem; margin-top: 0.5rem;">
-              <label class="smtp-field-label" for="srvUpdateZipFile">Ручне оновлення з пакету (<code>sd-gen016-v*-install.zip</code>)</label>
-              <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-top: 0.35rem;">
-                <input type="file" id="srvUpdateZipFile" accept=".zip" style="font-size: 0.84rem; max-width: 320px;">
-                <button type="button" class="btn-secondary" style="width: auto;" onclick="applySystemUpdateFromZip(this)">
+              <label class="smtp-field-label">Ручне оновлення з пакету (<code>sd-gen016-v*-install.zip</code>)</label>
+              <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-top: 0.45rem;">
+                <label class="btn-action" style="padding: 0.48rem 0.95rem; min-height: auto; flex-direction: row; cursor: pointer;">
+                  <span>📂 Обрати ZIP-файл</span>
+                  <input type="file" id="srvUpdateZipFile" accept=".zip,application/zip" style="display: none;" onchange="handleSystemUpdateZipSelect(this)">
+                </label>
+                <span id="srvUpdateZipFileName" style="font-size: 0.82rem; color: var(--text-muted); padding: 0.38rem 0.75rem; border-radius: 8px; border: 1px dashed var(--border-color); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Файл не обрано</span>
+                <button type="button" id="btnInstallUpdateZip" class="btn-primary" style="width: auto;" onclick="applySystemUpdateFromZip(this)">
                   📦 Встановити з ZIP-файлу
                 </button>
               </div>

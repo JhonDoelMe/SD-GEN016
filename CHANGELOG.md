@@ -5,6 +5,19 @@
 
 ---
 
+## [v6.1.1] — 2026-11-28
+### 🛠️ Пріоритет Web-OTA на Android, чистий офлайн-режим (SQLite без «Failed to fetch») та естетичний вибір ZIP в адмінці
+- **Android Web-OTA без нав'язливих запитів APK ([`ota-updater.js`](frontend/js/ota-updater.js))**:
+  - Прибрано показ вікна завантаження нового APK для необов'язкових (`nativeOptional`) нативних оновлень, коли встановлена версія APK підтримує Web-OTA (`native_update_required === false`). Користувачі на старіших APK (у межах `min_native_code`) оновлюються тихо «по повітрю» без пропозиції перевстановлювати APK; запит APK з'являється лише при обов'язковому оновленні нативного шару.
+  - При ручній перевірці оновлень додано відображення активного Web-OTA білду `(Web #N)`.
+- **Офлайн-режим на Android (SQLite) та усунення спаму «Failed to fetch» ([`offline-queue.js`](frontend/js/offline-queue.js), [`core.js`](frontend/js/core.js))**:
+  - Банер офлайн-режиму, підказка пігулки у шапці та модалка черги тепер коректно визначають нативний плагін `OfflineSync` і показують **SQLite** у Android-додатку (замість хардкоду `IndexedDB`, який залишено для Web/PWA).
+  - Додано нормалізацію ключів офлайн-кешу (`normalizeCacheKey` — відкидає `_t`, `force`, `force_refresh`), завдяки чому запити графіка YASNO (`/facilities/{id}/outage-schedule?_t=...`) та інші віджети миттєво знаходяться в кеші. Розширено перелік кешованих ендпоінтів (`/notifications/feed`, `/measurement/status`, `/measurements`).
+  - Для `GET`-запитів у стані `!navigator.onLine` дані повертаються з кешу миттєво без очікування мережевого таймауту; при відсутності кешу сирі браузерні повідомлення (`Failed to fetch` / `NetworkError` / `Load failed`) замінюються на зрозуміле українське повідомлення, а фонові офлайн-`GET` помилки більше не спамлять червоними тостами поверх банера.
+- **Адмін-панель — естетичний вибір ZIP-пакету та виправлення `FormData` ([`admin.html`](frontend/views/admin.html), [`admin.js`](frontend/js/admin.js), [`core.js`](frontend/js/core.js))**:
+  - Сирий системний `<input type="file">` у блоці **«🔄 Оновлення системи (OTA / ZIP-пакет)»** замінено на стилізовану кнопку `📂 Обрати ZIP-файл`, акуратну плашку з назвою/розміром обраного архіву та кнопку `📦 Встановити з ZIP-файлу`.
+  - У `api()` ([`core.js`](frontend/js/core.js)) виправлено передачу `FormData` (не підставляється `Content-Type: application/json`, щоб коректно формувався `multipart/form-data` boundary при завантаженні ZIP).
+
 ## [v6.1.0] — 2026-11-28
 ### 🔄 Автовизначення середовища, Самооновлення Shared Hosting (OTA / ZIP / `update.py`) та Очищений інстал-пакет
 - **Сервіс самооновлення системи ([`system_update_service.py`](backend/app/services/system_update_service.py), [`system.py`](backend/app/api/v1/system.py), [`admin.html`](frontend/views/admin.html), [`admin.js`](frontend/js/admin.js))**:

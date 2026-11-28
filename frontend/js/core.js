@@ -588,15 +588,28 @@ function extractErrorMessage(data, fallback) {
   return fallback;
 }
 
-// API Helper (with IndexedDB Read Cache & Offline Mutation Queue)
+// API Helper (with Read Cache & Offline Mutation Queue: SQLite on Android / IndexedDB on Web)
 async function api(endpoint, options = {}) {
   const { offlineMeta, suppressToast, timeoutMs, headers: optHeaders, ...fetchOpts } = options;
-  const headers = { 'Content-Type': 'application/json', ...(optHeaders || {}) };
+  const isFormData = typeof FormData !== 'undefined' && fetchOpts.body instanceof FormData;
+  const headers = isFormData
+    ? { ...(optHeaders || {}) }
+    : { 'Content-Type': 'application/json', ...(optHeaders || {}) };
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
   const method = (fetchOpts.method || 'GET').toUpperCase();
+  const oqPre = typeof window.OfflineQueue === 'object' ? window.OfflineQueue : null;
+
+  if (method === 'GET' && !navigator.onLine && oqPre && oqPre.shouldCacheEndpoint(endpoint)) {
+    const cached = await oqPre.cacheGet(endpoint);
+    if (cached && cached.data !== undefined && cached.data !== null) {
+      oqPre.setOfflineMode(true, cached.updated_at);
+      return cached.data;
+    }
+  }
+
   let parsedBody = null;
   let idempotencyKey = null;
 
@@ -686,23 +699,28 @@ async function api(endpoint, options = {}) {
       err = timeoutErr;
     }
     const oq = typeof window.OfflineQueue === 'object' ? window.OfflineQueue : null;
-    if (!err.isAuthError && oq && oq.isNetworkFailure(err, err?.httpStatus)) {
+    const rawMsg = String(err?.message || '');
+    const isRawNetMsg = /^(failed to fetch|load failed|networkerror|the internet connection appears to be offline)/i.test(rawMsg);
+    if (!err.isAuthError && ((oq && oq.isNetworkFailure(err, err?.httpStatus)) || !navigator.onLine || isRawNetMsg)) {
       err.isOffline = true;
-      if (method === 'GET' && oq.shouldCacheEndpoint(endpoint)) {
+      if (!rawMsg || isRawNetMsg) {
+        err.message = 'Немає з\'єднання із сервером (офлайн-режим)';
+      }
+      if (oq && method === 'GET' && oq.shouldCacheEndpoint(endpoint)) {
         const cached = await oq.cacheGet(endpoint);
         if (cached && cached.data !== undefined && cached.data !== null) {
           oq.setOfflineMode(true, cached.updated_at);
           return cached.data;
         }
       }
-      if (method !== 'GET' && offlineMeta && parsedBody) {
+      if (oq && method !== 'GET' && offlineMeta && parsedBody) {
         const qItem = await oq.enqueueMutation(endpoint, method, parsedBody, offlineMeta, idempotencyKey);
         return { _queuedOffline: true, queueItem: qItem };
       }
-      oq.setOfflineMode(true);
+      oq?.setOfflineMode(true);
     }
 
-    if (!suppressToast) {
+    if (!suppressToast && !(err.isOffline && method === 'GET')) {
       showToast(err.message, 'error');
     }
     throw err;

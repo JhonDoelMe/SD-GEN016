@@ -344,8 +344,9 @@
       const nativeInfo = manifest?.native || {};
       const nativeRequired = Boolean(manifest?.native_update_required || nativeInfo.force_update);
       const webAvailable = Boolean(manifest?.web_update_available);
-      const nativeOptional = Boolean(nativeInfo.update_available && !nativeRequired);
 
+      // Web-OTA priority: if the installed APK still satisfies min_native_code,
+      // stay on Web-OTA and never nag users to download/reinstall a newer APK.
       let targetMode = null;
       let mandatory = false;
       if (nativeRequired) {
@@ -354,9 +355,6 @@
       } else if (webAvailable) {
         targetMode = 'web';
         mandatory = Boolean(manifest.web_force_update);
-      } else if (nativeOptional) {
-        targetMode = 'native';
-        mandatory = false;
       }
 
       if (targetMode) {
@@ -370,7 +368,10 @@
           await showUpdateModal(currentAppInfo, manifest, targetMode);
         }
       } else if (manual && typeof window.showToast === 'function') {
-        window.showToast(`У вас актуальна версія v${currentAppInfo.versionName}`);
+        const suffix = (currentAppInfo.isWebOtaActive && webBuild > nativeCode)
+          ? ` (Web #${webBuild})`
+          : '';
+        window.showToast(`У вас актуальна версія v${currentAppInfo.versionName}${suffix}`);
       }
 
       return manifest;

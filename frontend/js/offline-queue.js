@@ -77,9 +77,27 @@
     } catch (_) {}
   }
 
+  function normalizeCacheKey(endpoint) {
+    const raw = String(endpoint || '');
+    const qIdx = raw.indexOf('?');
+    if (qIdx < 0) return raw;
+    const base = raw.slice(0, qIdx);
+    const qs = raw.slice(qIdx + 1);
+    try {
+      const params = new URLSearchParams(qs);
+      params.delete('_t');
+      params.delete('force');
+      params.delete('force_refresh');
+      const cleaned = params.toString();
+      return cleaned ? `${base}?${cleaned}` : base;
+    } catch (_) {
+      return raw;
+    }
+  }
+
   async function cachePut(key, data) {
     if (!key) return;
-    const rec = { key: String(key), data, updated_at: new Date().toISOString() };
+    const rec = { key: normalizeCacheKey(key), data, updated_at: new Date().toISOString() };
     const db = await _openDb();
     if (!db) {
       const map = _readFallbackMap(FALLBACK_CACHE_KEY, {});
@@ -101,7 +119,7 @@
 
   async function cacheGet(key) {
     if (!key) return null;
-    const strKey = String(key);
+    const strKey = normalizeCacheKey(key);
     const db = await _openDb();
     if (!db) {
       const map = _readFallbackMap(FALLBACK_CACHE_KEY, {});
@@ -282,6 +300,9 @@
     '/maintenance/schedule',
     '/maintenance/records',
     '/faults',
+    '/measurements',
+    '/measurement/status',
+    '/notifications/feed',
     '/system/status',
     '/system/fuel-prices',
   ];
@@ -561,6 +582,7 @@
     const pendingCount = rows.filter((r) => r.status === 'pending' || r.status === 'syncing').length;
     const conflictCount = rows.filter((r) => r.status === 'conflict').length;
     const isOnline = navigator.onLine && !_isOfflineMode;
+    const isNativeSql = Boolean(_getNativeSync());
 
     const pill = document.getElementById('headerOfflineSyncBadge');
     const pillIcon = document.getElementById('offlinePillIcon');
@@ -577,18 +599,22 @@
         pill.classList.add('pill-sync-pending');
         pillIcon.innerText = '🔄';
         pillText.innerText = isOnline ? `Черга (${pendingCount})` : `Офлайн (${pendingCount})`;
-        pill.title = `В офлайн-черзі: ${pendingCount} операцій. Натисніть для перегляду.`;
+        pill.title = `В офлайн-черзі (${isNativeSql ? 'SQLite' : 'IndexedDB'}): ${pendingCount} операцій. Натисніть для перегляду.`;
       } else if (!isOnline) {
         pill.classList.add('pill-sync-offline');
         pillIcon.innerHTML = WIFI_OFFLINE_SVG;
         const tStr = _lastOfflineCacheTime ? ` ${_formatShortTime(_lastOfflineCacheTime)}` : '';
         pillText.innerText = `Офлайн${tStr}`;
-        pill.title = 'Відсутнє з\'єднання з сервером. Дані з локального кешу PWA.';
+        pill.title = isNativeSql
+          ? 'Відсутнє з\'єднання з сервером. Дані з локального кешу, операції зберігаються в SQLite.'
+          : 'Відсутнє з\'єднання з сервером. Дані з локального кешу PWA.';
       } else {
         pill.classList.add('pill-sync-online');
         pillIcon.innerHTML = WIFI_ONLINE_SVG;
         pillText.innerText = 'Онлайн';
-        pill.title = 'З\'єднання активне. Натисніть, щоб відкрити статус черги PWA.';
+        pill.title = isNativeSql
+          ? 'З\'єднання активне. Натисніть, щоб відкрити статус локальної SQLite-черги.'
+          : 'З\'єднання активне. Натисніть, щоб відкрити статус черги PWA.';
       }
     }
     if (typeof window.syncHeaderTray === 'function') {
@@ -605,7 +631,13 @@
         banner.style.display = 'flex';
         banner.className = 'offline-sync-banner ' + (conflictCount > 0 ? 'banner-conflict' : (!isOnline ? 'banner-offline' : 'banner-pending'));
         const parts = [];
-        if (!isOnline) parts.push('🟠 <b>Офлайн-режим:</b> нові операції зберігаються локально в IndexedDB.');
+        if (!isOnline) {
+          parts.push(
+            isNativeSql
+              ? '🟠 <b>Офлайн-режим:</b> нові операції зберігаються локально в SQLite.'
+              : '🟠 <b>Офлайн-режим:</b> нові операції зберігаються локально в IndexedDB.'
+          );
+        }
         if (pendingCount > 0) parts.push(`⏳ Очікують відправки: <b>${pendingCount}</b>.`);
         if (conflictCount > 0) parts.push(`⚠️ Потребують вирішення вручну: <b>${conflictCount}</b>.`);
         bannerMsg.innerHTML = parts.join(' ');
@@ -1013,11 +1045,12 @@
     const pendingCnt = rows.filter((r) => r.status === 'pending' || r.status === 'syncing').length;
     const conflictCnt = rows.filter((r) => r.status === 'conflict').length;
     const isOnline = navigator.onLine && !_isOfflineMode;
+    const isNativeSql = Boolean(_getNativeSync());
 
     if (summaryEl) {
       summaryEl.innerHTML = `
         <div class="oq-stat-tile">
-          <span class="oq-stat-label">Зв'язок</span>
+          <span class="oq-stat-label">Зв'язок · ${isNativeSql ? 'SQLite' : 'IndexedDB'}</span>
           <span class="oq-stat-val" style="color:${isOnline ? '#4ade80' : '#fb923c'};">${isOnline ? '● Онлайн' : '● Офлайн'}</span>
         </div>
         <div class="oq-stat-tile">
@@ -1398,8 +1431,10 @@
   window.OfflineQueue = {
     init,
     createIdempotencyKey,
+    normalizeCacheKey,
     shouldCacheEndpoint,
     isNetworkFailure,
+    isNativeStorage: () => Boolean(_getNativeSync()),
     cachePut,
     cacheGet,
     enqueueMutation,

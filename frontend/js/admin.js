@@ -2460,6 +2460,24 @@ window.applySystemUpdateFromOta = async function (btnEl = null) {
   }
 };
 
+window.handleSystemUpdateZipSelect = function (inputEl) {
+  const nameEl = document.getElementById('srvUpdateZipFileName');
+  if (!nameEl) return;
+  const file = inputEl?.files?.[0];
+  if (file) {
+    const sizeKb = file.size ? ` (${Math.max(1, Math.round(file.size / 1024))} КБ)` : '';
+    nameEl.textContent = `📄 ${file.name}${sizeKb}`;
+    nameEl.title = file.name;
+    nameEl.style.color = 'var(--text-primary)';
+    nameEl.style.borderStyle = 'solid';
+  } else {
+    nameEl.textContent = 'Файл не обрано';
+    nameEl.title = '';
+    nameEl.style.color = 'var(--text-muted)';
+    nameEl.style.borderStyle = 'dashed';
+  }
+};
+
 window.applySystemUpdateFromZip = async function (btnEl = null) {
   if (!isSuperAdmin()) return;
   const input = document.getElementById('srvUpdateZipFile');
@@ -2481,7 +2499,10 @@ window.applySystemUpdateFromZip = async function (btnEl = null) {
     const res = await api('/system/update/upload', { method: 'POST', body: fd });
     const msg = `Оновлено до v${res.new_version} (build ${res.new_build}), файлів: ${res.files_updated}. ${res.restart_triggered ? 'Перезапуск запущено автоматично.' : 'Перезапустіть процес сервера.'}`;
     showToast(msg, 'success');
-    if (input) input.value = '';
+    if (input) {
+      input.value = '';
+      window.handleSystemUpdateZipSelect(input);
+    }
     loadSystemUpdateStatus(false);
   } catch (err) {
     showToast(`Помилка встановлення ZIP: ${err.message}`, 'error');
