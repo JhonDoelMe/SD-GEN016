@@ -1380,3 +1380,33 @@ window.downloadReportExcel = async function () {
   }
 };
 
+window.downloadReportPdf = async function () {
+  const startInput = document.getElementById('repStartDate').value;
+  const endInput = document.getElementById('repEndDate').value;
+  let url = '/api/v1/reports/export-pdf';
+  const params = [];
+  if (currentGeneratorId) params.push(`generator_id=${encodeURIComponent(currentGeneratorId)}`);
+  if (currentFacilityId) params.push(`facility_id=${encodeURIComponent(currentFacilityId)}`);
+  if (startInput) params.push(`start_date=${encodeURIComponent(startInput)}`);
+  if (endInput) params.push(`end_date=${encodeURIComponent(endInput)}`);
+  if (params.length) url += `?${params.join('&')}`;
+
+  try {
+    showToast('Формування багатосторінкового PDF звіту (A4)...', 'info');
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const dl = await window.downloadAuthorizedFile({
+      url,
+      fallbackFilename: `ServiceDesk_Report_${dateStr}.pdf`,
+      mimeType: 'application/pdf',
+      defaultErrorMessage: 'Помилка сервера при створенні PDF',
+    });
+    window.showDownloadResultToast(
+      dl,
+      'PDF звіт (.pdf) успішно згенеровано та завантажено!',
+      'PDF звіт'
+    );
+  } catch (err) {
+    showToast(err.message || 'Помилка завантаження PDF звіту', 'error');
+  }
+};
+

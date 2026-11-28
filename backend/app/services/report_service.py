@@ -135,8 +135,11 @@ def fmt_hours_human(hours: Optional[float]) -> str:
 
 def sanitize_spreadsheet_cell(val):
     """Sanitize string values against CSV/Excel Formula Injection (=, +, -, @, tab, CR)."""
-    if isinstance(val, str) and val and val[0] in ("=", "+", "-", "@", "\t", "\r"):
-        return f"'{val}"
+    if isinstance(val, str):
+        if val == "-":
+            return "—"
+        if val and val[0] in ("=", "+", "-", "@", "\t", "\r"):
+            return f"'{val}"
     return val
 
 
@@ -221,6 +224,11 @@ AUDIT_ACTION_UA = {
     "GENERATOR_AUTO_STOP": "Автоматична зупинка генератора (розклад)",
     "GENERATOR_FORCE_START_MAINTENANCE": "Примусовий запуск при простроченому ТО",
     "GENERATOR_FUEL_RECONCILED": "Звірка залишку пального в баку",
+    "GENERATOR_FUEL_DEFICIT": "Обліковий дефіцит пального (надлишок)",
+    "GENERATOR_TEST_RUN": "Тестовий пуск генератора",
+    "GENERATOR_RUN_TEST_TOGGLED": "Зміна статусу тестового пуску",
+    "GENERATOR_TEST_RUN_DELETED": "Видалення тестового пуску",
+    "GENERATOR_SHORT_RUNS_CLEANUP": "Масове очищення коротких пусків",
     "GENERATOR_CREATED": "Створення генератора",
     "GENERATOR_UPDATED": "Оновлення параметрів генератора",
     "GENERATOR_DELETED": "Видалення генератора",
