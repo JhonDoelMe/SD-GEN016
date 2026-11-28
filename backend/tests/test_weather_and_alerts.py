@@ -321,11 +321,91 @@ def test_alert_helpers():
     assert fused_insurance_2["threat_type"] == "drones"
     assert fused_insurance_2["verification_status"] == "insurance_hold"
 
-    # Case E: Level discrepancy (alerts.in.ua Yellow vs UkraineAlarm Red) -> picks Red
-    fused_insurance_3 = fuse_provider_results(p_kyiv, p_ua_samar)
-    assert fused_insurance_3["is_active"] is True
-    assert fused_insurance_3["level"] == "red"
-    assert fused_insurance_3["verification_status"] == "insurance_hold"
+    # Case E: Level discrepancy (alerts.in.ua Yellow vs UkraineAlarm Red) -> preserves honest Yellow + reports discrepancy!
+    fused_disc_1 = fuse_provider_results(p_kyiv, p_ua_samar)
+    assert fused_disc_1["is_active"] is True
+    assert fused_disc_1["level"] == "yellow"
+    assert fused_disc_1["threat_type"] == "drones"
+    assert fused_disc_1["verification_status"] == "discrepancy"
+    assert fused_disc_1["has_higher_alt_level"] is True
+    assert "червоний рівень" in fused_disc_1["verification_note"].lower()
+    assert len(fused_disc_1["sources"]) == 2
+    assert fused_disc_1["sources"][0]["provider"] == "Alerts.in.ua"
+    assert fused_disc_1["sources"][0]["level"] == "yellow"
+    assert fused_disc_1["sources"][1]["provider"] == "UkraineAlarm"
+    assert fused_disc_1["sources"][1]["level"] == "red"
+
+    # Case F: Reverse level discrepancy (alerts.in.ua Red vs UkraineAlarm Yellow) -> preserves Red + notes Yellow on alt
+    fused_disc_2 = fuse_provider_results(p_samar, p_ua_kyiv)
+    assert fused_disc_2["is_active"] is True
+    assert fused_disc_2["level"] == "red"
+    assert fused_disc_2["threat_type"] == "missile_danger"
+    assert fused_disc_2["verification_status"] == "discrepancy"
+    assert fused_disc_2["has_higher_alt_level"] is False
+    assert "жовтий рівень" in fused_disc_2["verification_note"].lower()
+
+    # 6. No artificial escalation when alerts.in.ua explicitly sends alert_level="yellow"
+    #    even if threats contains unspecified_missiles (real live API behavior)
+    yellow_with_unspecified = parse_alert_payload({
+        "location_title": "Покровська територіальна громада",
+        "alert_type": "air_raid",
+        "alert_level": "yellow",
+        "threats": [{"threat_type": "unspecified_missiles", "level": "red"}],
+    })
+    assert yellow_with_unspecified["level"] == "yellow"
+    assert yellow_with_unspecified["threat_type"] == "missile_danger"
+
+    # 7. Full coverage of extended API threat types (tactic/strategic aircraft, urban_fights, chemical, nuclear)
+    p_tactic = parse_alert_payload({
+        "location_title": "Запорізький район",
+        "alert_type": "air_raid",
+        "alert_level": "yellow",
+        "threats": [{"threat_type": "tactic_aircraft_activity", "level": "yellow"}],
+    })
+    assert p_tactic["level"] == "yellow"
+    assert p_tactic["threat_type"] == "tactic_aircraft"
+    t_tactic, i_tactic = get_threat_display_info(p_tactic["threat_type"], p_tactic["level"])
+    assert "тактичної авіації" in t_tactic
+    assert i_tactic == "✈️"
+
+    p_strat = parse_alert_payload({
+        "location_title": "Київська область",
+        "alert_type": "air_raid",
+        "alert_level": "red",
+        "threats": [{"threat_type": "strategic_aircraft_activity", "level": "red"}],
+    })
+    assert p_strat["level"] == "red"
+    assert p_strat["threat_type"] == "strategic_aircraft"
+    t_strat, _ = get_threat_display_info(p_strat["threat_type"], p_strat["level"])
+    assert "стратегічної авіації" in t_strat
+
+    p_chem = parse_alert_payload({"location_title": "Тест", "alert_type": "chemical", "alert_level": "red"})
+    assert p_chem["threat_type"] == "chemical"
+    assert get_threat_display_info("chemical", "red")[1] == "☣️"
+    assert "ХІМІЧНА" in get_operator_safety_advice("red", "chemical")
+
+    p_nuc = parse_alert_payload({"location_title": "Тест", "alert_type": "nuclear", "alert_level": "red"})
+    assert p_nuc["threat_type"] == "nuclear"
+    assert get_threat_display_info("nuclear", "red")[1] == "☢️"
+    assert "РАДІАЦІЙНА" in get_operator_safety_advice("red", "nuclear")
+
+    p_urban = parse_ukraine_alarm_payload([{
+        "regionName": "Тест-громада",
+        "activeAlerts": [{"type": "URBAN_FIGHTS", "lastUpdate": "2026-11-28T10:00:00Z"}],
+    }])
+    assert p_urban["level"] == "red"
+    assert p_urban["threat_type"] == "urban_fights"
+    assert get_threat_display_info("urban_fights", "red")[1] == "⚔️"
+
+    # UkraineAlarm explicit Yellow stays Yellow even if reason mentions missiles
+    p_ua_yellow_reason = parse_ukraine_alarm_payload([{
+        "regionName": "Тест-район",
+        "activeAlerts": [{
+            "type": "AIR",
+            "activeAlertLevels": [{"alertLevel": "Yellow", "reason": "UAV / missile warning", "createdAt": "2026-11-28T10:00:00Z"}],
+        }],
+    }])
+    assert p_ua_yellow_reason["level"] == "yellow"
 
 
 @pytest.mark.asyncio

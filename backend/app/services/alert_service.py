@@ -27,13 +27,18 @@ class AlertLevel(str, Enum):
 class AlertThreatType(str, Enum):
     NONE = "none"
     DRONES = "drones"
-    MISSILE_DANGER = "missile_danger"
-    BALLISTIC = "ballistic"
-    CRUISE = "cruise"
-    MIG31K = "mig31k"
-    BOMBS = "bombs"
-    ARTILLERY = "artillery"
+    TACTIC_AIRCRAFT = "tactic_aircraft"
     AIR_DEFENSE = "air_defense"
+    MISSILE_DANGER = "missile_danger"
+    CRUISE = "cruise"
+    STRATEGIC_AIRCRAFT = "strategic_aircraft"
+    BOMBS = "bombs"
+    MIG31K = "mig31k"
+    BALLISTIC = "ballistic"
+    ARTILLERY = "artillery"
+    URBAN_FIGHTS = "urban_fights"
+    CHEMICAL = "chemical"
+    NUCLEAR = "nuclear"
     UNKNOWN = "unknown"
 
 
@@ -43,18 +48,69 @@ ALERT_LEVEL_RANK: Dict[str, int] = {
     AlertLevel.RED.value: 2,
 }
 
+ALERT_LEVEL_LABELS_UA: Dict[str, str] = {
+    AlertLevel.GREEN.value: "Зелений рівень (Відбій)",
+    AlertLevel.YELLOW.value: "Жовтий рівень",
+    AlertLevel.RED.value: "Червоний рівень",
+}
+
+ALERT_LEVEL_EMOJI: Dict[str, str] = {
+    AlertLevel.GREEN.value: "🟢",
+    AlertLevel.YELLOW.value: "🟡",
+    AlertLevel.RED.value: "🔴",
+}
+
 THREAT_SPECIFICITY_RANK: Dict[str, int] = {
     AlertThreatType.NONE.value: 0,
     AlertThreatType.UNKNOWN.value: 1,
     AlertThreatType.AIR_DEFENSE.value: 2,
-    AlertThreatType.DRONES.value: 3,
-    AlertThreatType.MISSILE_DANGER.value: 4,
-    AlertThreatType.CRUISE.value: 5,
-    AlertThreatType.BOMBS.value: 6,
-    AlertThreatType.MIG31K.value: 7,
-    AlertThreatType.BALLISTIC.value: 8,
-    AlertThreatType.ARTILLERY.value: 9,
+    AlertThreatType.TACTIC_AIRCRAFT.value: 3,
+    AlertThreatType.DRONES.value: 4,
+    AlertThreatType.MISSILE_DANGER.value: 5,
+    AlertThreatType.STRATEGIC_AIRCRAFT.value: 6,
+    AlertThreatType.CRUISE.value: 7,
+    AlertThreatType.BOMBS.value: 8,
+    AlertThreatType.MIG31K.value: 9,
+    AlertThreatType.BALLISTIC.value: 10,
+    AlertThreatType.ARTILLERY.value: 11,
+    AlertThreatType.URBAN_FIGHTS.value: 12,
+    AlertThreatType.CHEMICAL.value: 13,
+    AlertThreatType.NUCLEAR.value: 14,
 }
+
+
+def normalize_threat_type(raw_threat: Optional[str]) -> str:
+    """Нормалізує сирий тип загрози з API провайдерів у канонічний AlertThreatType."""
+    t = (raw_threat or "").strip().lower()
+    if not t or t == "none":
+        return AlertThreatType.NONE.value
+    if t in ("ballistic_missiles", "ballistic"):
+        return AlertThreatType.BALLISTIC.value
+    if t in ("cruise_missiles", "cruise"):
+        return AlertThreatType.CRUISE.value
+    if t in ("unspecified_missiles", "missile_danger"):
+        return AlertThreatType.MISSILE_DANGER.value
+    if t in ("mig31k_departure", "mig31k"):
+        return AlertThreatType.MIG31K.value
+    if t in ("strategic_aircraft_activity", "strategic_aircraft"):
+        return AlertThreatType.STRATEGIC_AIRCRAFT.value
+    if t in ("tactic_aircraft_activity", "tactic_aircraft"):
+        return AlertThreatType.TACTIC_AIRCRAFT.value
+    if t in ("guided_aerial_bombs", "bombs", "kab"):
+        return AlertThreatType.BOMBS.value
+    if t in ("artillery", "artillery_shelling", "shelling"):
+        return AlertThreatType.ARTILLERY.value
+    if t in ("urban_fights",):
+        return AlertThreatType.URBAN_FIGHTS.value
+    if t in ("chemical", "chemical_threat"):
+        return AlertThreatType.CHEMICAL.value
+    if t in ("nuclear", "nuclear_threat"):
+        return AlertThreatType.NUCLEAR.value
+    if t in ("drones", "uav"):
+        return AlertThreatType.DRONES.value
+    if t in ("air_defense",):
+        return AlertThreatType.AIR_DEFENSE.value
+    return AlertThreatType.UNKNOWN.value
 
 # In-memory cache: facility_cache_key -> (timestamp, alert_dict)
 _ALERTS_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
@@ -113,6 +169,12 @@ _DEMO_ALERT_STATE: Dict[str, Any] = {
 def get_threat_display_info(threat_type: str, level: str) -> Tuple[str, str]:
     """Повертає точну назву загрози та відповідну іконку для плашки й модального вікна."""
     t = (threat_type or "").lower()
+    if t in ("nuclear", "nuclear_threat"):
+        return "Радіаційна / ядерна загроза", "☢️"
+    if t in ("chemical", "chemical_threat"):
+        return "Хімічна загроза в регіоні", "☣️"
+    if t in ("urban_fights",):
+        return "Загроза вуличних боїв", "⚔️"
     if t in ("ballistic", "ballistic_missiles"):
         return "Загроза застосування балістичного озброєння", "🚀"
     if t in ("cruise", "cruise_missiles"):
@@ -121,11 +183,15 @@ def get_threat_display_info(threat_type: str, level: str) -> Tuple[str, str]:
         return "Ракетна небезпека в регіоні", "🚨"
     if t in ("mig31k", "mig31k_departure"):
         return "Зліт МіГ-31К (носій «Кинджал»)", "🚀"
+    if t in ("strategic_aircraft", "strategic_aircraft_activity"):
+        return "Зліт стратегічної авіації", "✈️"
+    if t in ("tactic_aircraft", "tactic_aircraft_activity"):
+        return "Активність ворожої тактичної авіації", "✈️"
     if t in ("drones", "uav"):
         return "Загроза ударних БПЛА (Шахед)", "🛸"
     if t in ("bombs", "guided_aerial_bombs", "kab"):
         return "Загроза пусків керованих авіабомб (КАБ)", "💣"
-    if t in ("artillery", "shelling"):
+    if t in ("artillery", "artillery_shelling", "shelling"):
         return "Загроза артилерійського обстрілу", "💥"
     if t in ("air_defense",):
         return "Робота сил ППО", "🛡️"
@@ -139,6 +205,23 @@ def get_threat_display_info(threat_type: str, level: str) -> Tuple[str, str]:
 def get_operator_safety_advice(level: str, threat_type: str) -> str:
     """Формує обов'язкову інструкцію безпеки для оператора генератора."""
     t = (threat_type or "").lower()
+    if t in ("nuclear", "nuclear_threat"):
+        return (
+            "РАДІАЦІЙНА ЗАГРОЗА! "
+            "Негайно перейдіть у герметичне укриття, зачиніть вікна та вентиляцію. "
+            "Робота біля генератора на відкритому повітрі категорично заборонена!"
+        )
+    if t in ("chemical", "chemical_threat"):
+        return (
+            "ХІМІЧНА ЗАГРОЗА! "
+            "Негайно перейдіть у закрите приміщення, герметизуйте вікна й двері та дотримуйтесь інструкцій ДСНС. "
+            "Вихід до генератора заборонено!"
+        )
+    if t in ("urban_fights",):
+        return (
+            "ЗАГРОЗА ВУЛИЧНИХ БОЇВ! "
+            "Заборонено залишати захищене укриття та виходити до обладнання на відкритій території!"
+        )
     if t in ("artillery", "artillery_shelling", "shelling"):
         return (
             "НЕБЕЗПЕКА АРТОБСТРІЛУ! "
@@ -152,6 +235,17 @@ def get_operator_safety_advice(level: str, threat_type: str) -> str:
             "Негайно прямуйте в укриття!"
         )
     elif level == "yellow":
+        if t in ("tactic_aircraft", "tactic_aircraft_activity"):
+            return (
+                "ПІДВИЩЕНА ЗАГРОЗА (Тактична авіація). "
+                "Будьте готові до можливого переходу в червоний рівень (КАБ / ракети). "
+                "Обмежте перебування біля генератора та паливних складів."
+            )
+        if t in ("air_defense",):
+            return (
+                "ПІДВИЩЕНА ЗАГРОЗА (Робота ППО). "
+                "Можливе падіння уламків — утримайтесь від перебування просто неба біля генератора та ємностей пального."
+            )
         return (
             "ПІДВИЩЕНА ЗАГРОЗА (БПЛА / Дрони). "
             "Обмежте перебування біля генератора та паливних складів. "
@@ -251,79 +345,73 @@ def match_target_alert(
 
 
 def parse_alert_payload(target_alert: Optional[Dict[str, Any]], provider_name: str = "alerts.in.ua") -> Dict[str, Any]:
-    """Розбирає структуру тривоги API alerts.in.ua на єдині системні сутності SD-GEN016."""
+    """
+    Розбирає структуру тривоги API alerts.in.ua на єдині системні сутності SD-GEN016.
+    Передає офіційний alert_level (yellow/red) «як є» без штучного підвищення рівня.
+    """
     if not target_alert:
         return {
             "is_active": False,
             "level": AlertLevel.GREEN.value,
             "threat_type": AlertThreatType.NONE.value,
-            "provider": provider_name
+            "provider": provider_name,
+            "level_explicit": True,
         }
 
-    # Базовий рівень з поля alert_level (підтримує "red" та "yellow" навіть без масиву threats)
-    base_level = (target_alert.get("alert_level") or "red").lower()
-    alert_type_raw = (target_alert.get("alert_type") or "").lower()
+    raw_level = (target_alert.get("alert_level") or "").strip().lower()
+    alert_type_raw = (target_alert.get("alert_type") or "").strip().lower()
+    level_explicit = raw_level in (AlertLevel.YELLOW.value, AlertLevel.RED.value)
 
+    main_threat_type = AlertThreatType.UNKNOWN.value
     if alert_type_raw in ("artillery_shelling", "shelling"):
         main_threat_type = AlertThreatType.ARTILLERY.value
-        base_level = AlertLevel.RED.value
     elif alert_type_raw in ("urban_fights",):
-        main_threat_type = AlertThreatType.UNKNOWN.value
-        base_level = AlertLevel.RED.value
+        main_threat_type = AlertThreatType.URBAN_FIGHTS.value
     elif alert_type_raw in ("chemical",):
-        main_threat_type = AlertThreatType.UNKNOWN.value
-        base_level = AlertLevel.RED.value
+        main_threat_type = AlertThreatType.CHEMICAL.value
     elif alert_type_raw in ("nuclear",):
-        main_threat_type = AlertThreatType.UNKNOWN.value
-        base_level = AlertLevel.RED.value
-    elif base_level == "yellow":
-        main_threat_type = AlertThreatType.DRONES.value
-    else:
-        main_threat_type = AlertThreatType.UNKNOWN.value
+        main_threat_type = AlertThreatType.NUCLEAR.value
 
-    has_red = (base_level == "red")
-    has_yellow = (base_level == "yellow")
+    threats = target_alert.get("threats") or []
+    threat_levels_seen: set[str] = set()
+    parsed_threats: List[Tuple[str, str]] = []  # (norm_type, th_level)
+
+    for th in threats:
+        if not isinstance(th, dict):
+            continue
+        th_norm = normalize_threat_type(th.get("threat_type"))
+        th_lvl = str(th.get("level") or "").strip().lower()
+        if th_lvl in (AlertLevel.YELLOW.value, AlertLevel.RED.value):
+            threat_levels_seen.add(th_lvl)
+        if th_norm != AlertThreatType.NONE.value:
+            parsed_threats.append((th_norm, th_lvl))
+
+    # Визначаємо рівень тривоги: якщо API передав явний alert_level — поважаємо його без ескалації
+    if level_explicit:
+        final_level = raw_level
+    elif alert_type_raw in ("artillery_shelling", "shelling", "urban_fights", "chemical", "nuclear"):
+        final_level = AlertLevel.RED.value
+    elif AlertLevel.RED.value in threat_levels_seen:
+        final_level = AlertLevel.RED.value
+    elif AlertLevel.YELLOW.value in threat_levels_seen:
+        final_level = AlertLevel.YELLOW.value
+    else:
+        final_level = AlertLevel.RED.value
 
     def set_best_threat(candidate: str):
         nonlocal main_threat_type
         if THREAT_SPECIFICITY_RANK.get(candidate, 0) > THREAT_SPECIFICITY_RANK.get(main_threat_type, 0):
             main_threat_type = candidate
 
-    threats = target_alert.get("threats") or []
-    for th in threats:
-        th_type = str(th.get("threat_type", "")).lower()
-        th_level = str(th.get("level", "")).lower()
+    # Обираємо тип загрози, пріоритезуючи загрози відповідного рівня
+    if parsed_threats:
+        same_level_threats = [t for t, l in parsed_threats if l == final_level]
+        pool = same_level_threats if same_level_threats else [t for t, _ in parsed_threats]
+        for cand in pool:
+            set_best_threat(cand)
 
-        if th_level == "red" or th_type in (
-            "ballistic_missiles", "cruise_missiles", "unspecified_missiles",
-            "mig31k_departure", "guided_aerial_bombs", "artillery"
-        ):
-            has_red = True
-            if th_type in ("ballistic_missiles", "ballistic"):
-                set_best_threat(AlertThreatType.BALLISTIC.value)
-            elif th_type in ("cruise_missiles", "cruise"):
-                set_best_threat(AlertThreatType.CRUISE.value)
-            elif th_type in ("unspecified_missiles", "missile_danger"):
-                set_best_threat(AlertThreatType.MISSILE_DANGER.value)
-            elif th_type in ("mig31k_departure", "mig31k"):
-                set_best_threat(AlertThreatType.MIG31K.value)
-            elif th_type in ("guided_aerial_bombs", "bombs", "kab"):
-                set_best_threat(AlertThreatType.BOMBS.value)
-            elif th_type in ("artillery", "artillery_shelling"):
-                set_best_threat(AlertThreatType.ARTILLERY.value)
-            else:
-                set_best_threat(th_type)
-        elif th_level == "yellow" or th_type in ("drones", "air_defense", "tactic_aircraft_activity"):
-            has_yellow = True
-            if not has_red:
-                if th_type in ("drones", "uav"):
-                    set_best_threat(AlertThreatType.DRONES.value)
-                elif th_type in ("air_defense",):
-                    set_best_threat(AlertThreatType.AIR_DEFENSE.value)
-                else:
-                    set_best_threat(th_type)
-
-    final_level = AlertLevel.RED.value if has_red else (AlertLevel.YELLOW.value if has_yellow else AlertLevel.RED.value)
+    if final_level == AlertLevel.YELLOW.value and main_threat_type == AlertThreatType.UNKNOWN.value:
+        main_threat_type = AlertThreatType.DRONES.value
 
     return {
         "is_active": True,
@@ -331,7 +419,8 @@ def parse_alert_payload(target_alert: Optional[Dict[str, Any]], provider_name: s
         "threat_type": main_threat_type,
         "started_at": target_alert.get("started_at"),
         "location_title": target_alert.get("location_title"),
-        "provider": provider_name
+        "provider": provider_name,
+        "level_explicit": level_explicit,
     }
 
 
@@ -493,11 +582,13 @@ def parse_ukraine_alarm_payload(
             "is_active": False,
             "level": AlertLevel.GREEN.value,
             "threat_type": AlertThreatType.NONE.value,
-            "provider": provider_name
+            "provider": provider_name,
+            "level_explicit": True,
         }
 
     has_red = False
     has_yellow = False
+    level_explicit = False
     best_threat = AlertThreatType.UNKNOWN.value
     earliest_started: Optional[str] = None
     best_loc_title: Optional[str] = None
@@ -520,50 +611,71 @@ def parse_ukraine_alarm_payload(
             # Визначаємо тип загрози з поля type (UkraineAlarm v3)
             if al_type == "ARTILLERY":
                 has_red = True
+                level_explicit = True
                 update_threat(AlertThreatType.ARTILLERY.value)
-            elif al_type in ("URBAN_FIGHTS", "CHEMICAL", "NUCLEAR"):
+            elif al_type == "URBAN_FIGHTS":
                 has_red = True
+                level_explicit = True
+                update_threat(AlertThreatType.URBAN_FIGHTS.value)
+            elif al_type == "CHEMICAL":
+                has_red = True
+                level_explicit = True
+                update_threat(AlertThreatType.CHEMICAL.value)
+            elif al_type == "NUCLEAR":
+                has_red = True
+                level_explicit = True
+                update_threat(AlertThreatType.NUCLEAR.value)
 
             # Розбір вкладеного масиву activeAlertLevels (схема v3)
             level_items = a.get("activeAlertLevels") or []
             if level_items:
                 for lvl_obj in level_items:
-                    al_lvl = str(lvl_obj.get("alertLevel") or "").lower()
+                    al_lvl = str(lvl_obj.get("alertLevel") or "").strip().lower()
                     reason = str(lvl_obj.get("reason") or "").lower()
                     created_at = lvl_obj.get("createdAt") or last_upd
                     if created_at and (not earliest_started or str(created_at) < str(earliest_started)):
                         earliest_started = str(created_at)
 
-                    # Збагачення типу загрози з поля reason (якщо провайдер вказав деталі)
+                    # Збагачення типу загрози з поля reason без примусової зміни офіційного alertLevel
                     if "ballistic" in reason or "баліст" in reason:
-                        has_red = True
                         update_threat(AlertThreatType.BALLISTIC.value)
                     elif "mig" in reason or "міг" in reason or "кинджал" in reason:
-                        has_red = True
                         update_threat(AlertThreatType.MIG31K.value)
+                    elif "strategic" in reason or "стратег" in reason or "ту-95" in reason or "ту-22" in reason:
+                        update_threat(AlertThreatType.STRATEGIC_AIRCRAFT.value)
+                    elif "tactic" in reason or "тактичн" in reason:
+                        update_threat(AlertThreatType.TACTIC_AIRCRAFT.value)
                     elif "kab" in reason or "каб" in reason or "бомб" in reason:
-                        has_red = True
                         update_threat(AlertThreatType.BOMBS.value)
-                    elif "missile" in reason or "ракет" in reason or "cruise" in reason:
-                        has_red = True
+                    elif "cruise" in reason or "крилат" in reason:
                         update_threat(AlertThreatType.CRUISE.value)
+                    elif "missile" in reason or "ракет" in reason:
+                        update_threat(AlertThreatType.MISSILE_DANGER.value)
                     elif "drone" in reason or "uav" in reason or "бпла" in reason or "шахед" in reason:
                         update_threat(AlertThreatType.DRONES.value)
+                    elif "ппо" in reason or "air_defense" in reason:
+                        update_threat(AlertThreatType.AIR_DEFENSE.value)
 
                     if al_lvl == "yellow":
                         has_yellow = True
-                        if best_threat == AlertThreatType.UNKNOWN.value:
-                            update_threat(AlertThreatType.DRONES.value)
+                        level_explicit = True
+                    elif al_lvl == "red":
+                        has_red = True
+                        level_explicit = True
                     else:
                         has_red = True
             else:
                 # Зворотна сумісність із полем level або стандартною тривогою без підрівнів
-                legacy_lvl = str(a.get("level") or "").lower()
+                legacy_lvl = str(a.get("level") or "").strip().lower()
                 if last_upd and (not earliest_started or str(last_upd) < str(earliest_started)):
                     earliest_started = str(last_upd)
                 if legacy_lvl == "yellow" or "drone" in al_type.lower():
                     has_yellow = True
+                    level_explicit = True
                     update_threat(AlertThreatType.DRONES.value)
+                elif legacy_lvl == "red":
+                    has_red = True
+                    level_explicit = True
                 else:
                     has_red = True
 
@@ -577,7 +689,8 @@ def parse_ukraine_alarm_payload(
         "threat_type": best_threat,
         "started_at": earliest_started,
         "location_title": best_loc_title,
-        "provider": provider_name
+        "provider": provider_name,
+        "level_explicit": level_explicit,
     }
 
 
@@ -668,15 +781,46 @@ class MockAlertProvider(BaseAlertProvider):
         return res
 
 
+def _build_source_summary(res: Dict[str, Any]) -> Dict[str, Any]:
+    """Формує стандартизовану картку стану окремого сервісу оповіщень для прозорої звірки у модалці."""
+    prov = str(res.get("provider") or "alerts.in.ua")
+    prov_lower = prov.lower()
+    if "ukrainealarm" in prov_lower:
+        short_name = "UkraineAlarm"
+    elif prov_lower == "mock":
+        short_name = "Демо-режим"
+    else:
+        short_name = "Alerts.in.ua"
+
+    lvl = str(res.get("level") or AlertLevel.GREEN.value).lower()
+    th = str(res.get("threat_type") or AlertThreatType.NONE.value).lower()
+    is_act = bool(res.get("is_active", False))
+    title, icon = get_threat_display_info(th, lvl)
+    return {
+        "provider": short_name,
+        "is_active": is_act,
+        "level": lvl,
+        "level_emoji": ALERT_LEVEL_EMOJI.get(lvl, "🟢"),
+        "level_label_ua": ALERT_LEVEL_LABELS_UA.get(lvl, lvl),
+        "threat_type": th,
+        "threat_title": title,
+        "threat_icon": icon,
+        "location_title": res.get("location_title"),
+    }
+
+
 def fuse_provider_results(
     res_in_ua: Optional[Dict[str, Any]],
     res_ua_alarm: Optional[Dict[str, Any]]
 ) -> Optional[Dict[str, Any]]:
     """
-    Автоматична взаємна звірка двох незалежних провайдерів (alerts.in.ua та ukrainealarm.com).
-    Правило безпеки (Страхування від передчасного відбою):
-    - При розбіжності статусів або рівнів загрози завжди обирається НАЙВИЩИЙ рівень небезпеки (RED > YELLOW > GREEN).
-    - Тип загрози (балістика, ракети, КАБ, МіГ-31К, БПЛА, артобстріл) береться з найбільш деталізованого джерела.
+    Об'єднує результати двох незалежних провайдерів (alerts.in.ua та ukrainealarm.com):
+    1. Якщо обидва сервіси погоджуються — статус 'verified'.
+    2. Якщо обидва активні, але з різними рівнями — передає чесний рівень основного джерела (Alerts.in.ua)
+       БЕЗ примусового підвищення, та додає примітку про розходження ('discrepancy')
+       із деталізацією кожного сервісу у `sources`.
+    3. Якщо один сервіс уже передає відбій, а другий ще утримує тривогу — діє страхування відбою
+       ('insurance_hold') із чіткою вказівкою, який саме сервіс ще тримає тривогу.
     """
     valid_results = [r for r in (res_in_ua, res_ua_alarm) if isinstance(r, dict)]
     if not valid_results:
@@ -693,50 +837,72 @@ def fuse_provider_results(
         else:
             single["verification_status"] = "single_source"
             single["verification_note"] = f"Моніторинг за одним джерелом ({short_prov})"
+        single["discrepancy_note"] = ""
+        single["has_higher_alt_level"] = False
+        single["sources"] = [_build_source_summary(single)]
         return single
 
-    # Обидва провайдери повернули дані — виконуємо автоматичну звірку
+    # Обидва провайдери повернули дані — виконуємо прозору звірку
     r1, r2 = res_in_ua, res_ua_alarm
     act1 = bool(r1.get("is_active", False))
     act2 = bool(r2.get("is_active", False))
-    lvl1 = r1.get("level", AlertLevel.GREEN.value)
-    lvl2 = r2.get("level", AlertLevel.GREEN.value)
+    lvl1 = str(r1.get("level") or AlertLevel.GREEN.value).lower()
+    lvl2 = str(r2.get("level") or AlertLevel.GREEN.value).lower()
+    t1 = str(r1.get("threat_type") or AlertThreatType.NONE.value).lower()
+    t2 = str(r2.get("threat_type") or AlertThreatType.NONE.value).lower()
     rank1 = ALERT_LEVEL_RANK.get(lvl1, 0)
     rank2 = ALERT_LEVEL_RANK.get(lvl2, 0)
 
-    max_rank = max(rank1, rank2)
-    final_level = (
-        AlertLevel.RED.value if max_rank == 2
-        else (AlertLevel.YELLOW.value if max_rank == 1 else AlertLevel.GREEN.value)
-    )
-    final_active = act1 or act2
+    sources_list = [_build_source_summary(r1), _build_source_summary(r2)]
+    discrepancy_note = ""
+    has_higher_alt_level = False
 
-    # Визначаємо найбільш специфічний тип загрози
-    t1 = r1.get("threat_type", AlertThreatType.NONE.value)
-    t2 = r2.get("threat_type", AlertThreatType.NONE.value)
-
-    if not final_active:
-        final_threat = AlertThreatType.NONE.value
-    else:
-        candidates = []
-        if act1:
-            candidates.append((lvl1, t1))
-        if act2:
-            candidates.append((lvl2, t2))
-        # Спочатку шукаємо специфічну загрозу серед провайдерів з фінальним рівнем,
-        # але якщо там unknown (напр. загальна сирена AIR у UkraineAlarm), а інший дає точний тип — враховуємо
-        same_lvl_threats = [t for lvl, t in candidates if lvl == final_level and t != AlertThreatType.UNKNOWN.value]
-        if same_lvl_threats:
-            final_threat = max(same_lvl_threats, key=lambda x: THREAT_SPECIFICITY_RANK.get(x, 0))
+    if act1 == act2 and lvl1 == lvl2:
+        # Повна згода обох джерел
+        final_active = act1
+        final_level = lvl1
+        if not final_active:
+            final_threat = AlertThreatType.NONE.value
+            verification_note = "Підтверджено обома джерелами (Alerts.in.ua + UkraineAlarm)"
         else:
-            all_active_threats = [t for _, t in candidates]
-            # Якщо фінальний рівень RED (сирена в UkraineAlarm), а другий каже DRONES (yellow),
-            # не понижуємо візуальний опис RED-тривоги до БПЛА, якщо немає підтвердження ракет/артилерії
-            best_any = max(all_active_threats, key=lambda x: THREAT_SPECIFICITY_RANK.get(x, 0))
-            if final_level == AlertLevel.RED.value and best_any == AlertThreatType.DRONES.value and rank1 != rank2:
-                final_threat = AlertThreatType.UNKNOWN.value
-            else:
-                final_threat = best_any
+            final_threat = max((t1, t2), key=lambda x: THREAT_SPECIFICITY_RANK.get(x, 0))
+            verification_note = "Тривогу підтверджено обома джерелами (Alerts.in.ua + UkraineAlarm)"
+        verification_status = "verified"
+
+    elif act1 != act2:
+        # Страхування відбою: один сервіс уже дав відбій, інший ще утримує тривогу
+        active_r = r1 if act1 else r2
+        active_short = "Alerts.in.ua" if act1 else "UkraineAlarm"
+        inactive_short = "UkraineAlarm" if act1 else "Alerts.in.ua"
+        final_active = True
+        final_level = str(active_r.get("level") or AlertLevel.RED.value).lower()
+        final_threat = str(active_r.get("threat_type") or AlertThreatType.UNKNOWN.value).lower()
+        lvl_ua = ALERT_LEVEL_LABELS_UA.get(final_level, final_level).lower()
+        lvl_em = ALERT_LEVEL_EMOJI.get(final_level, "🚨")
+        verification_status = "insurance_hold"
+        verification_note = (
+            f"Страхування відбою: {inactive_short} вже передає відбій, "
+            f"але {active_short} ще утримує тривогу ({lvl_em} {lvl_ua})."
+        )
+        discrepancy_note = f"{inactive_short} передає відбій, але {active_short} ще фіксує тривогу"
+
+    else:
+        # Обидва сервіси активні, але передають РІЗНІ рівні (напр. Alerts.in.ua = Жовтий, UkraineAlarm = Червоний).
+        # Зберігаємо чесний рівень основного сервісу (Alerts.in.ua) БЕЗ штучного підвищення і повідомляємо про розходження.
+        final_active = True
+        final_level = lvl1
+        final_threat = t1 if t1 != AlertThreatType.UNKNOWN.value else t2
+        if final_level == AlertLevel.YELLOW.value and final_threat == AlertThreatType.UNKNOWN.value:
+            final_threat = AlertThreatType.DRONES.value
+
+        other_lvl_ua = ALERT_LEVEL_LABELS_UA.get(lvl2, lvl2).lower()
+        other_emoji = ALERT_LEVEL_EMOJI.get(lvl2, "🚨")
+        verification_status = "discrepancy"
+        verification_note = (
+            f"Зверніть увагу: інший сервіс (UkraineAlarm) передає {other_emoji} {other_lvl_ua}!"
+        )
+        discrepancy_note = f"Зверніть увагу: UkraineAlarm наразі передає {other_lvl_ua}"
+        has_higher_alt_level = rank2 > rank1
 
     # Найраніший час початку активної тривоги
     starts = [str(r.get("started_at")) for r in (r1, r2) if r.get("is_active") and r.get("started_at")]
@@ -750,22 +916,6 @@ def fuse_provider_results(
         or r2.get("location_title")
     )
 
-    # Формування лаконічного автоматичного статусу звірки провайдерів
-    if act1 == act2 and lvl1 == lvl2:
-        verification_status = "verified"
-        if not final_active:
-            verification_note = "Підтверджено обома джерелами (Alerts.in.ua + UkraineAlarm)"
-        else:
-            verification_note = "Тривогу підтверджено обома джерелами (Alerts.in.ua + UkraineAlarm)"
-    elif act1 != act2:
-        verification_status = "insurance_hold"
-        active_prov_raw = (r1.get("provider") if act1 else r2.get("provider")) or ""
-        short_prov = "UkraineAlarm" if "ukrainealarm" in active_prov_raw else "Alerts.in.ua"
-        verification_note = f"Страхування відбою: загроза ще активна у {short_prov}"
-    else:
-        verification_status = "insurance_hold"
-        verification_note = "Страхування безпеки: обрано вищий рівень загрози з двох джерел"
-
     return {
         "is_active": final_active,
         "level": final_level,
@@ -775,6 +925,9 @@ def fuse_provider_results(
         "provider": "Alerts.in.ua + UkraineAlarm",
         "verification_status": verification_status,
         "verification_note": verification_note,
+        "discrepancy_note": discrepancy_note,
+        "has_higher_alt_level": has_higher_alt_level,
+        "sources": sources_list,
     }
 
 
@@ -849,7 +1002,8 @@ async def evaluate_and_notify_facility_alert_transition(
             last_log_res = await db.execute(last_log_q)
             last_log = last_log_res.scalars().first()
             if last_log and last_log.event_type == "AIR_ALERT_START":
-                inferred_level = "yellow" if "підвищена загроза" in (last_log.title or "").lower() else "red"
+                title_lower = (last_log.title or "").lower()
+                inferred_level = "yellow" if ("підвищена загроза" in title_lower or "жовтий рівень" in title_lower) else "red"
                 prev_state = {
                     "level": inferred_level,
                     "started_at": last_log.created_at.isoformat() if last_log.created_at else None,
@@ -891,7 +1045,8 @@ async def evaluate_and_notify_facility_alert_transition(
                 threat_icon=alert_data.get("threat_icon") or "🚨",
                 location_title=alert_data.get("location_title") or alert_data.get("region_name") or "",
                 operator_advice=alert_data.get("operator_advice") or "",
-                running_generator_names=running_names
+                running_generator_names=running_names,
+                discrepancy_note=alert_data.get("discrepancy_note") or "",
             )
 
         # 2. Відбій повітряної тривоги (YELLOW/RED -> GREEN)
@@ -1027,6 +1182,7 @@ async def get_facility_alert(db: AsyncSession, facility_id: int, force: bool = F
     result = {
         "is_active": raw_result.get("is_active", False),
         "level": level,
+        "level_label_ua": ALERT_LEVEL_LABELS_UA.get(level, level),
         "threat_type": threat_type,
         "threat_title": title,
         "threat_icon": threat_icon,
@@ -1040,6 +1196,9 @@ async def get_facility_alert(db: AsyncSession, facility_id: int, force: bool = F
         "provider": raw_result.get("provider", "local"),
         "verification_status": raw_result.get("verification_status", "single_source"),
         "verification_note": raw_result.get("verification_note", ""),
+        "discrepancy_note": raw_result.get("discrepancy_note", ""),
+        "has_higher_alt_level": bool(raw_result.get("has_higher_alt_level", False)),
+        "sources": raw_result.get("sources") or [],
         "updated_at": now_facility().isoformat()
     }
 

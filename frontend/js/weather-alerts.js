@@ -59,18 +59,28 @@ window.loadFacilityIndicators = async function(facilityId, force = false) {
       const aText = document.getElementById('alertPillText');
       const aReg = document.getElementById('alertPillRegion');
 
-      if (aIcon) aIcon.innerText = alert.threat_icon || (level === 'green' ? '🟢' : '🚨');
+      if (aIcon) aIcon.innerText = alert.threat_icon || (level === 'green' ? '🟢' : (level === 'yellow' ? '🟡' : '🚨'));
       if (aText) {
+        const tType = (alert.threat_type || '').toLowerCase();
         if (level === 'red') {
-          const tType = (alert.threat_type || '').toLowerCase();
-          if (tType.includes('ballistic')) aText.innerText = 'Балістика!';
+          if (tType.includes('nuclear')) aText.innerText = 'Рад. загроза!';
+          else if (tType.includes('chemical')) aText.innerText = 'Хім. загроза!';
+          else if (tType.includes('urban_fights')) aText.innerText = 'Вуличні бої!';
+          else if (tType.includes('ballistic')) aText.innerText = 'Балістика!';
           else if (tType.includes('mig31k')) aText.innerText = 'МіГ-31К!';
+          else if (tType.includes('strategic_aircraft')) aText.innerText = 'Страт. авіація!';
           else if (tType === 'cruise' || tType === 'cruise_missiles') aText.innerText = 'Крилаті ракети!';
+          else if (tType.includes('missile_danger') || tType.includes('unspecified_missiles')) aText.innerText = 'Ракетна!';
           else if (tType.includes('bombs') || tType.includes('kab')) aText.innerText = 'КАБ!';
           else if (tType.includes('artillery') || tType.includes('shelling')) aText.innerText = 'Артобстріл!';
           else aText.innerText = 'Тривога!';
         } else if (level === 'yellow') {
-          aText.innerText = 'БПЛА';
+          let yLabel = 'Жовтий рівень';
+          if (tType.includes('tactic_aircraft')) yLabel = 'Такт. авіація';
+          else if (tType.includes('air_defense')) yLabel = 'ППО';
+          else if (tType.includes('drones') || tType.includes('uav')) yLabel = 'БПЛА';
+          else if (tType.includes('missile')) yLabel = 'Жовтий · Ракети';
+          aText.innerText = alert.has_higher_alt_level ? `${yLabel} ⚠️` : yLabel;
         } else {
           aText.innerText = 'Відбій';
         }
@@ -78,7 +88,8 @@ window.loadFacilityIndicators = async function(facilityId, force = false) {
       const cleanACity = (alert.city || '').replace(/^(?:м\.|місто|смт|с\.)\s*/i, '').replace(/[,;].*$/, '').trim();
       if (aReg) aReg.innerText = cleanACity || '';
       alertBadge.style.display = 'inline-flex';
-      alertBadge.title = `Повітряна безпека: ${alert.threat_title} (${alert.region_name}). Натисніть для деталей.`;
+      const discSuffix = alert.discrepancy_note ? ` · ⚠️ ${alert.discrepancy_note}` : '';
+      alertBadge.title = `Повітряна безпека: ${alert.threat_title} (${alert.region_name})${discSuffix}. Натисніть для деталей.`;
     }
     if (typeof window.updateOperationalSafetyBanners === 'function') {
       window.updateOperationalSafetyBanners();
@@ -381,24 +392,44 @@ window.populateAlertModal = function(a) {
   if (heroCard) {
     heroCard.className = `alert-hero-card hero-alert-${level}`;
   }
-  if (heroIcon) heroIcon.innerText = a.threat_icon || (level === 'green' ? '🟢' : '🚨');
+  if (heroIcon) heroIcon.innerText = a.threat_icon || (level === 'green' ? '🟢' : (level === 'yellow' ? '🟡' : '🚨'));
   if (heroStatus) {
     if (level === 'red') {
-      if (tType.includes('artillery') || tType.includes('shelling')) {
-        heroStatus.innerText = 'ЗАГРОЗА АРТОБСТРІЛУ';
+      if (tType.includes('nuclear')) {
+        heroStatus.innerText = 'ЧЕРВОНИЙ РІВЕНЬ — РАДІАЦІЙНА ЗАГРОЗА';
+      } else if (tType.includes('chemical')) {
+        heroStatus.innerText = 'ЧЕРВОНИЙ РІВЕНЬ — ХІМІЧНА ЗАГРОЗА';
+      } else if (tType.includes('urban_fights')) {
+        heroStatus.innerText = 'ЧЕРВОНИЙ РІВЕНЬ — ВУЛИЧНІ БОЇ';
+      } else if (tType.includes('artillery') || tType.includes('shelling')) {
+        heroStatus.innerText = 'ЧЕРВОНИЙ РІВЕНЬ — АРТОБСТРІЛ';
       } else if (tType.includes('bombs') || tType.includes('kab')) {
-        heroStatus.innerText = 'ЗАГРОЗА АВІАБОМБ (КАБ)';
+        heroStatus.innerText = 'ЧЕРВОНИЙ РІВЕНЬ — АВІАБОМБИ (КАБ)';
       } else if (tType.includes('ballistic')) {
-        heroStatus.innerText = 'ЗАГРОЗА БАЛІСТИКИ';
+        heroStatus.innerText = 'ЧЕРВОНИЙ РІВЕНЬ — БАЛІСТИКА';
       } else if (tType.includes('mig31k')) {
-        heroStatus.innerText = 'РАКЕТНА НЕБЕЗПЕКА (МіГ-31К)';
+        heroStatus.innerText = 'ЧЕРВОНИЙ РІВЕНЬ — МіГ-31К';
+      } else if (tType.includes('strategic_aircraft')) {
+        heroStatus.innerText = 'ЧЕРВОНИЙ РІВЕНЬ — СТРАТ. АВІАЦІЯ';
       } else if (tType === 'cruise' || tType === 'cruise_missiles') {
-        heroStatus.innerText = 'РАКЕТНА НЕБЕЗПЕКА';
+        heroStatus.innerText = 'ЧЕРВОНИЙ РІВЕНЬ — КРИЛАТІ РАКЕТИ';
+      } else if (tType.includes('missile_danger') || tType.includes('unspecified_missiles')) {
+        heroStatus.innerText = 'ЧЕРВОНИЙ РІВЕНЬ — РАКЕТНА НЕБЕЗПЕКА';
       } else {
-        heroStatus.innerText = 'ПОВІТРЯНА ТРИВОГА';
+        heroStatus.innerText = 'ЧЕРВОНИЙ РІВЕНЬ — ПОВІТРЯНА ТРИВОГА';
       }
     } else if (level === 'yellow') {
-      heroStatus.innerText = 'ПІДВИЩЕНА ЗАГРОЗА (БПЛА)';
+      if (tType.includes('tactic_aircraft')) {
+        heroStatus.innerText = 'ЖОВТИЙ РІВЕНЬ — ТАКТИЧНА АВІАЦІЯ';
+      } else if (tType.includes('air_defense')) {
+        heroStatus.innerText = 'ЖОВТИЙ РІВЕНЬ — РОБОТА ППО';
+      } else if (tType.includes('drones') || tType.includes('uav')) {
+        heroStatus.innerText = 'ЖОВТИЙ РІВЕНЬ — ЗАГРОЗА БПЛА';
+      } else if (tType.includes('missile')) {
+        heroStatus.innerText = 'ЖОВТИЙ РІВЕНЬ — РАКЕТНА ЗАГРОЗА';
+      } else {
+        heroStatus.innerText = 'ЖОВТИЙ РІВЕНЬ — ПІДВИЩЕНА ЗАГРОЗА';
+      }
     } else {
       heroStatus.innerText = 'ВІДБІЙ ТРИВОГИ (БЕЗПЕЧНО)';
     }
@@ -430,16 +461,21 @@ window.populateAlertModal = function(a) {
     }
   }
 
+  const sourcesBox = document.getElementById('alertSourcesBreakdown');
   if (verifBanner && verifText && verifIcon) {
     const vStatus = a.verification_status || 'verified';
     let vClass = 'verif-verified';
     let vEmoji = '✅';
     let defaultNote = 'Підтверджено обома джерелами (Alerts.in.ua + UkraineAlarm)';
 
-    if (vStatus === 'insurance_hold') {
+    if (vStatus === 'discrepancy') {
+      vClass = a.has_higher_alt_level ? 'verif-discrepancy' : 'verif-insurance';
+      vEmoji = '⚠️';
+      defaultNote = 'Зверніть увагу: сервіси оповіщень передають різні рівні загрози';
+    } else if (vStatus === 'insurance_hold') {
       vClass = 'verif-insurance';
       vEmoji = '🛡️';
-      defaultNote = 'Страхування відбою: утримується вищий рівень безпеки';
+      defaultNote = 'Страхування відбою: один із сервісів ще утримує тривогу';
     } else if (vStatus === 'single_source' || vStatus === 'mock') {
       vClass = 'verif-single';
       vEmoji = 'ℹ️';
@@ -449,6 +485,23 @@ window.populateAlertModal = function(a) {
     verifBanner.className = `alert-verification-banner ${vClass}`;
     verifIcon.innerText = vEmoji;
     verifText.innerText = a.verification_note || defaultNote;
+
+    if (sourcesBox) {
+      const sources = Array.isArray(a.sources) ? a.sources : [];
+      if (sources.length > 1 && (vStatus === 'discrepancy' || vStatus === 'insurance_hold')) {
+        sourcesBox.innerHTML = sources.map((src) => {
+          const prov = escapeHtml(String(src.provider || ''));
+          const em = escapeHtml(String(src.level_emoji || '🟢'));
+          const lvlLabel = escapeHtml(String(src.level_label_ua || src.level || ''));
+          const thTitle = escapeHtml(String(src.threat_title || ''));
+          return `<div class="alert-source-row"><span class="alert-source-name">${prov}:</span> <span>${em} ${lvlLabel}${thTitle ? ` — ${thTitle}` : ''}</span></div>`;
+        }).join('');
+        sourcesBox.style.display = 'flex';
+      } else {
+        sourcesBox.innerHTML = '';
+        sourcesBox.style.display = 'none';
+      }
+    }
   }
 
   if (advBody) advBody.innerText = a.operator_advice || 'Дозволено штатну роботу.';

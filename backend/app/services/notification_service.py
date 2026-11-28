@@ -824,23 +824,31 @@ async def notify_air_alert_start(
     threat_icon: str = "🚨",
     location_title: str = "",
     operator_advice: str = "",
-    running_generator_names: Optional[List[str]] = None
+    running_generator_names: Optional[List[str]] = None,
+    discrepancy_note: str = "",
 ) -> Dict[str, Any]:
     """
     Sends push notification when an air alert (or drone/ballistic threat) starts or escalates at a facility.
     """
     loc_label = city_name or location_title or "регіон"
     if level == "yellow":
-        title = f"🛸 Підвищена загроза — {facility_name} ({loc_label})"
+        title = f"🟡 Жовтий рівень — {facility_name} ({loc_label})"
     else:
-        title = f"🚨 Повітряна тривога — {facility_name} ({loc_label})"
+        title = f"🔴 Повітряна тривога (Червоний рівень) — {facility_name} ({loc_label})"
 
     parts = [f"{threat_icon} {threat_title}."]
+    if discrepancy_note:
+        parts.append(f"({discrepancy_note}.)")
     if running_generator_names:
         gens_str = ", ".join(running_generator_names)
-        parts.append(
-            f"⚡ Генератор ({gens_str}) зараз у роботі — НЕ виходьте до генератора та НЕ проводьте заправку палива на відкритому просторі до відбою!"
-        )
+        if level == "yellow":
+            parts.append(
+                f"⚡ Генератор ({gens_str}) зараз у роботі — обмежте перебування на відкритому просторі біля обладнання."
+            )
+        else:
+            parts.append(
+                f"⚡ Генератор ({gens_str}) зараз у роботі — НЕ виходьте до генератора та НЕ проводьте заправку палива на відкритому просторі до відбою!"
+            )
     elif operator_advice:
         parts.append(operator_advice)
     else:
