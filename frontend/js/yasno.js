@@ -43,16 +43,40 @@ window.loadFacilityOutageSchedule = async function(facilityId = null, forceRefre
     const msgEl = document.getElementById('yasnoStatusMessage');
     if (msgEl) msgEl.innerText = data.message || 'Електропостачання в нормі';
 
-    // Next Outage Badge
+    // Next Outage Badge (consistent with active outage & tomorrow schedule availability)
     const nextEl = document.getElementById('yasnoNextOutageBadge');
     if (nextEl) {
+      const isOutageNow = Boolean(data.is_outage_now || data.status === 'DEFINITE' || data.status === 'PROBABLE');
+      const curEnd = data.current_outage && data.current_outage.end ? String(data.current_outage.end) : '';
+      const tomorrowPending = String(data.tomorrow_status || '').toLowerCase() === 'waitingforschedule'
+        || (!Array.isArray(data.slots_tomorrow) || data.slots_tomorrow.length === 0);
+
       if (data.next_outage) {
         nextEl.style.display = 'inline-block';
         const dayWord = data.next_outage.day === 'today' ? 'сьогодні' : 'завтра';
         nextEl.innerHTML = `Наступне знеструмлення: <b>${escapeHtml(String(data.next_outage.start || ''))} — ${escapeHtml(String(data.next_outage.end || ''))}</b> (${dayWord}, через ${escapeHtml(String(data.next_outage.human_until || ''))})`;
+      } else if (isOutageNow) {
+        nextEl.style.display = 'inline-block';
+        if (tomorrowPending) {
+          if (curEnd && curEnd !== '24:00') {
+            nextEl.innerHTML = `Після <b>${escapeHtml(curEnd)}</b> сьогодні відключень немає · графік на завтра очікується ⏳`;
+          } else {
+            nextEl.innerHTML = 'Графік на завтра ще очікується від YASNO ⏳';
+          }
+        } else {
+          if (curEnd && curEnd !== '24:00') {
+            nextEl.innerHTML = `Після <b>${escapeHtml(curEnd)}</b> інших відключень не заплановано ✨`;
+          } else {
+            nextEl.innerHTML = 'Наступних відключень після поточного не заплановано ✨';
+          }
+        }
       } else {
         nextEl.style.display = 'inline-block';
-        nextEl.innerHTML = 'Відключень не заплановано ✨';
+        if (tomorrowPending) {
+          nextEl.innerHTML = 'До кінця доби світло є · графік на завтра очікується ⏳';
+        } else {
+          nextEl.innerHTML = 'Відключень не заплановано ✨';
+        }
       }
     }
 
@@ -85,8 +109,14 @@ window.loadFacilityOutageSchedule = async function(facilityId = null, forceRefre
       if (yasnoTimeRaw) {
         try {
           const dtY = new Date(yasnoTimeRaw);
-          const yTime = dtY.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
-          yasnoInfo = ` <span style="opacity: 0.85; margin-left: 0.35rem;">• Розклад YASNO від ${yTime}</span>`;
+          if (!Number.isNaN(dtY.getTime())) {
+            const sameDay = dtY.toDateString() === checkDt.toDateString();
+            const yTime = dtY.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+            const yLabel = sameDay
+              ? yTime
+              : `${dtY.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit' })} ${yTime}`;
+            yasnoInfo = ` <span style="opacity: 0.85; margin-left: 0.35rem;">• Розклад YASNO від ${escapeHtml(yLabel)}</span>`;
+          }
         } catch (_) {}
       }
 

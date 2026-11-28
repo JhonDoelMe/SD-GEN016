@@ -354,6 +354,8 @@ def get_facility_outage_schedule(
         "timeline_day": "today",
         "slots_today": [],
         "slots_tomorrow": [],
+        "today_status": None,
+        "tomorrow_status": None,
         "updated_at": None,
         "yasno_updated_on": None,
         "checked_at": now_local.isoformat(),
@@ -409,6 +411,8 @@ def get_facility_outage_schedule(
 
     base_response["slots_today"] = slots_today
     base_response["slots_tomorrow"] = slots_tomorrow
+    base_response["today_status"] = today_data.get("status") if isinstance(today_data, dict) else None
+    base_response["tomorrow_status"] = tomorrow_data.get("status") if isinstance(tomorrow_data, dict) else None
     base_response["updated_at"] = updated_on
     base_response["yasno_updated_on"] = updated_on
     base_response["checked_at"] = now_local.isoformat()

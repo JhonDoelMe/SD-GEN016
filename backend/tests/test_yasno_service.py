@@ -245,3 +245,41 @@ def test_midnight_rollover_and_tomorrow_timeline_red_marks():
         assert res_after["timeline_today"][h]["status"] == "DEFINITE"
     assert res_after["timeline_today"][0]["is_current"] is True
     assert _is_cached_schedule_current_day(pre_midnight_raw, "2026-11-03") is False
+
+
+def test_yasno_active_outage_with_waiting_tomorrow_exposes_statuses():
+    fac = Facility(
+        id=99,
+        name="Х016 (Перемоги 32)",
+        yasno_enabled=True,
+        yasno_region_id=3,
+        yasno_dso_id=301,
+        yasno_group="16.1",
+        timezone="Europe/Kyiv",
+    )
+    raw = {
+        "16.1": {
+            "today": {
+                "slots": [
+                    {"start": 0, "end": 1140, "type": "NotPlanned"},
+                    {"start": 1140, "end": 1440, "type": "Definite"},
+                ],
+                "date": "2026-11-28T00:00:00+02:00",
+                "status": "ScheduleApplies",
+            },
+            "tomorrow": {
+                "slots": [],
+                "date": "2026-11-29T00:00:00+02:00",
+                "status": "WaitingForSchedule",
+            },
+            "updatedOn": "2026-11-27T20:00:02+00:00",
+        }
+    }
+    dt = datetime.datetime(2026, 11, 28, 19, 28, tzinfo=ZoneInfo("Europe/Kyiv"))
+    res = get_facility_outage_schedule(fac, raw, current_dt=dt)
+    assert res["is_outage_now"] is True
+    assert res["status"] == "DEFINITE"
+    assert res["next_outage"] is None
+    assert res["today_status"] == "ScheduleApplies"
+    assert res["tomorrow_status"] == "WaitingForSchedule"
+    assert res["current_outage"]["end"] == "24:00"
