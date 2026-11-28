@@ -7,7 +7,7 @@ import datetime
 import httpx
 from typing import Dict, Any, Optional, List, Literal
 from pydantic import BaseModel, Field
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from sqlalchemy import select, func, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -1003,3 +1003,118 @@ async def migrate_config_to_zero_env(
     payload = _build_server_config_payload()
     payload["message"] = "Конфігурацію перенесено в instance.config.json та зашифровану БД"
     return payload
+
+
+@router.get("/update/status")
+async def get_system_update_status(
+    check_ota: bool = False,
+    current_user: User = Depends(get_current_superadmin),
+) -> Dict[str, Any]:
+    """Повертає режим розгортання (docker vs shared_hosting) та за потреби перевіряє OTA-оновлення."""
+    from backend.app.services.system_update_service import (
+        detect_deployment_mode,
+        check_ota_server_update,
+    )
+
+    info = detect_deployment_mode()
+    if check_ota:
+        try:
+            ota = await check_ota_server_update()
+            info["ota"] = ota
+        except Exception as exc:
+            info["ota_error"] = f"Не вдалося перевірити OTA: {exc}"
+    return info
+
+
+@router.post("/update/apply-ota")
+async def apply_system_update_from_ota(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_superadmin),
+) -> Dict[str, Any]:
+    """Завантажує останній серверний ZIP із OTA, перевіряє SHA-256 і оновлює інсталяцію Shared Hosting."""
+    import httpx
+    from backend.app.services.system_update_service import (
+        detect_deployment_mode,
+        check_ota_server_update,
+        apply_server_update_zip,
+    )
+
+    mode = detect_deployment_mode()
+    if not mode["can_self_update"]:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Автооновлення через адмін-панель доступне лише для Shared Hosting / Standalone (у Docker код захищено від запису).",
+        )
+
+    ota = await check_ota_server_update()
+    dl_url = ota.get("download_url")
+    if not ota.get("has_server_package") or not dl_url:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="На OTA-сервері відсутній серверний пакет.")
+
+    async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
+        resp = await client.get(dl_url)
+        resp.raise_for_status()
+        zip_bytes = resp.content
+
+    try:
+        res = apply_server_update_zip(zip_bytes, expected_sha256=ota.get("sha256"))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    await log_audit(
+        db=db,
+        action="SYSTEM_UPDATED",
+        entity_type="System",
+        entity_id="ota",
+        user_id=current_user.id,
+        details=res,
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    return res
+
+
+@router.post("/update/upload")
+async def apply_system_update_from_upload(
+    request: Request,
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_superadmin),
+) -> Dict[str, Any]:
+    """Встановлює оновлення системи з завантаженого вручну ZIP-пакету (Shared Hosting / Standalone)."""
+    from backend.app.services.system_update_service import (
+        detect_deployment_mode,
+        apply_server_update_zip,
+    )
+
+    mode = detect_deployment_mode()
+    if not mode["can_self_update"]:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Оновлення з ZIP-файлу через адмін-панель доступне лише для Shared Hosting / Standalone.",
+        )
+
+    if not file.filename or not file.filename.lower().endswith(".zip"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Оберіть файл формату .zip")
+
+    content = await file.read()
+    if len(content) > 50 * 1024 * 1024:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Файл перевищує 50 МБ")
+
+    try:
+        res = apply_server_update_zip(content)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    await log_audit(
+        db=db,
+        action="SYSTEM_UPDATED",
+        entity_type="System",
+        entity_id=file.filename,
+        user_id=current_user.id,
+        details=res,
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    return res

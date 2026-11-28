@@ -34,6 +34,7 @@ def test_install_zip_strict_allowlist():
         "backups/.gitkeep",
         "version.json",
         "LICENSE",
+        "update.py",
         "docs/DEPLOYMENT_VPS.md",
         "docs/USER_AND_ADMIN_MANUAL.md",
     ):

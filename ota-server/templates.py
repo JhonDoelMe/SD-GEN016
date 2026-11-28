@@ -140,7 +140,7 @@ def render_landing_page(
     server_section = (
         f"""
         <div class="divider"></div>
-        <span class="badge badge-server">Серверний пакет • Zero-.env ZIP</span>
+        <span class="badge badge-server">Серверний пакет • Install / Update ZIP</span>
         <h2 style="margin: 10px 0 6px; font-size: 20px;">Встановлення та оновлення сервера</h2>
         <p class="subtitle" style="margin-bottom: 16px;">Чистий інсталяційний архів (без секретів і БД) для розгортання нового сервера через Web Setup Wizard <code>/setup</code> або Docker.</p>
         <a class="btn-primary btn-server" href="{srv_url}">
@@ -173,7 +173,7 @@ def render_landing_page(
         if has_server
         else """
         <div class="divider"></div>
-        <span class="badge badge-server">Серверний пакет • Zero-.env ZIP</span>
+        <span class="badge badge-server">Серверний пакет • Install / Update ZIP</span>
         <div class="empty-box" style="margin-top: 12px;">
           Інсталяційні ZIP-пакети сервера ще не опубліковані. Завантажте архів через <code>/ota/admin</code> або <code>scripts/release_server_zip.ps1</code>.
         </div>

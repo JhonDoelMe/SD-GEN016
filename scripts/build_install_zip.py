@@ -41,6 +41,7 @@ ALLOWED_EXACT_FILES = {
     "backups/.gitkeep",
     "version.json",
     "LICENSE",
+    "update.py",
     "docs/DEPLOYMENT_VPS.md",
     "docs/USER_AND_ADMIN_MANUAL.md",
 }

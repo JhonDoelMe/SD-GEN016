@@ -2195,6 +2195,9 @@ window.loadAdminServerConfig = async function () {
   } catch (err) {
     showToast(`Помилка завантаження параметрів сервера: ${err.message}`, 'error');
   }
+  if (typeof window.loadSystemUpdateStatus === 'function') {
+    window.loadSystemUpdateStatus(false);
+  }
 };
 
 window.saveAdminServerConfig = async function (btnEl = null) {
@@ -2370,6 +2373,124 @@ window.handleFirebaseJsonFileUpload = function (inputEl) {
     inputEl.value = '';
   };
   reader.readAsText(file, 'utf-8');
+};
+
+window.loadSystemUpdateStatus = async function (checkOta = false, btnEl = null) {
+  if (!isSuperAdmin()) return;
+  const origText = btnEl?.textContent || '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '⏳ Перевірка...';
+  }
+  try {
+    const res = await api(`/system/update/status${checkOta ? '?check_ota=true' : ''}`);
+    const badge = document.getElementById('badgeSystemUpdateMode');
+    const infoEl = document.getElementById('srvUpdateCurrentInfo');
+    const uploadBox = document.getElementById('srvUpdateSharedUploadBox');
+    const dockerHint = document.getElementById('srvUpdateDockerHint');
+    const otaBox = document.getElementById('srvUpdateOtaResult');
+    const applyOtaBtn = document.getElementById('btnApplyOtaUpdate');
+
+    const modeMap = {
+      shared_hosting: 'Shared Hosting · Автооновлення',
+      docker: 'Docker (VPS) · Read-only',
+      readonly: 'Тільки читання',
+    };
+    if (badge) {
+      badge.textContent = modeMap[res.mode] || res.mode;
+      badge.className = `admin-spoiler-badge ${res.can_self_update ? 'badge-ok' : 'badge-muted'}`;
+    }
+    if (infoEl) {
+      infoEl.innerHTML = `Поточна версія сервера: <b>v${escapeHtml(String(res.current_version || '—'))}</b> (build <b>${escapeHtml(String(res.current_build ?? '—'))}</b>) · Середовище: <b>${escapeHtml(modeMap[res.mode] || res.mode)}</b>`;
+    }
+    if (uploadBox) uploadBox.style.display = res.can_self_update ? 'block' : 'none';
+    if (dockerHint) dockerHint.style.display = res.mode === 'docker' ? 'block' : 'none';
+
+    if (otaBox && res.ota) {
+      const ota = res.ota;
+      otaBox.style.display = 'block';
+      if (!ota.has_server_package) {
+        otaBox.innerHTML = 'ℹ️ На OTA-сервері ще не опубліковано серверний пакет.';
+        if (applyOtaBtn) applyOtaBtn.style.display = 'none';
+      } else if (ota.update_available) {
+        const sizeKb = ota.file_size ? `${Math.round(ota.file_size / 1024)} КБ` : '';
+        otaBox.innerHTML = `
+          <div>🆕 Доступне оновлення: <b>v${escapeHtml(String(ota.latest_version))}</b> (build ${escapeHtml(String(ota.latest_build))}) ${sizeKb ? `· ${escapeHtml(sizeKb)}` : ''}</div>
+          ${ota.changelog ? `<pre style="white-space: pre-wrap; margin: 0.45rem 0 0; font-family: inherit; font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(String(ota.changelog))}</pre>` : ''}
+        `;
+        if (applyOtaBtn) applyOtaBtn.style.display = res.can_self_update ? 'inline-flex' : 'none';
+      } else {
+        otaBox.innerHTML = `✅ У вас встановлена найновіша версія: <b>v${escapeHtml(String(ota.latest_version))}</b> (build ${escapeHtml(String(ota.latest_build))}).`;
+        if (applyOtaBtn) applyOtaBtn.style.display = 'none';
+      }
+    } else if (otaBox && res.ota_error) {
+      otaBox.style.display = 'block';
+      otaBox.textContent = `⚠️ ${res.ota_error}`;
+    }
+  } catch (err) {
+    if (checkOta) showToast(`Помилка перевірки оновлень: ${err.message}`, 'error');
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = origText;
+    }
+  }
+};
+
+window.applySystemUpdateFromOta = async function (btnEl = null) {
+  if (!isSuperAdmin()) return;
+  if (!confirm('Завантажити та встановити оновлення з OTA-сервера?\nБуде автоматично створено бекап data/, оновлено код та міграції БД.')) return;
+  const orig = btnEl?.textContent || '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '⏳ Оновлення...';
+  }
+  try {
+    const res = await api('/system/update/apply-ota', { method: 'POST' });
+    const msg = `Оновлено до v${res.new_version} (build ${res.new_build}), файлів: ${res.files_updated}. ${res.restart_triggered ? 'Перезапуск запущено автоматично.' : 'Перезапустіть процес сервера для застосування змін.'}`;
+    showToast(msg, 'success');
+    loadSystemUpdateStatus(true);
+  } catch (err) {
+    showToast(`Помилка оновлення: ${err.message}`, 'error');
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = orig;
+    }
+  }
+};
+
+window.applySystemUpdateFromZip = async function (btnEl = null) {
+  if (!isSuperAdmin()) return;
+  const input = document.getElementById('srvUpdateZipFile');
+  const file = input?.files?.[0];
+  if (!file) {
+    showToast('Оберіть ZIP-архів оновлення (sd-gen016-v*-install.zip)', 'warning');
+    return;
+  }
+  if (!confirm(`Встановити оновлення з файлу "${file.name}"?\nПапки data/, uploads/, backups/ та .env залишаться недоторканними.`)) return;
+
+  const orig = btnEl?.textContent || '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '⏳ Встановлення...';
+  }
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await api('/system/update/upload', { method: 'POST', body: fd });
+    const msg = `Оновлено до v${res.new_version} (build ${res.new_build}), файлів: ${res.files_updated}. ${res.restart_triggered ? 'Перезапуск запущено автоматично.' : 'Перезапустіть процес сервера.'}`;
+    showToast(msg, 'success');
+    if (input) input.value = '';
+    loadSystemUpdateStatus(false);
+  } catch (err) {
+    showToast(`Помилка встановлення ZIP: ${err.message}`, 'error');
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = orig;
+    }
+  }
 };
 
 

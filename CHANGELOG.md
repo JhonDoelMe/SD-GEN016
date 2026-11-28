@@ -5,6 +5,18 @@
 
 ---
 
+## [v6.1.0] — 2026-11-28
+### 🔄 Автовизначення середовища, Самооновлення Shared Hosting (OTA / ZIP / `update.py`) та Очищений інстал-пакет
+- **Сервіс самооновлення системи ([`system_update_service.py`](backend/app/services/system_update_service.py), [`system.py`](backend/app/api/v1/system.py), [`admin.html`](frontend/views/admin.html), [`admin.js`](frontend/js/admin.js))**:
+  - Система автоматично визначає середовище розгортання (`shared_hosting` vs `docker`).
+  - Для Shared Hosting / Standalone у вкладці `🖥️ Сервер та Інтеграції` додано блок **«🔄 Оновлення системи (OTA / ZIP-пакет)»**: перевірка `/ota/api/server/latest`, встановлення в 1 клік із OTA (із SHA-256) або завантаження ZIP-файлу вручну, автоматичний pre-update бекап `data/`, оновлення лише коду за білим списком (`data/`, `uploads/`, `backups/`, `.env`, `.venv/` недоторканні), автооновлення залежностей при зміні `requirements.txt`, `alembic upgrade head` та підтримка Passenger `tmp/restart.txt`.
+  - Для Docker (VPS) блок чесно показує стан `read-only` та команду оновлення `git pull && docker compose up -d --build app`.
+- **Легкий CLI-оновлювач ([`update.py`](update.py))**: додано прямо до серверного пакету (`python update.py sd-gen016-v6.1.0-install.zip` або `python update.py --from-ota`).
+- **Очищений універсальний серверний пакет ([`build_install_zip.py`](scripts/build_install_zip.py), [`ota-server/templates.py`](ota-server/templates.py))**:
+  - Переведено на суворий білий список (~0.9 МБ замість 7 МБ — виключено `android/`, `scripts/`, `ota-server/`, `tests/` та службові файли репозиторію).
+  - На порталі `/ota/` канал перейменовано на **«Серверний пакет • Install / Update ZIP»**.
+- **Парсер WOG (`index.minfin.com.ua`, [`settings_service.py`](backend/app/services/settings_service.py))**: виправлено читання порожньої колонки-розділювача `<td></td>` у живій таблиці Minfin, щоб ціни WOG оновлювались на VPS.
+
 ## [v6.0.1] — 2026-11-28
 ### ⚡ Фастфікс віджета YASNO (усунення протиріччя статусу, дата оновлення та мобільна шкала)
 - **Усунуто протиріччя «Відключення 🔴» ↔ «Відключень не заплановано ✨» ([`yasno_service.py`](backend/app/services/yasno_service.py), [`yasno.js`](frontend/js/yasno.js))**:

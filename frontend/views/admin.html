@@ -991,7 +991,7 @@
         </details>
 
         <!-- Collapsible Card 4: Read-only Runtime / Storage Status -->
-        <details class="admin-spoiler" id="spoilerRuntimeInfra">
+        <details class="admin-spoiler" id="spoilerRuntimeInfra" style="margin-bottom: 1.25rem;">
           <summary class="admin-spoiler-summary">
             <div class="admin-spoiler-heading">
               <span class="admin-spoiler-title">🛡️ Інфраструктура, БД та сховища (тільки читання)</span>
@@ -1011,6 +1011,54 @@
               <button type="button" id="btnMigrateZeroEnv" class="btn-action" style="padding: 0.48rem 0.95rem; min-height: auto; flex-direction: row;" onclick="migrateServerToZeroEnv(this)">
                 📦 Зафіксувати в instance.config.json та БД
               </button>
+            </div>
+          </div>
+        </details>
+
+        <!-- Collapsible Card 5: System Self-Update (Shared Hosting OTA / Manual ZIP vs Docker) -->
+        <details class="admin-spoiler" id="spoilerSystemUpdate">
+          <summary class="admin-spoiler-summary">
+            <div class="admin-spoiler-heading">
+              <span class="admin-spoiler-title settings-title-cyan">🔄 Оновлення системи (OTA / ZIP-пакет)</span>
+              <span class="admin-spoiler-sub">Автовизначення середовища (Shared Hosting vs Docker), перевірка OTA та встановлення оновлень</span>
+            </div>
+            <div class="admin-spoiler-meta">
+              <span class="admin-spoiler-badge badge-muted" id="badgeSystemUpdateMode">—</span>
+              <span class="admin-spoiler-chevron" aria-hidden="true">▾</span>
+            </div>
+          </summary>
+          <div class="admin-spoiler-body">
+            <div id="srvUpdateCurrentInfo" style="font-size: 0.86rem; margin-bottom: 0.85rem; color: var(--text-muted);">
+              Визначення середовища...
+            </div>
+
+            <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.85rem;">
+              <button type="button" class="btn-action" style="padding: 0.48rem 0.95rem; min-height: auto; flex-direction: row;" onclick="loadSystemUpdateStatus(true, this)">
+                🔍 Перевірити оновлення на OTA
+              </button>
+              <button type="button" id="btnApplyOtaUpdate" class="btn-primary" style="width: auto; display: none;" onclick="applySystemUpdateFromOta(this)">
+                ⬇️ Завантажити та встановити з OTA
+              </button>
+            </div>
+
+            <div id="srvUpdateOtaResult" style="display: none; padding: 0.75rem 0.9rem; border-radius: 8px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.03); font-size: 0.84rem; margin-bottom: 0.9rem;"></div>
+
+            <div id="srvUpdateSharedUploadBox" style="display: none; border-top: 1px solid var(--border-color); padding-top: 0.85rem; margin-top: 0.5rem;">
+              <label class="smtp-field-label" for="srvUpdateZipFile">Ручне оновлення з пакету (<code>sd-gen016-v*-install.zip</code>)</label>
+              <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-top: 0.35rem;">
+                <input type="file" id="srvUpdateZipFile" accept=".zip" style="font-size: 0.84rem; max-width: 320px;">
+                <button type="button" class="btn-secondary" style="width: auto;" onclick="applySystemUpdateFromZip(this)">
+                  📦 Встановити з ZIP-файлу
+                </button>
+              </div>
+              <p style="font-size: 0.76rem; color: var(--text-muted); margin: 0.5rem 0 0;">
+                Перед оновленням автоматично створюється бекап <code>data/</code> у <code>backups/</code>, оновлюється лише код та міграції БД, а <code>data/</code>, <code>uploads/</code>, <code>.env</code> і <code>.venv/</code> залишаються недоторканними.
+              </p>
+            </div>
+
+            <div id="srvUpdateDockerHint" style="display: none; padding: 0.75rem 0.9rem; border-radius: 8px; border: 1px solid rgba(56,189,248,0.35); background: rgba(56,189,248,0.08); font-size: 0.83rem;">
+              🐳 <b>Сервер працює в Docker-контейнері</b> (код захищено від перезапису). Для оновлення на VPS виконайте по SSH:
+              <code style="display: block; margin-top: 0.35rem; padding: 0.4rem 0.6rem; border-radius: 6px; background: rgba(0,0,0,0.25);">git pull &amp;&amp; docker compose up -d --build app</code>
             </div>
           </div>
         </details>

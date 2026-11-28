@@ -350,7 +350,7 @@ def fastapi_docs_kwargs(is_production: bool) -> dict[str, str | None]:
 app = FastAPI(
     title="Service Desk Генератора (SD-GEN016)",
     description="Система оперативного диспетчерського обліку експлуатації мережі бензинових та дизельних генераторів (Multi-site, ПММ, ТО, інвентаризація, Push/Email)",
-    version="6.0.1",
+    version="6.1.0",
     **fastapi_docs_kwargs(settings.is_production),
     lifespan=lifespan,
 )
