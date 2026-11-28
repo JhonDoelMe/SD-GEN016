@@ -1,6 +1,6 @@
 # Документація REST API (/api/v1 та /ota/)
 
-**Версія API:** 5.9.1 (Operating Hour Cost, Network Overview, UHMC Weather Push, Web-OTA, Server & Integrations CMS API, Setup Wizard, Offline `event_timestamp`, Measurement, Canister Pools, Avatars, FCM Push)  
+**Версія API:** 6.0.0 (Operational PDF Reports, Transparent Air Alerts & Discrepancies, Dynamic YASNO Options, Test Runs, Fuel Deficit Auto-Zero & Monthly Live Avg Consumption, WOG/OKKO Minfin Fallback)  
 **Дата набрання чинності:** 20 листопада 2026 року  
 
 Усі маршрути API згруповані за доменними модулями та захищені за допомогою JWT Bearer токенів або HTTP-only Cookie.
@@ -148,6 +148,10 @@
 - **Опис**: Оновлення реквізитів або статусу локації, включаючи основну мережу АЗС (`default_fuel_provider`: `"wog"` або `"okko"`), місто (`city`) та налаштування моніторингу графіків відключень YASNO (`yasno_enabled`, `yasno_region_id`, `yasno_dso_id`, `yasno_group`).
 - **Потрібен дозвіл**: `facility:configure`.
 
+### `GET /api/v1/facilities/yasno/options` *(v6.0.0)*
+- **Опис**: Повертає актуальний довідник регіонів, ОСР та живий список черг безпосередньо з API YASNO для вибраного `(region_id, dso_id)` (із коректним мапінгом регіонів, напр. `902` Київ → `25`, підтримкою розширеної нумерації черг `1.1..60.1`).
+- **Потрібен дозвіл**: Будь-який авторизований користувач.
+
 ### `GET /api/v1/facilities/{facility_id}/outage-schedule`
 - **Опис**: Отримання актуального прогнозу та погодинного графіка планових/ймовірних відключень електроенергії (YASNO / ДТЕК / ЦЕК) для обраного об'єкта за його чергою/підгрупою (наприклад, група `3.2` у м. Самар). Кешується на 15 хвилин; містить поля `is_outage_now`, `current_outage`, `yasno_updated_on` та `checked_at` (для розрахунку блоку готовності палива на клієнті).
 - **Потрібен дозвіл**: Будь-який авторизований користувач (для `operator`/`viewer` — лише свій закріплений об'єкт).
@@ -211,7 +215,7 @@
 - **Потрібен дозвіл**: Авторизований користувач із доступом до об'єкта.
 
 ### `GET /api/v1/facilities/{facility_id}/alert`
-- **Опис**: Отримання поточного статусу повітряної безпеки об'єкта (`green` / `yellow` / `red`), типу загрози (`drones`, `ballistic`, `cruise`, `mig31k`, `bombs`, `artillery`), результату взаємної звірки провайдерів (`verification_status`: `verified` / `insurance_hold` / `single_source` / `mock`, `verification_note`) та інструкції цивільного захисту.
+- **Опис**: Отримання поточного статусу повітряної безпеки об'єкта (`green` / `yellow` / `red`, без штучного підвищення рівнів), розширеного типу загрози (`drones`, `tactic_aircraft`, `air_defense`, `missile_danger`, `cruise`, `strategic_aircraft`, `ballistic`, `mig31k`, `bombs`, `artillery`, `urban_fights`, `chemical`, `nuclear`), результату прозорої звірки провайдерів (`verification_status`: `verified` / `discrepancy` / `insurance_hold` / `single_source` / `mock`, `verification_note`, `discrepancy_note`, `has_higher_alt_level`, масив `sources` по кожному провайдеру) та інструкції цивільного захисту.
 - **Кешування**: 15 с (`ALERTS_CACHE_SECONDS`) / 60 с (`UKRAINE_ALARM_CACHE_SECONDS`) при паралельній звірці `alerts.in.ua` + `api.ukrainealarm.com` (або `MockAlertProvider`). Підтримує `?force=true`.
 - **Потрібен дозвіл**: Авторизований користувач із доступом до об'єкта.
 
@@ -279,8 +283,13 @@
 - **Потрібен дозвіл**: `generator:stop`.
 
 ### `POST /api/v1/generator/manual-run`, `GET /api/v1/generator/active-run`, `GET /api/v1/generator/runs`
-- **Опис**: Ретроспективне внесення сесії (`manual-run`, підтримує `force_confirm: bool`), отримання поточного активного запуску (`active-run`) та перегляд журналу запусків (`runs`).
+- **Опис**: Ретроспективне внесення сесії (`manual-run`, підтримує `force_confirm: bool`), отримання поточного активного запуску (`active-run`) та перегляд журналу запусків (`runs`, із параметром `?include_test=true` для показу тестових пусків).
 - **Потрібен дозвіл**: `generator:start` (для `manual-run`), авторизований користувач (для читання в межах об'єкта).
+
+### Керування тестовими пусками (`/api/v1/generator/runs/*`, v5.9.6)
+- **`POST /api/v1/generator/runs/{run_id}/toggle-test`**: Перемикає статус пуску між бойовим і тестовим (`is_test` / `status="TEST"`), перераховуючи облік (`admin`/`superadmin`).
+- **`DELETE /api/v1/generator/runs/{run_id}`**: Видалення позначеного тестового пуску (`admin`/`superadmin`).
+- **`POST /api/v1/generator/runs/cleanup-short`**: Масове позначення або очищення коротких пусків молодших за `test_run_threshold_seconds` (`admin`/`superadmin`).
 
 ---
 
@@ -456,6 +465,10 @@
   5. **Журнал несправностей та інцидентів** (дефекти, вплив на роботу, дії з усунення);
   6. **Заміри та інвентаризація** (історія вимірів витрат «від повного до повного» та актів інвентаризації, v5.6.0).
   *(Журнал операційного аудиту вилучено з загального бізнес-звіту та перенесено до окремого аудиторського експорту Суперадміністратора).*
+- **Потрібен дозвіл**: `reports:export`.
+
+### `GET /api/v1/reports/export-pdf` *(v6.0.0)*
+- **Опис**: Генерація та вивантаження багатосторінкового офіційного операційного звіту у форматі **PDF (A4 Landscape)** за стандартом ДСТУ 4163:2020 (кирилиця, повторення шапок таблиць, нумерація сторінок, паспорт об'єкта/генератора, KPI + вартість мотогодини, журнал пусків без тестових, рух палива, ТО, несправності, акти замірів та блок підпису).
 - **Потрібен дозвіл**: `reports:export`.
 
 ---

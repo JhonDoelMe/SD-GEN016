@@ -1,4 +1,4 @@
-# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v5.9.1)
+# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v6.0.0)
 
 ## 1. Загальний опис проєкту
 **SD-GEN016** — це спеціалізований експлуатаційний веб-додаток (Service Desk / Fleet Management) для оперативного обліку роботи бензинових та дизельних генераторів на об'єктах інфраструктури (АЗС, склади, офіси, медичні пункти, резиденції тощо).
@@ -63,9 +63,9 @@
     - Проактивні Web Push сповіщення операторам за 30 хвилин (вікно 20–35 хв) до прогнозованого відключення з персистентною фіксацією доставки в БД (`NotificationLog`) та повторними спробами (до 3 разів) при тимчасовому збої (`sent == 0`).
     - Автоматичне кешування відповідей зовнішнього сервісу (TTL 15 хв).
 
-11. **Повітряна безпека, Dual-Provider Fusion та раннє сповіщення (Air Raid Alerts v5.4.0):**
+11. **Повітряна безпека, Dual-Provider Fusion та раннє сповіщення (Air Raid Alerts v6.0.0):**
     - Паралельна взаємна звірка провайдерів `alerts.in.ua` (кеш `ALERTS_CACHE_SECONDS=15`, HTTP 304 `If-Modified-Since`) та `api.ukrainealarm.com` (`UKRAINE_ALARM_CACHE_SECONDS=60`) із автономним `MockAlertProvider`.
-    - **Worst-Case Insurance Hold (Страхування відбою):** при розбіжності джерел утримується вищий рівень небезпеки (`RED > YELLOW > GREEN`) та найточніший тип загрози з ієрархічним зіставленням місто/район → область.
+    - **Чесні рівні без штучного підвищення + прозора звірка розходжень (`v6.0.0`):** система передає офіційні рівні (`green` / `yellow` / `red`) і повний спектр типів загроз (`drones`, `tactic_aircraft`, `air_defense`, `ballistic`, `cruise`, `mig31k`, `strategic_aircraft`, `bombs`, `artillery`, `urban_fights`, `chemical`, `nuclear`). Якщо обидва сервіси активні, але передають різні рівні — основний статус береться з `Alerts.in.ua` без примусового підвищення, а в модалці (`sources` + `verification_status: "discrepancy"`) і сповіщеннях чесно вказується рівень іншого сервісу. Страхування відбою (`insurance_hold`) діє, коли один сервіс уже дав відбій, а другий ще тримає тривогу.
     - Візуальний стробоскопічний маяк (Beacon Strobe), вібрація сирени, інтерактивна модальна шторка цивільної безпеки, неблокуючі банери безпеки при роботі генератора під час червоної тривоги (`redAlertRunSafetyBanner`) та фоновий воркер `run_air_alert_checker_loop` (кожні 45 с) для миттєвих push-сповіщень тривог і відбоїв.
 12. **Метеорологічна телеметрія та 5-денний прогноз (Weather Intelligence v5.4.0):**
     - Інтеграція OpenWeatherMap API (поточна погода + 5-денний прогноз) з кешуванням на 20 хв (`WEATHER_CACHE_MINUTES`), часовим поясом `Europe/Kyiv` та авторезолвом міста/області без дублювання.
@@ -97,6 +97,13 @@
     - В Android APK: фірмові іконки й splash-екрани `SD-GEN016`, коректний IME відступ через `SystemBars` (`insetsHandling: "css"`), надійна ініціалізація `ota-updater.js` (`initOtaUpdater()`) і кнопка «🔄 Оновити застосунок» у меню/сервері, а також навігація системною кнопкою «Назад» (`OnBackPressedCallback` + `window.__handleNativeBack()` із закриттям меню/модалок, історією вкладок/підвкладок та подвійним натисканням для виходу).
 19. **Web-OTA, Індивідуальні інтервали ТО, УкрГМЦ Метеопопередження та Аналітика мережі (`v5.8.0`–`v5.9.1`):**
     - Capacitor **Web-OTA** (`WebOtaManager.java`, `OtaUpdaterPlugin.java`) із видаленням `REQUEST_INSTALL_PACKAGES` для повної відповідності Google Play Protect; індивідуальний `maintenance_interval_hours` на кожен генератор; офіційний CAP фід УкрГМЦ/MeteoAlarm (`feeds.meteoalarm.org`, без ключів, 15 хв кеш) + фоновий воркер `run_weather_warning_checker_loop` (`WEATHER_WARNING` push із порогом `yellow|orange|red` і 48-годинною дедуплікацією); мульти-об'єктне зведення «🏢 Об'єкти мережі» (`GET /api/v1/facilities/overview`, `network.html`, `network.js`); собівартість 1 мотогодини (`cost_per_operating_hour_uah`) у звітах/Excel; вбудована модалка інструкції `#modalUserManual` та повний посібник [`docs/USER_AND_ADMIN_MANUAL.md`](docs/USER_AND_ADMIN_MANUAL.md).
+20. **Операційна довершеність, PDF-звітність, Живий облік дефіциту/витрат та Динамічні інтеграції (`v5.9.2`–`v6.0.0`):**
+    - **Оптимізація та стабільність (`v5.9.2`–`v5.9.4`):** прискорено полінг (30 с), оптимізовано SQL-запити (`noload`), виправлено очищення полів модалок зупинки/палива, додано `.btn-danger` та уніфіковано `.modal-actions` на всіх екранах.
+    - **Парсери WOG/OKKO + Minfin fallback (`v5.9.6`–`v6.0.0`):** повний JSON-парсинг `__NEXT_DATA__` (WOG) / `window.__NUXT__` (OKKO), 3-годинний фоновий цикл оновлення та автоматичний живий резерв `index.minfin.com.ua` при блокуванні `HTTP 204/403` із VPS.
+    - **Тестові пуски генератора (`v5.9.6`):** `is_test` (`status="TEST"`), авто-позначка для пусків `< 120 с`, повне виключення з мотогодин/палива/звітів, адмін-перемикач і масове очищення.
+    - **Динамічні черги YASNO (`v6.0.0`):** ендпоінт `GET /api/v1/facilities/yasno/options`, коректний мапінг регіонів (`902 → 25`), автозавантаження живих черг і ручний ввід у модалках об'єкта.
+    - **Спрощена зупинка при дефіциті пального та місячна фактична витрата (`v6.0.0`):** автообнулення бака при мінусі без блокування, фіксація дефіциту лише в аудит (`GENERATOR_FUEL_DEFICIT`) та місячний лічильник (не у звіти), подвійний прогноз автономності на головній (норма системи + факт за місяць) і адмін-плитка у «Звітах».
+    - **Операційний PDF-звіт A4 Landscape (`v6.0.0`):** `pdf_report_service.py` + `GET /api/v1/reports/export-pdf` + чисте тире `"—"` у `sanitize_spreadsheet_cell()` для Excel.
 
 ---
 
@@ -104,7 +111,7 @@
 - **Бекенд:** Python 3.11+ / 3.14+, FastAPI, SQLAlchemy 2.0 (asyncio), SQLite (`aiosqlite`) / PostgreSQL (`asyncpg`), Alembic, OpenPyXL, fpdf2, Pillow (аватари `.webp`), Pydantic v2, PyJWT, bcrypt, pywebpush, firebase-admin (FCM HTTP v1), httpx, BeautifulSoup4 (WOG та OKKO парсери).
 - **Фронтенд:** Vanilla JavaScript (ES6+ модульна архітектура), HTML5 (`frontend/views/` парціали), CSS3 (`frontend/css/`, Flexbox/Grid, Safe Area Insets), IndexedDB (`offline-queue.js`), Service Worker PWA (`sw.js`).
 - **Мобільний клієнт та OTA:** Capacitor Android APK (`android/`) + окремий FastAPI сервіс оновлень (`ota-server/`).
-- **Тестування:** `pytest`, `pytest-asyncio`, `httpx` (набір із **238+** тестів у `backend/tests/` та `ota-server/tests/`).
+- **Тестування:** `pytest`, `pytest-asyncio`, `httpx` (набір із **248** тестів у `backend/tests/` та `ota-server/tests/`).
 
 ---
 
@@ -190,14 +197,14 @@ SD-GEN016/
 - При `remember_me=True` токен діє 60 днів, кукі `access_token` встановлюється з `max_age=5184000` (60 діб) та `samesite="lax"`, токен зберігається у `localStorage`.
 - При `remember_me=False` токен діє стандартний час (24 години), токен зберігається у `sessionStorage`.
 
-### 4.5. Тестування (238+ тестів Backend + OTA)
+### 4.5. Тестування (248 тестів Backend + OTA)
 - Завжди запускайте обидва набори тестів перед пушем:
   ```bash
   python -m pytest backend/tests ota-server/tests -q
   ```
   Це гарантує проходження всього комплексу модульних та інтеграційних перевірок (100% success rate).
 
-### 4.6. Стандарти безпеки та цілісності даних (Security Hardening v5.9.1)
+### 4.6. Стандарти безпеки та цілісності даних (Security Hardening v6.0.0)
 - **CMS-конфігурація без `.env` & Zero-`.env` Bootstrap:** Секретні ключі інтеграцій (`OpenWeatherMap`, `alerts.in.ua`, `UkraineAlarm`, `Firebase JSON`) шифруються у БД `system_settings` через `Fernet enc:v1:` ([`backend/app/core/secrets.py`](backend/app/core/secrets.py)) та керуються у вкладці `🖥️ Сервер та Інтеграції` виключно роллю `SuperAdmin`. Автономний `data/instance.config.json` (`0o600`, [`backend/app/core/bootstrap.py`](backend/app/core/bootstrap.py)) забезпечує запуск без `.env`, а одноразовий Web Setup Wizard (`/setup`, [`backend/app/api/v1/setup.py`](backend/app/api/v1/setup.py)) незворотно блокується (`403`) після створення першого `SuperAdmin`.
 - **Офлайн-стійкість & чесний час подій:** Мутуючі операції генератора фіксують фактичний `event_timestamp` на момент кліку; у нативному Android APK черга синхронізується через `OfflineQueueStore` (SQLite) + `OfflineSyncWorker` (`WorkManager`) із токенами в `AndroidKeyStore` (`OfflineAuthVault`), а завантаження файлів йдуть через `FileDownloadPlugin` (`MediaStore`/SAF).
 - **Docker Infrastructure Hardening:** Контейнер запускається виключно від непривілейованого користувача `appuser` (UID:GID 10001:10001). Заборонено надавати право запису у системні каталоги коду бекенду (`/app`). Запуск сервера викорінюється через `exec uvicorn` для гарантованої обробки сигналів SIGTERM/SIGINT. Двоетапні хелсчеки: `/api/health/live` (`/health/live`, `/api/health/liveness`) та `/api/health/ready` (`/health/ready`, `/api/health/readiness`).
