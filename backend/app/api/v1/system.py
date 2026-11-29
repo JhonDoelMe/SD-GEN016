@@ -630,6 +630,7 @@ class ServerConfigUpdateRequest(BaseModel):
     login_max_attempts: Optional[int] = Field(None, ge=1, le=100)
     login_lockout_seconds: Optional[int] = Field(None, ge=1, le=86400)
     openweather_api_key: Optional[str] = Field(None, max_length=512)
+    weather_provider: Optional[Literal["auto", "open_meteo", "met_no", "openweather"]] = None
     weather_cache_minutes: Optional[int] = Field(None, ge=1, le=1440)
     alerts_in_ua_token: Optional[str] = Field(None, max_length=1024)
     ukraine_alarm_api_key: Optional[str] = Field(None, max_length=1024)
@@ -640,7 +641,7 @@ class ServerConfigUpdateRequest(BaseModel):
 
 
 class IntegrationTestRequest(BaseModel):
-    provider: Literal["openweather", "alerts_in_ua", "ukraine_alarm", "firebase"]
+    provider: Literal["openweather", "open_meteo", "met_no", "weather_auto", "alerts_in_ua", "ukraine_alarm", "firebase"]
     value: Optional[str] = Field(None, max_length=65536)
 
 
@@ -677,6 +678,7 @@ def _build_server_config_payload() -> Dict[str, Any]:
             "login_lockout_seconds", "LOGIN_LOCKOUT_SECONDS", settings.LOGIN_LOCKOUT_SECONDS, min_value=1
         ),
         "openweather_api_key": SECRET_MASK if owm_val else "",
+        "weather_provider": (get_effective_str_setting("weather_provider", "WEATHER_PROVIDER", "auto") or "auto").strip().lower(),
         "weather_cache_minutes": get_effective_int_setting(
             "weather_cache_minutes", "WEATHER_CACHE_MINUTES", settings.WEATHER_CACHE_MINUTES, min_value=1
         ),
@@ -702,6 +704,7 @@ def _build_server_config_payload() -> Dict[str, Any]:
         "login_max_attempts": "db",
         "login_lockout_seconds": "db",
         "openweather_api_key": get_setting_source("openweather_api_key"),
+        "weather_provider": get_setting_source("weather_provider"),
         "weather_cache_minutes": get_setting_source("weather_cache_minutes"),
         "alerts_in_ua_token": get_setting_source("alerts_in_ua_token"),
         "ukraine_alarm_api_key": get_setting_source("ukraine_alarm_api_key"),
@@ -816,6 +819,10 @@ async def update_server_config(
         from backend.app.services.fcm_service import reset_fcm_token_cache
         reset_fcm_token_cache()
 
+    if any(k in updates for k in ("weather_provider", "openweather_api_key", "weather_cache_minutes")):
+        from backend.app.services.weather_service import clear_weather_cache
+        clear_weather_cache()
+
     audit_fields = {
         k: ("[REDACTED]" if k in secret_server_keys and updates[k] else updates[k])
         for k in updates
@@ -848,6 +855,41 @@ async def test_server_integration(
     raw_val = (payload.value or "").strip()
     if raw_val == SECRET_MASK:
         raw_val = ""
+
+    if payload.provider in ("open_meteo", "met_no", "weather_auto"):
+        from backend.app.services.weather_service import (
+            fetch_open_meteo_weather,
+            fetch_met_no_weather,
+            KNOWN_COORDINATES,
+        )
+        kyiv_coords = KNOWN_COORDINATES["київ"]
+        try:
+            if payload.provider == "met_no":
+                res = await fetch_met_no_weather("Київ", lat_lon=kyiv_coords)
+                label = "Yr.no (Met.no)"
+            elif payload.provider == "open_meteo":
+                res = await fetch_open_meteo_weather("Київ", lat_lon=kyiv_coords)
+                label = "Open-Meteo"
+            else:
+                res = await fetch_open_meteo_weather("Київ", lat_lon=kyiv_coords)
+                label = "Open-Meteo"
+                if not res:
+                    res = await fetch_met_no_weather("Київ", lat_lon=kyiv_coords)
+                    label = "Yr.no (Met.no)"
+            ms = int(round((time.time() - start_t) * 1000))
+            if res:
+                return {
+                    "status": "ok",
+                    "message": f"{label}: з'єднання успішне (Київ: {res['temp_c']}°C, {res['description']})",
+                    "duration_ms": ms,
+                }
+            return {
+                "status": "error",
+                "message": f"{label} не повернув погодні дані",
+                "duration_ms": ms,
+            }
+        except Exception as exc:
+            return {"status": "error", "message": f"Помилка з'єднання: {exc}"}
 
     if payload.provider == "openweather":
         api_key = raw_val or get_effective_str_setting("openweather_api_key", "OPENWEATHER_API_KEY", "")

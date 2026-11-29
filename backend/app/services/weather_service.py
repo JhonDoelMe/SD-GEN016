@@ -20,9 +20,18 @@ UA_WEEKDAYS_SHORT = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"]
 
 METEOALARM_UA_FEED_URL = "https://feeds.meteoalarm.org/api/v1/warnings/feeds-ukraine"
 METEOALARM_CACHE_TTL_SEC = 900  # 15 minutes
+MET_NO_USER_AGENT = "SD-GEN016/6.1 (https://sdgen.pp.ua; contact@sdgen.pp.ua)"
+
+WEATHER_PROVIDER_LABELS: Dict[str, str] = {
+    "open_meteo": "Open-Meteo",
+    "met_no": "Yr.no (Met.no)",
+    "openweather": "OpenWeatherMap",
+}
 
 # In-memory cache: city_key -> (timestamp, weather_dict)
 _WEATHER_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+# In-memory geocoding cache: city_lower -> (lat, lon)
+_GEO_CACHE: Dict[str, Tuple[float, float]] = {}
 # Feed-level MeteoAlarm cache: (timestamp, parsed_warnings_list)
 _METEOALARM_CACHE: Optional[Tuple[float, List[Dict[str, Any]]]] = None
 # Deduplication cache for dispatched weather push warnings: (facility_id, signature) -> dispatched_ts
@@ -509,6 +518,502 @@ async def fetch_openweather_data(
     return current_data, forecast_days
 
 
+def _format_signed_temp(temp_c: float) -> str:
+    return f"{'+' if temp_c > 0 else ''}{temp_c:.1f}°C"
+
+
+def _compute_feels_like_c(temp_c: float, humidity: int, wind_mps: float) -> float:
+    """Standard meteorological apparent temperature (Wind Chill for cold, Heat Index for hot)."""
+    wind_kmh = max(0.0, wind_mps * 3.6)
+    if temp_c <= 10.0 and wind_kmh >= 4.8:
+        wc = 13.12 + 0.6215 * temp_c - 11.37 * (wind_kmh ** 0.16) + 0.3965 * temp_c * (wind_kmh ** 0.16)
+        return round(wc, 1)
+    if temp_c >= 27.0 and humidity >= 40:
+        rh = float(humidity)
+        t = temp_c
+        hi = (
+            -8.78469475556
+            + 1.61139411 * t
+            + 2.33854883889 * rh
+            - 0.14611605 * t * rh
+            - 0.012308094 * t * t
+            - 0.0164248277778 * rh * rh
+            + 0.002211732 * t * t * rh
+            + 0.00072546 * t * rh * rh
+            - 0.000003582 * t * t * rh * rh
+        )
+        return round(hi, 1)
+    return round(temp_c, 1)
+
+
+def _condition_group_from_owm_icon(icon_code: str, description: str = "") -> str:
+    prefix = str(icon_code or "02d")[:2]
+    desc_low = str(description or "").lower()
+    if prefix == "11" or "гроз" in desc_low or "thunder" in desc_low:
+        return "thunderstorm"
+    if prefix == "13" or "сніг" in desc_low or "snow" in desc_low or "sleet" in desc_low:
+        return "snow"
+    if prefix in ("09", "10") or "дощ" in desc_low or "злив" in desc_low or "мряк" in desc_low or "rain" in desc_low:
+        return "rain"
+    if prefix == "50" or "туман" in desc_low or "fog" in desc_low or "mist" in desc_low:
+        return "fog"
+    if prefix == "01":
+        return "clear"
+    return "cloudy"
+
+
+def _map_wmo_code(code: int, is_day: bool = True) -> Tuple[str, str, str]:
+    """Maps Open-Meteo WMO weather interpretation code to (description_uk, owm_icon_code, condition_group)."""
+    suffix = "d" if is_day else "n"
+    if code == 0:
+        return "Ясно", f"01{suffix}", "clear"
+    if code == 1:
+        return "Переважно ясно", f"02{suffix}", "clear"
+    if code == 2:
+        return "Мінлива хмарність", f"03{suffix}", "cloudy"
+    if code == 3:
+        return "Хмарно", f"04{suffix}", "cloudy"
+    if code in (45, 48):
+        return "Туман", f"50{suffix}", "fog"
+    if code in (51, 53, 55):
+        return "Мряка", f"09{suffix}", "rain"
+    if code in (56, 57):
+        return "Крижана мряка", f"09{suffix}", "rain"
+    if code in (61, 80):
+        return "Невеликий дощ", f"10{suffix}", "rain"
+    if code in (63, 81):
+        return "Дощ", f"10{suffix}", "rain"
+    if code in (65, 82):
+        return "Сильний дощ", f"09{suffix}", "rain"
+    if code in (66, 67):
+        return "Крижаний дощ", f"09{suffix}", "rain"
+    if code in (71, 77, 85):
+        return "Невеликий сніг", f"13{suffix}", "snow"
+    if code == 73:
+        return "Сніг", f"13{suffix}", "snow"
+    if code in (75, 86):
+        return "Снігопад", f"13{suffix}", "snow"
+    if code in (95, 96, 99):
+        return "Гроза", f"11{suffix}", "thunderstorm"
+    return "Хмарно з проясненнями", f"02{suffix}", "cloudy"
+
+
+def _map_met_no_symbol(symbol_code: str) -> Tuple[str, str, str]:
+    """Maps Yr.no (Met.no) symbol_code to (description_uk, owm_icon_code, condition_group)."""
+    sym = str(symbol_code or "partlycloudy_day").lower()
+    suffix = "n" if sym.endswith("_night") else "d"
+    base = sym.replace("_day", "").replace("_night", "").replace("_polartwilight", "")
+    if "thunder" in base:
+        return "Гроза", f"11{suffix}", "thunderstorm"
+    if "heavysnow" in base:
+        return "Снігопад", f"13{suffix}", "snow"
+    if "snow" in base:
+        return "Сніг", f"13{suffix}", "snow"
+    if "sleet" in base:
+        return "Мокрий сніг", f"13{suffix}", "snow"
+    if "heavyrain" in base:
+        return "Сильний дощ", f"09{suffix}", "rain"
+    if "lightrain" in base:
+        return "Невеликий дощ", f"10{suffix}", "rain"
+    if "rain" in base:
+        return "Дощ", f"10{suffix}", "rain"
+    if "fog" in base:
+        return "Туман", f"50{suffix}", "fog"
+    if base == "clearsky":
+        return "Ясно", f"01{suffix}", "clear"
+    if base == "fair":
+        return "Переважно ясно", f"02{suffix}", "clear"
+    if base == "partlycloudy":
+        return "Мінлива хмарність", f"03{suffix}", "cloudy"
+    if base == "cloudy":
+        return "Хмарно", f"04{suffix}", "cloudy"
+    return "Хмарно з проясненнями", f"02{suffix}", "cloudy"
+
+
+async def resolve_city_coordinates(city: str) -> Tuple[float, float]:
+    """Resolves Ukrainian city coordinates using KNOWN_COORDINATES -> cache -> Open-Meteo geocoding -> Kyiv."""
+    city_clean = str(city or "").strip()
+    city_lower = city_clean.lower()
+    if city_lower in KNOWN_COORDINATES:
+        return KNOWN_COORDINATES[city_lower]
+    if city_lower in _GEO_CACHE:
+        return _GEO_CACHE[city_lower]
+    if city_clean:
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                r = await client.get(
+                    "https://geocoding-api.open-meteo.com/v1/search",
+                    params={"name": city_clean, "count": 1, "language": "uk", "format": "json", "countryCode": "UA"},
+                )
+                if r.status_code == 200:
+                    results = r.json().get("results") or []
+                    if results:
+                        coords = (float(results[0]["latitude"]), float(results[0]["longitude"]))
+                        _GEO_CACHE[city_lower] = coords
+                        return coords
+        except Exception as exc:
+            logger.debug("Open-Meteo geocoding fallback failed for %s: %s", city_clean, exc)
+    return KNOWN_COORDINATES["київ"]
+
+
+async def fetch_open_meteo_weather(
+    city: str,
+    lat_lon: Optional[Tuple[float, float]] = None,
+) -> Optional[Dict[str, Any]]:
+    """Fetches current weather + 5-day forecast from Open-Meteo (free, no API key)."""
+    lat, lon = lat_lon or await resolve_city_coordinates(city)
+    tz_name = get_runtime_timezone() or "Europe/Kyiv"
+    try:
+        async with httpx.AsyncClient(timeout=6.0) as client:
+            r = await client.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={
+                    "latitude": f"{lat:.4f}",
+                    "longitude": f"{lon:.4f}",
+                    "current": "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,surface_pressure,wind_speed_10m",
+                    "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+                    "wind_speed_unit": "ms",
+                    "timezone": tz_name,
+                    "forecast_days": 6,
+                },
+            )
+        if r.status_code != 200:
+            return None
+        payload = r.json()
+        cur = payload.get("current") or {}
+        if "temperature_2m" not in cur:
+            return None
+
+        temp_c = round(float(cur.get("temperature_2m", 0.0)), 1)
+        feels_like_c = round(float(cur.get("apparent_temperature", temp_c)), 1)
+        humidity = int(round(float(cur.get("relative_humidity_2m", 0))))
+        wind_mps = round(float(cur.get("wind_speed_10m", 0.0)), 1)
+        pressure_hpa = float(cur.get("surface_pressure", 1013.0))
+        pressure_mmhg = int(round(pressure_hpa * 0.750062))
+        wmo_code = int(cur.get("weather_code", 2))
+        is_day = bool(cur.get("is_day", 1))
+        desc, icon_code, cond_group = _map_wmo_code(wmo_code, is_day=is_day)
+
+        daily = payload.get("daily") or {}
+        dates = daily.get("time") or []
+        d_codes = daily.get("weather_code") or []
+        d_max = daily.get("temperature_2m_max") or []
+        d_min = daily.get("temperature_2m_min") or []
+        d_pop = daily.get("precipitation_probability_max") or []
+
+        today_str = now_facility(tz_name).strftime("%Y-%m-%d")
+        forecast_days: List[Dict[str, Any]] = []
+        for idx, d_str in enumerate(dates):
+            if len(forecast_days) >= 5:
+                break
+            try:
+                dt_obj = datetime.strptime(d_str, "%Y-%m-%d")
+                if d_str == today_str:
+                    day_label = "Сьогодні"
+                else:
+                    day_label = f"{UA_WEEKDAYS_SHORT[dt_obj.weekday()]}, {dt_obj.strftime('%d.%m')}"
+            except Exception:
+                day_label = d_str
+            t_max_v = round(float(d_max[idx]), 1) if idx < len(d_max) and d_max[idx] is not None else temp_c
+            t_min_v = round(float(d_min[idx]), 1) if idx < len(d_min) and d_min[idx] is not None else temp_c
+            code_v = int(d_codes[idx]) if idx < len(d_codes) and d_codes[idx] is not None else wmo_code
+            pop_v = int(round(float(d_pop[idx]))) if idx < len(d_pop) and d_pop[idx] is not None else 0
+            d_desc, d_icon, _ = _map_wmo_code(code_v, is_day=True)
+            forecast_days.append({
+                "date": d_str,
+                "day_label": day_label,
+                "temp_min": t_min_v,
+                "temp_max": t_max_v,
+                "temp_min_formatted": f"{'+' if t_min_v > 0 else ''}{int(round(t_min_v))}°",
+                "temp_max_formatted": f"{'+' if t_max_v > 0 else ''}{int(round(t_max_v))}°",
+                "icon_code": d_icon,
+                "icon_emoji": map_icon_to_emoji(d_icon),
+                "description": d_desc,
+                "pop_percent": max(0, min(100, pop_v)),
+            })
+
+        return {
+            "provider": "open_meteo",
+            "provider_label": WEATHER_PROVIDER_LABELS["open_meteo"],
+            "temp_c": temp_c,
+            "feels_like_c": feels_like_c,
+            "humidity_percent": humidity,
+            "wind_speed_mps": wind_mps,
+            "pressure_mmhg": pressure_mmhg,
+            "description": desc,
+            "icon_code": icon_code,
+            "icon_emoji": map_icon_to_emoji(icon_code),
+            "condition_group": cond_group,
+            "is_rain": cond_group in ("rain", "thunderstorm"),
+            "forecast": forecast_days,
+            "lat_lon": (lat, lon),
+        }
+    except Exception as exc:
+        logger.warning("Open-Meteo weather fetch failed for %s: %s", city, exc)
+        return None
+
+
+async def fetch_met_no_weather(
+    city: str,
+    lat_lon: Optional[Tuple[float, float]] = None,
+) -> Optional[Dict[str, Any]]:
+    """Fetches current weather + 5-day forecast from Yr.no / Met.no (free, no API key)."""
+    lat, lon = lat_lon or await resolve_city_coordinates(city)
+    tz_name = get_runtime_timezone() or "Europe/Kyiv"
+    try:
+        tz_obj = ZoneInfo(tz_name)
+    except Exception:
+        tz_obj = ZoneInfo("Europe/Kyiv")
+
+    try:
+        async with httpx.AsyncClient(timeout=6.0) as client:
+            r = await client.get(
+                "https://api.met.no/weatherapi/locationforecast/2.0/compact",
+                params={"lat": f"{lat:.4f}", "lon": f"{lon:.4f}"},
+                headers={"User-Agent": MET_NO_USER_AGENT, "Accept": "application/json"},
+            )
+        if r.status_code != 200:
+            return None
+        payload = r.json()
+        series = (payload.get("properties") or {}).get("timeseries") or []
+        if not series:
+            return None
+
+        first = series[0]
+        f_data = first.get("data") or {}
+        inst = (f_data.get("instant") or {}).get("details") or {}
+        if "air_temperature" not in inst:
+            return None
+
+        temp_c = round(float(inst.get("air_temperature", 0.0)), 1)
+        humidity = int(round(float(inst.get("relative_humidity", 0))))
+        wind_mps = round(float(inst.get("wind_speed", 0.0)), 1)
+        pressure_hpa = float(inst.get("air_pressure_at_sea_level", 1013.0))
+        pressure_mmhg = int(round(pressure_hpa * 0.750062))
+        feels_like_c = _compute_feels_like_c(temp_c, humidity, wind_mps)
+
+        next_1h = f_data.get("next_1_hours") or {}
+        next_6h = f_data.get("next_6_hours") or {}
+        sym_code = (
+            (next_1h.get("summary") or {}).get("symbol_code")
+            or (next_6h.get("summary") or {}).get("symbol_code")
+            or "partlycloudy_day"
+        )
+        desc, icon_code, cond_group = _map_met_no_symbol(sym_code)
+
+        # Group timeseries by local date for 5-day forecast
+        daily_buckets: Dict[str, Dict[str, Any]] = {}
+        today_str = now_facility(tz_name).strftime("%Y-%m-%d")
+        for item in series:
+            dt_utc = _parse_iso_aware(item.get("time"))
+            if not dt_utc:
+                continue
+            dt_loc = dt_utc.astimezone(tz_obj)
+            d_str = dt_loc.strftime("%Y-%m-%d")
+            if d_str not in daily_buckets and len(daily_buckets) >= 5:
+                continue
+            d_inst = ((item.get("data") or {}).get("instant") or {}).get("details") or {}
+            if "air_temperature" not in d_inst:
+                continue
+            t_val = float(d_inst["air_temperature"])
+            n1 = (item.get("data") or {}).get("next_1_hours") or {}
+            n6 = (item.get("data") or {}).get("next_6_hours") or {}
+            sym = (n1.get("summary") or {}).get("symbol_code") or (n6.get("summary") or {}).get("symbol_code")
+            precip_mm = float(
+                (n1.get("details") or {}).get("precipitation_amount")
+                or (n6.get("details") or {}).get("precipitation_amount")
+                or 0.0
+            )
+            bucket = daily_buckets.setdefault(
+                d_str,
+                {"dt": dt_loc, "temps": [], "best_sym": sym, "best_dist": 99, "has_precip": False, "max_precip": 0.0},
+            )
+            bucket["temps"].append(t_val)
+            if precip_mm > 0.1:
+                bucket["has_precip"] = True
+                bucket["max_precip"] = max(bucket["max_precip"], precip_mm)
+            dist = abs(dt_loc.hour - 13)
+            if sym and dist < bucket["best_dist"]:
+                bucket["best_dist"] = dist
+                bucket["best_sym"] = sym
+
+        forecast_days: List[Dict[str, Any]] = []
+        for d_str in sorted(daily_buckets.keys())[:5]:
+            b = daily_buckets[d_str]
+            t_min_v = round(min(b["temps"]), 1)
+            t_max_v = round(max(b["temps"]), 1)
+            d_desc, d_icon, d_group = _map_met_no_symbol(b["best_sym"] or "partlycloudy_day")
+            d_icon_day = f"{d_icon[:2]}d"
+            dt_obj = b["dt"]
+            day_label = "Сьогодні" if d_str == today_str else f"{UA_WEEKDAYS_SHORT[dt_obj.weekday()]}, {dt_obj.strftime('%d.%m')}"
+            pop_est = 0
+            if b["has_precip"] or d_group in ("rain", "snow", "thunderstorm"):
+                pop_est = 80 if b["max_precip"] >= 1.0 else 50
+            forecast_days.append({
+                "date": d_str,
+                "day_label": day_label,
+                "temp_min": t_min_v,
+                "temp_max": t_max_v,
+                "temp_min_formatted": f"{'+' if t_min_v > 0 else ''}{int(round(t_min_v))}°",
+                "temp_max_formatted": f"{'+' if t_max_v > 0 else ''}{int(round(t_max_v))}°",
+                "icon_code": d_icon_day,
+                "icon_emoji": map_icon_to_emoji(d_icon_day),
+                "description": d_desc,
+                "pop_percent": pop_est,
+            })
+
+        return {
+            "provider": "met_no",
+            "provider_label": WEATHER_PROVIDER_LABELS["met_no"],
+            "temp_c": temp_c,
+            "feels_like_c": feels_like_c,
+            "humidity_percent": humidity,
+            "wind_speed_mps": wind_mps,
+            "pressure_mmhg": pressure_mmhg,
+            "description": desc,
+            "icon_code": icon_code,
+            "icon_emoji": map_icon_to_emoji(icon_code),
+            "condition_group": cond_group,
+            "is_rain": cond_group in ("rain", "thunderstorm"),
+            "forecast": forecast_days,
+            "lat_lon": (lat, lon),
+        }
+    except Exception as exc:
+        logger.warning("Met.no (Yr.no) weather fetch failed for %s: %s", city, exc)
+        return None
+
+
+async def fetch_openweather_normalized(
+    city: str,
+    api_key: str,
+) -> Optional[Dict[str, Any]]:
+    """Wraps fetch_openweather_data into the normalized multi-provider weather payload."""
+    if not api_key:
+        return None
+    data, forecast_days = await fetch_openweather_data(city, api_key)
+    if not data or "main" not in data:
+        return None
+    main = data.get("main", {})
+    weather_arr = data.get("weather", [{}])
+    weather_first = weather_arr[0] if weather_arr else {}
+    icon_code = weather_first.get("icon", "02d")
+    desc = str(weather_first.get("description", "Хмарно з проясненнями")).capitalize()
+    temp_c = round(float(main.get("temp", 0.0)), 1)
+    feels_like_c = round(float(main.get("feels_like", temp_c)), 1)
+    humidity = int(main.get("humidity", 0))
+    wind = data.get("wind", {})
+    wind_mps = round(float(wind.get("speed", 0.0)), 1)
+    pressure_hpa = int(main.get("pressure", 1013))
+    pressure_mmhg = int(round(pressure_hpa * 0.750062))
+    cond_group = _condition_group_from_owm_icon(icon_code, desc)
+    is_rain = "rain" in data or cond_group in ("rain", "thunderstorm") or "drizzle" in desc.lower() or "дощ" in desc.lower()
+    lat_lon = None
+    if isinstance(data.get("coord"), dict):
+        try:
+            lat_lon = (float(data["coord"]["lat"]), float(data["coord"]["lon"]))
+        except (TypeError, ValueError, KeyError):
+            lat_lon = None
+
+    return {
+        "provider": "openweather",
+        "provider_label": WEATHER_PROVIDER_LABELS["openweather"],
+        "temp_c": temp_c,
+        "feels_like_c": feels_like_c,
+        "humidity_percent": humidity,
+        "wind_speed_mps": wind_mps,
+        "pressure_mmhg": pressure_mmhg,
+        "description": desc,
+        "icon_code": icon_code,
+        "icon_emoji": map_icon_to_emoji(icon_code),
+        "condition_group": cond_group,
+        "is_rain": is_rain,
+        "forecast": forecast_days,
+        "lat_lon": lat_lon,
+    }
+
+
+def detect_weather_discrepancies(
+    primary: Dict[str, Any],
+    secondaries: List[Dict[str, Any]],
+) -> List[str]:
+    """
+    Silently compares primary weather provider against secondary provider(s) and returns
+    concise Ukrainian user-facing notices only when there is a meaningful discrepancy
+    (precipitation/hazard mismatch, >= 4.0°C temp difference, or strong wind mismatch).
+    """
+    notices: List[str] = []
+    p_group = str(primary.get("condition_group") or "cloudy")
+    p_temp = float(primary.get("temp_c") or 0.0)
+    p_wind = float(primary.get("wind_speed_mps") or 0.0)
+    calm_groups = {"clear", "cloudy"}
+    hazard_groups = {"thunderstorm", "snow", "rain", "fog"}
+
+    for sec in secondaries:
+        if not sec:
+            continue
+        s_label = str(sec.get("provider_label") or sec.get("provider") or "інший сервіс")
+        s_group = str(sec.get("condition_group") or "cloudy")
+        s_desc = str(sec.get("description") or "").strip()
+        s_temp = float(sec.get("temp_c") or 0.0)
+        s_temp_fmt = _format_signed_temp(s_temp)
+        s_wind = float(sec.get("wind_speed_mps") or 0.0)
+
+        # 1. Significant weather / precipitation mismatch
+        if p_group in calm_groups and s_group in hazard_groups:
+            notices.append(
+                f"Зверніть увагу: сервіс {s_label} прогнозує «{s_desc}» ({s_temp_fmt})."
+            )
+            continue
+        if (
+            (p_group == "rain" and s_group in ("snow", "thunderstorm"))
+            or (p_group == "snow" and s_group == "thunderstorm")
+        ):
+            notices.append(
+                f"Зверніть увагу: сервіс {s_label} прогнозує «{s_desc}» ({s_temp_fmt})."
+            )
+            continue
+        if p_group in ("thunderstorm", "snow", "rain") and s_group == "clear":
+            notices.append(
+                f"Інший прогноз: сервіс {s_label} показує «{s_desc}» ({s_temp_fmt})."
+            )
+            continue
+
+        # 2. Large temperature discrepancy (>= 4.0°C)
+        if abs(p_temp - s_temp) >= 4.0:
+            notices.append(
+                f"Зверніть увагу: сервіс {s_label} показує іншу температуру — {s_temp_fmt} ({s_desc})."
+            )
+            continue
+
+        # 3. Strong wind warning mismatch
+        if p_wind < 10.0 and s_wind >= 12.0 and (s_wind - p_wind) >= 5.0:
+            notices.append(
+                f"Зверніть увагу: сервіс {s_label} прогнозує сильний вітер ({s_wind:.1f} м/с)."
+            )
+
+    return notices
+
+
+def _resolve_provider_order(configured_provider: str, has_owm_key: bool) -> List[str]:
+    mode = str(configured_provider or "auto").strip().lower()
+    if mode == "open_meteo":
+        order = ["open_meteo", "met_no"]
+        if has_owm_key:
+            order.append("openweather")
+        return order
+    if mode == "met_no":
+        order = ["met_no", "open_meteo"]
+        if has_owm_key:
+            order.append("openweather")
+        return order
+    if mode == "openweather":
+        return (["openweather", "open_meteo", "met_no"] if has_owm_key else ["open_meteo", "met_no"])
+    # Default: "auto" -> OpenWeatherMap if key configured, otherwise Open-Meteo primary + Met.no cross-check/fallback
+    if has_owm_key:
+        return ["openweather", "open_meteo", "met_no"]
+    return ["open_meteo", "met_no"]
+
+
 def _parse_iso_aware(raw_val: Any) -> Optional[datetime]:
     if not raw_val:
         return None
@@ -777,7 +1282,11 @@ async def get_facility_weather(db: AsyncSession, facility_id: int, force: bool =
         name_raw=facility.name,
     )
     lat_lon = KNOWN_COORDINATES.get(city_name.lower())
-    cache_key = f"weather_{city_name.lower()}"
+    configured_provider = (get_effective_str_setting("weather_provider", "WEATHER_PROVIDER", "auto") or "auto").strip().lower()
+    api_key = get_effective_str_setting("openweather_api_key", "OPENWEATHER_API_KEY", "")
+    provider_order = _resolve_provider_order(configured_provider, bool(api_key))
+
+    cache_key = f"weather_{configured_provider}_{city_name.lower()}"
     now_ts = time.time()
     cache_minutes = get_effective_int_setting("weather_cache_minutes", "WEATHER_CACHE_MINUTES", settings.WEATHER_CACHE_MINUTES, min_value=1)
     cache_ttl = cache_minutes * 60
@@ -785,49 +1294,48 @@ async def get_facility_weather(db: AsyncSession, facility_id: int, force: bool =
     # Перевірка кешу (якщо не запрошено примусове оновлення і в кеші вже є 5-денний прогноз)
     cached = _WEATHER_CACHE.get(cache_key)
     if not force and cached and (now_ts - cached[0]) < cache_ttl and cached[1].get("forecast"):
-        if "warnings" in cached[1]:
+        if "warnings" in cached[1] and "discrepancy_notices" in cached[1]:
             return cached[1]
 
-    api_key = get_effective_str_setting("openweather_api_key", "OPENWEATHER_API_KEY", "")
-    all_warnings_task = fetch_meteoalarm_ukraine_warnings(force=force)
+    # Resolve coordinates once if any free provider is in the chain
+    resolved_coords = lat_lon
+    if not resolved_coords and any(p in ("open_meteo", "met_no") for p in provider_order):
+        resolved_coords = await resolve_city_coordinates(city_name)
 
-    if not api_key:
-        all_warnings = await all_warnings_task
-        loc_warnings = filter_warnings_for_location(all_warnings, region_name, city_name, lat_lon=lat_lon)
-        max_lvl = loc_warnings[0]["level"] if loc_warnings else "none"
-        return {
-            "is_available": False,
-            "city": city_name,
-            "region": region_name,
-            "temp_c": None,
-            "description": "API ключ погоди не налаштовано",
-            "icon_emoji": "⛅",
-            "generator_tip": "Налаштуйте OpenWeather API Key у розділі «Сервер та Інтеграції» для отримання порад оператору",
-            "forecast": [],
-            "warnings": loc_warnings,
-            "has_warnings": bool(loc_warnings),
-            "max_warning_level": max_lvl,
-            "updated_at": now_facility().isoformat()
-        }
+    async def _fetch_by_name(prov: str) -> Optional[Dict[str, Any]]:
+        if prov == "openweather":
+            return await fetch_openweather_normalized(city_name, api_key)
+        if prov == "open_meteo":
+            return await fetch_open_meteo_weather(city_name, lat_lon=resolved_coords)
+        if prov == "met_no":
+            return await fetch_met_no_weather(city_name, lat_lon=resolved_coords)
+        return None
 
-    ow_res, ma_res = await asyncio.gather(
-        fetch_openweather_data(city_name, api_key),
-        all_warnings_task,
+    provider_tasks = [_fetch_by_name(p) for p in provider_order]
+    gathered = await asyncio.gather(
+        *provider_tasks,
+        fetch_meteoalarm_ukraine_warnings(force=force),
         return_exceptions=True,
     )
-    data, forecast_days = (ow_res if not isinstance(ow_res, Exception) else (None, []))
+    provider_results_raw = gathered[:-1]
+    ma_res = gathered[-1]
     all_warnings = ma_res if not isinstance(ma_res, Exception) else []
 
-    if data and isinstance(data.get("coord"), dict) and not lat_lon:
-        try:
-            lat_lon = (float(data["coord"]["lat"]), float(data["coord"]["lon"]))
-        except (TypeError, ValueError, KeyError):
-            pass
+    successful_providers: List[Dict[str, Any]] = []
+    for res in provider_results_raw:
+        if not isinstance(res, Exception) and isinstance(res, dict) and res.get("temp_c") is not None:
+            successful_providers.append(res)
 
-    loc_warnings = filter_warnings_for_location(all_warnings, region_name, city_name, lat_lon=lat_lon)
+    if not resolved_coords:
+        for sp in successful_providers:
+            if sp.get("lat_lon"):
+                resolved_coords = sp["lat_lon"]
+                break
+
+    loc_warnings = filter_warnings_for_location(all_warnings, region_name, city_name, lat_lon=resolved_coords)
     max_lvl = loc_warnings[0]["level"] if loc_warnings else "none"
 
-    if not data or "main" not in data:
+    if not successful_providers:
         # Якщо свіжий запит не вдався, але в пам'яті є попередні дані — повертаємо їх зі свіжими попередженнями
         if cached:
             fallback_res = dict(cached[1])
@@ -842,28 +1350,39 @@ async def get_facility_weather(db: AsyncSession, facility_id: int, force: bool =
             "temp_c": None,
             "description": "Погодні дані тимчасово недоступні",
             "icon_emoji": "⛅",
-            "generator_tip": "Перевірте OpenWeather API Key у розділі «Сервер та Інтеграції» або з'єднання",
+            "generator_tip": "Не вдалося отримати дані від погодних сервісів. Перевірте з'єднання з інтернетом.",
             "forecast": [],
             "warnings": loc_warnings,
             "has_warnings": bool(loc_warnings),
             "max_warning_level": max_lvl,
-            "updated_at": now_facility().isoformat()
+            "provider": provider_order[0] if provider_order else "open_meteo",
+            "provider_label": WEATHER_PROVIDER_LABELS.get(provider_order[0], "Open-Meteo") if provider_order else "Open-Meteo",
+            "configured_provider": configured_provider,
+            "is_fallback": False,
+            "secondary_sources": [],
+            "discrepancy_notices": [],
+            "updated_at": now_facility().isoformat(),
         }
 
-    main = data.get("main", {})
-    weather_arr = data.get("weather", [{}])
-    weather_first = weather_arr[0] if weather_arr else {}
-    icon_code = weather_first.get("icon", "02d")
-    desc = weather_first.get("description", "Хмарно з проясненнями").capitalize()
-    temp_c = round(float(main.get("temp", 0.0)), 1)
-    feels_like_c = round(float(main.get("feels_like", temp_c)), 1)
-    humidity = int(main.get("humidity", 0))
-    wind = data.get("wind", {})
-    wind_mps = round(float(wind.get("speed", 0.0)), 1)
-    pressure_hpa = int(main.get("pressure", 1013))
-    pressure_mmhg = int(round(pressure_hpa * 0.750062))
-    is_rain = "rain" in data or "drizzle" in desc.lower() or "дощ" in desc.lower()
+    primary = successful_providers[0]
+    secondaries = successful_providers[1:]
+    is_fallback = primary["provider"] != provider_order[0]
 
+    temp_c = primary["temp_c"]
+    feels_like_c = primary["feels_like_c"]
+    humidity = primary["humidity_percent"]
+    wind_mps = primary["wind_speed_mps"]
+    pressure_mmhg = primary["pressure_mmhg"]
+    desc = primary["description"]
+    icon_code = primary["icon_code"]
+    is_rain = bool(primary.get("is_rain"))
+    forecast_days = primary.get("forecast") or []
+
+    if not forecast_days:
+        for sec in secondaries:
+            if sec.get("forecast"):
+                forecast_days = sec["forecast"]
+                break
     if not forecast_days and cached and cached[1].get("forecast"):
         forecast_days = cached[1]["forecast"]
 
@@ -872,26 +1391,46 @@ async def get_facility_weather(db: AsyncSession, facility_id: int, force: bool =
         top_w = loc_warnings[0]
         tip += f" Штормове попередження ({top_w['level_ua']}): {top_w['event']}."
 
+    discrepancy_notices = detect_weather_discrepancies(primary, secondaries)
+    secondary_sources = [
+        {
+            "provider": s["provider"],
+            "provider_label": s["provider_label"],
+            "temp_c": s["temp_c"],
+            "temp_formatted": _format_signed_temp(s["temp_c"]),
+            "description": s["description"],
+            "icon_emoji": s["icon_emoji"],
+            "condition_group": s["condition_group"],
+        }
+        for s in secondaries
+    ]
+
     result = {
         "is_available": True,
         "city": city_name,
         "region": region_name,
         "temp_c": temp_c,
-        "temp_formatted": f"{'+' if temp_c > 0 else ''}{temp_c:.1f}°C",
+        "temp_formatted": _format_signed_temp(temp_c),
         "feels_like_c": feels_like_c,
-        "feels_like_formatted": f"{'+' if feels_like_c > 0 else ''}{feels_like_c:.1f}°C",
+        "feels_like_formatted": _format_signed_temp(feels_like_c),
         "humidity_percent": humidity,
         "wind_speed_mps": wind_mps,
         "pressure_mmhg": pressure_mmhg,
         "description": desc,
         "icon_code": icon_code,
-        "icon_emoji": map_icon_to_emoji(icon_code),
+        "icon_emoji": primary["icon_emoji"],
         "generator_tip": tip,
         "forecast": forecast_days,
         "warnings": loc_warnings,
         "has_warnings": bool(loc_warnings),
         "max_warning_level": max_lvl,
-        "updated_at": now_facility().isoformat()
+        "provider": primary["provider"],
+        "provider_label": primary["provider_label"],
+        "configured_provider": configured_provider,
+        "is_fallback": is_fallback,
+        "secondary_sources": secondary_sources,
+        "discrepancy_notices": discrepancy_notices,
+        "updated_at": now_facility().isoformat(),
     }
 
     _WEATHER_CACHE[cache_key] = (now_ts, result)

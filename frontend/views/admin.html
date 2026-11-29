@@ -883,17 +883,28 @@
             <strong style="display: block; font-size: 0.98rem; margin-bottom: 0.85rem;">🔌 Зовнішні API-сервіси (Погода та Повітряні тривоги)</strong>
 
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem;">
-              <!-- OpenWeatherMap -->
+              <!-- Weather Providers (Open-Meteo, Yr.no, OpenWeatherMap) -->
               <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 0.65rem; padding: 0.9rem;">
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem;">
-                  <strong>⛅ OpenWeatherMap API</strong>
+                  <strong>⛅ Погода (Open-Meteo · Yr.no · OpenWeather)</strong>
                   <span id="srvSourceOpenWeather" class="admin-spoiler-badge badge-muted">—</span>
                 </div>
                 <div class="form-group" style="margin-bottom: 0.55rem;">
-                  <label class="smtp-field-label" for="srvOpenWeatherKey">API Ключ</label>
+                  <label class="smtp-field-label" for="srvWeatherProvider">Пріоритетний провайдер погоди</label>
+                  <div style="display: flex; gap: 0.4rem;">
+                    <select id="srvWeatherProvider" style="flex: 1;">
+                      <option value="auto">Авто (OpenWeather при ключі → Open-Meteo + звірка Yr.no)</option>
+                      <option value="open_meteo">Open-Meteo (без ключа · ECMWF/ICON)</option>
+                      <option value="met_no">Yr.no / Met.no (без ключа · Норвезький метеоінститут)</option>
+                      <option value="openweather">OpenWeatherMap (потрібен API-ключ)</option>
+                    </select>
+                    <button type="button" class="btn-action" style="padding: 0.4rem 0.65rem; min-height: auto; flex-direction: row;" onclick="testSelectedWeatherProvider(this)" title="Перевірити обраного провайдера погоди">🧪 Тест</button>
+                  </div>
+                </div>
+                <div class="form-group" style="margin-bottom: 0.55rem;">
+                  <label class="smtp-field-label" for="srvOpenWeatherKey">API Ключ OpenWeatherMap (необов'язково)</label>
                   <div style="display: flex; gap: 0.4rem;">
                     <input type="password" id="srvOpenWeatherKey" autocomplete="new-password" placeholder="Введіть новий ключ або залиште порожнім" style="flex: 1;">
-                    <button type="button" class="btn-action" style="padding: 0.4rem 0.65rem; min-height: auto; flex-direction: row;" onclick="testServerIntegration('openweather', this)" title="Перевірити OpenWeatherMap">🧪 Тест</button>
                     <button type="button" class="btn-action" style="padding: 0.4rem 0.6rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearServerSecretKey('openweather_api_key', 'OpenWeatherMap API Key')" title="Очистити ключ із БД">🗑️</button>
                   </div>
                 </div>
@@ -901,6 +912,9 @@
                   <label class="smtp-field-label" for="srvWeatherCacheMin">Кеш прогнозу погоди (хвилин)</label>
                   <input type="number" id="srvWeatherCacheMin" min="1" max="1440" placeholder="20">
                 </div>
+                <p style="font-size: 0.74rem; color: var(--text-muted); margin: 0.45rem 0 0;">
+                  Інші доступні провайдери перевіряються фоново: при великій розбіжності (напр. сніг/дощ або ≥4°C) у модалці погоди показується підказка.
+                </p>
                 <div id="srvTestRes-openweather" style="display: none; margin-top: 0.5rem; font-size: 0.8rem;"></div>
               </div>
 

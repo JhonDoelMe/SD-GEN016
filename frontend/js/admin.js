@@ -2102,6 +2102,7 @@ function _renderServerConfigUI(res) {
   setVal('srvJwtExpireMinutes', cfg.access_token_expire_minutes ?? 1440);
   setVal('srvLoginMaxAttempts', cfg.login_max_attempts ?? 5);
   setVal('srvLoginLockoutSeconds', cfg.login_lockout_seconds ?? 300);
+  setVal('srvWeatherProvider', cfg.weather_provider || 'auto');
   setVal('srvWeatherCacheMin', cfg.weather_cache_minutes ?? 20);
   setVal('srvAlertsCacheSec', cfg.alerts_cache_seconds ?? 15);
   setVal('srvUkraineAlarmCacheSec', cfg.ukraine_alarm_cache_seconds ?? 60);
@@ -2130,7 +2131,14 @@ function _renderServerConfigUI(res) {
   }
 
   _applySourceBadge('srvDomainSourceBadge', src.primary_domain === 'db' ? 'db' : src.primary_domain, `Джерело: ${src.primary_domain || 'default'}`);
-  _applySourceBadge('srvSourceOpenWeather', cfg.openweather_api_key ? src.openweather_api_key : 'default', cfg.openweather_api_key ? (_SERVER_SOURCE_LABELS[src.openweather_api_key]?.text || 'Налаштовано') : 'Не задано');
+  const wpMode = cfg.weather_provider || 'auto';
+  const wpBadgeMap = {
+    auto: cfg.openweather_api_key ? 'Авто · OWM + резерв' : 'Авто · Open-Meteo',
+    open_meteo: 'Open-Meteo (без ключа)',
+    met_no: 'Yr.no (без ключа)',
+    openweather: cfg.openweather_api_key ? 'OpenWeatherMap' : 'OWM (немає ключа)',
+  };
+  _applySourceBadge('srvSourceOpenWeather', (wpMode === 'openweather' && !cfg.openweather_api_key) ? 'default' : 'db', wpBadgeMap[wpMode] || 'Авто');
 
   const alertsSrc = cfg.alerts_in_ua_token ? src.alerts_in_ua_token : (cfg.ukraine_alarm_api_key ? src.ukraine_alarm_api_key : 'default');
   const alertsActive = Boolean(cfg.alerts_in_ua_token || cfg.ukraine_alarm_api_key);
@@ -2226,6 +2234,7 @@ window.saveAdminServerConfig = async function (btnEl = null) {
     access_token_expire_minutes: intOrUndef('srvJwtExpireMinutes'),
     login_max_attempts: intOrUndef('srvLoginMaxAttempts'),
     login_lockout_seconds: intOrUndef('srvLoginLockoutSeconds'),
+    weather_provider: document.getElementById('srvWeatherProvider')?.value || 'auto',
     weather_cache_minutes: intOrUndef('srvWeatherCacheMin'),
     alerts_cache_seconds: intOrUndef('srvAlertsCacheSec'),
     ukraine_alarm_cache_seconds: intOrUndef('srvUkraineAlarmCacheSec')
@@ -2279,7 +2288,18 @@ window.clearServerSecretKey = async function (keyName, label) {
   }
 };
 
-window.testServerIntegration = async function (provider, btnEl = null) {
+window.testSelectedWeatherProvider = function (btnEl = null) {
+  const mode = document.getElementById('srvWeatherProvider')?.value || 'auto';
+  const map = {
+    auto: 'weather_auto',
+    open_meteo: 'open_meteo',
+    met_no: 'met_no',
+    openweather: 'openweather',
+  };
+  return window.testServerIntegration(map[mode] || 'weather_auto', btnEl, 'srvTestRes-openweather');
+};
+
+window.testServerIntegration = async function (provider, btnEl = null, resBoxIdOverride = null) {
   if (!isSuperAdmin()) return;
   const inputMap = {
     openweather: 'srvOpenWeatherKey',
@@ -2289,7 +2309,7 @@ window.testServerIntegration = async function (provider, btnEl = null) {
   };
   const inputId = inputMap[provider];
   const candidateVal = inputId ? (document.getElementById(inputId)?.value.trim() || '') : '';
-  const resBox = document.getElementById(`srvTestRes-${provider}`);
+  const resBox = document.getElementById(resBoxIdOverride || `srvTestRes-${provider}`);
   const origText = btnEl?.textContent || '';
 
   if (btnEl) {

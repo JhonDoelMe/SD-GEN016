@@ -300,6 +300,19 @@ window.populateWeatherModal = function(w) {
       warnBox.style.display = 'none';
     }
   }
+  const discBox = document.getElementById('weatherDiscrepancySection');
+  if (discBox) {
+    const notices = Array.isArray(w.discrepancy_notices) ? w.discrepancy_notices.filter(Boolean) : [];
+    if (notices.length > 0) {
+      discBox.innerHTML = notices
+        .map((msg) => `<div style="display:flex;gap:0.4rem;align-items:flex-start;"><span>ℹ️</span><span>${escapeHtml(String(msg))}</span></div>`)
+        .join('<div style="height:0.3rem;"></div>');
+      discBox.style.display = 'block';
+    } else {
+      discBox.innerHTML = '';
+      discBox.style.display = 'none';
+    }
+  }
   if (feels) feels.innerText = w.feels_like_formatted || `${w.feels_like_c}°C`;
   if (hum) hum.innerText = `${w.humidity_percent}%`;
   if (wind) wind.innerText = `${w.wind_speed_mps} м/с`;
@@ -361,7 +374,12 @@ window.populateWeatherModal = function(w) {
         dtStr = 'щойно';
       }
     }
-    sync.innerText = `Оновлено: ${dtStr} (Київ)`;
+    const provLabel = w.provider_label ? ` · ${w.provider_label}${w.is_fallback ? ' (резерв)' : ''}` : '';
+    const secLabels = Array.isArray(w.secondary_sources)
+      ? w.secondary_sources.map((s) => s.provider_label).filter(Boolean)
+      : [];
+    const secStr = secLabels.length > 0 ? ` · звірка: ${secLabels.join(', ')}` : '';
+    sync.innerText = `Оновлено: ${dtStr} (Київ)${provLabel}${secStr}`;
   }
 };
 
