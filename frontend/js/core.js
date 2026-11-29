@@ -153,6 +153,7 @@ window.openServerSettingsModal = async function() {
     statusEl.style.display = 'none';
   }
   modal.style.display = 'flex';
+  document.documentElement.classList.add('modal-open');
   document.body.classList.add('modal-open');
   if (isNative) {
     if (window.ViewLoader?.ensureScript && typeof window.refreshOtaVersionBadge !== 'function') {
@@ -866,6 +867,7 @@ window.openModal = async function (id, options = {}) {
     modal.style.display = 'flex';
     window._openModalStack = (window._openModalStack || []).filter((mId) => mId !== id);
     window._openModalStack.push(id);
+    document.documentElement.classList.add('modal-open');
     document.body.classList.add('modal-open');
     if (typeof toggleNavDrawer === 'function') toggleNavDrawer(false);
     if (typeof closeAccountMenu === 'function') closeAccountMenu();
@@ -1037,6 +1039,7 @@ window.closeModal = function (id) {
   }
   const anyOpen = Array.from(document.querySelectorAll('.modal-overlay')).some(m => m.style.display === 'flex' || m.style.display === 'block');
   if (!anyOpen) {
+    document.documentElement.classList.remove('modal-open');
     document.body.classList.remove('modal-open');
   }
 };

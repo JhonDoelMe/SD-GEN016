@@ -1,6 +1,13 @@
 /* ==========================================================================
    Modals
    ========================================================================== */
+html.modal-open,
+body.modal-open {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  height: 100%;
+}
+
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -11,6 +18,7 @@
   align-items: center;
   z-index: 1000;
   padding: 1rem;
+  overscroll-behavior: contain;
 }
 
 /* High-priority overlay modals (Password reset & Diagnostic test consoles) */

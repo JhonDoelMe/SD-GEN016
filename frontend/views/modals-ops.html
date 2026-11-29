@@ -139,12 +139,16 @@
 
         <div class="form-group">
           <label>Фото чека (необов'язково)</label>
-          <div style="display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap;">
-            <label class="btn-action" style="padding: 0.42rem 0.85rem; min-height: auto; flex-direction: row; cursor: pointer; margin: 0;">
-              <span>📷 Обрати / сфотографувати чек</span>
-              <input type="file" id="recPhotoInput" accept="image/jpeg,image/png,image/webp,image/gif,image/*" style="display: none;" onchange="handleReceiptPhotoSelect(this)">
+          <div style="display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap;">
+            <label class="btn-action" style="padding: 0.42rem 0.78rem; min-height: auto; flex-direction: row; cursor: pointer; margin: 0;">
+              <span>📸 Камера</span>
+              <input type="file" id="recPhotoCameraInput" accept="image/*" capture="environment" style="display: none;" onchange="handleReceiptPhotoSelect(this)">
             </label>
-            <span id="recPhotoFileName" style="font-size: 0.8rem; color: var(--text-muted); max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Файл не обрано</span>
+            <label class="btn-action" style="padding: 0.42rem 0.78rem; min-height: auto; flex-direction: row; cursor: pointer; margin: 0;">
+              <span>🖼️ Галерея</span>
+              <input type="file" id="recPhotoInput" accept="image/*" style="display: none;" onchange="handleReceiptPhotoSelect(this)">
+            </label>
+            <span id="recPhotoFileName" style="font-size: 0.8rem; color: var(--text-muted); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Файл не обрано</span>
             <button type="button" id="btnClearRecPhoto" class="btn-action" style="display: none; padding: 0.3rem 0.55rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearReceiptPhotoSelection()" title="Прибрати фото">✕</button>
           </div>
           <div id="recPhotoPreviewWrap" style="display: none; margin-top: 0.5rem;">
@@ -160,8 +164,9 @@
     </div>
   </div>
 
-  <!-- Hidden file input for attaching/replacing photo on existing receipts -->
-  <input type="file" id="attachReceiptPhotoInput" accept="image/jpeg,image/png,image/webp,image/gif,image/*" style="display: none;" onchange="handleAttachReceiptPhotoFile(this)">
+  <!-- Hidden file inputs for attaching/replacing photo on existing receipts (Gallery & Camera) -->
+  <input type="file" id="attachReceiptPhotoInput" accept="image/*" style="display: none;" onchange="handleAttachReceiptPhotoFile(this)">
+  <input type="file" id="attachReceiptPhotoCameraInput" accept="image/*" capture="environment" style="display: none;" onchange="handleAttachReceiptPhotoFile(this)">
 
   <!-- Modal: Fuel Receipt Photo Lightbox Viewer -->
   <div id="modalReceiptPhotoViewer" class="modal-overlay" onclick="if (event.target === this) closeReceiptPhotoViewer()">
@@ -176,10 +181,11 @@
         <span id="receiptPhotoViewerLoader" style="font-size: 0.85rem; color: var(--text-muted);">Завантаження фото...</span>
       </div>
       <div class="modal-actions" style="justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem;">
-        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          <a id="btnDownloadReceiptPhoto" class="btn-action" style="padding: 0.45rem 0.85rem; min-height: auto; flex-direction: row; text-decoration: none;" download="receipt.webp">⬇️ Завантажити</a>
-          <button type="button" id="btnReplaceReceiptPhoto" class="btn-action" style="padding: 0.45rem 0.85rem; min-height: auto; flex-direction: row; display: none;" onclick="replaceCurrentReceiptPhoto()">📷 Замінити</button>
-          <button type="button" id="btnDeleteReceiptPhoto" class="btn-action" style="padding: 0.45rem 0.85rem; min-height: auto; flex-direction: row; color: #f87171; border-color: rgba(239,68,68,0.45); display: none;" onclick="deleteCurrentReceiptPhoto()">🗑️ Видалити</button>
+        <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+          <a id="btnDownloadReceiptPhoto" class="btn-action" style="padding: 0.45rem 0.8rem; min-height: auto; flex-direction: row; text-decoration: none;" download="receipt.webp">⬇️ Зберегти</a>
+          <button type="button" id="btnReplaceReceiptPhotoCam" class="btn-action" style="padding: 0.45rem 0.8rem; min-height: auto; flex-direction: row; display: none;" onclick="replaceCurrentReceiptPhoto(true)">📸 Камера</button>
+          <button type="button" id="btnReplaceReceiptPhoto" class="btn-action" style="padding: 0.45rem 0.8rem; min-height: auto; flex-direction: row; display: none;" onclick="replaceCurrentReceiptPhoto(false)">🖼️ Галерея</button>
+          <button type="button" id="btnDeleteReceiptPhoto" class="btn-action" style="padding: 0.45rem 0.8rem; min-height: auto; flex-direction: row; color: #f87171; border-color: rgba(239,68,68,0.45); display: none;" onclick="deleteCurrentReceiptPhoto()">🗑️ Видалити</button>
         </div>
         <button type="button" class="btn-secondary" onclick="closeReceiptPhotoViewer()">Закрити</button>
       </div>

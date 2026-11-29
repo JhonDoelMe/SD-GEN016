@@ -5,6 +5,14 @@
 
 ---
 
+## [v6.2.1] — 2026-11-29
+### 📸 Прямий доступ до камери для фото чеків (Android + WebApp) та фікс блокування скролу фону під модалками
+- **Фото чеків — окремі кнопки `📸 Камера` (`capture="environment"`) та `🖼️ Галерея` ([`modals-ops.html`](frontend/views/modals-ops.html), [`fuel.js`](frontend/js/fuel.js), [`AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml))**:
+  - На сучасних смартфонах (Android 13+ із Google Photos Photo Picker) розділено виклик камери та галереї у формі прийому палива, журналі надходжень і lightbox-переглядачі чека.
+  - В `AndroidManifest.xml` додано `android.permission.CAMERA`, `<uses-feature android:name="android.hardware.camera" android:required="false" />` та `<queries>` для `IMAGE_CAPTURE`, щоб Android APK відкривав системну камеру напряму.
+- **Блокування скролу фонової сторінки під модалками ([`components.css`](frontend/css/components.css), [`core.js`](frontend/js/core.js))**:
+  - Додано відсутні CSS-правила `html.modal-open, body.modal-open { overflow: hidden !important; overscroll-behavior: none !important; }` та синхронізовано клас на `documentElement` у `openModal`/`closeModal` — усунено паразитну прокрутку фону за модалкою погоди та іншими модальними вікнами на мобільних пристроях.
+
 ## [v6.2.0] — 2026-11-29
 ### 🚀 Тихий режим сповіщень, безключові провайдери погоди (Open-Meteo + Yr.no) із тихою звіркою та фото чеків палива
 - **Індивідуальний «🌙 Тихий режим у неробочий час» ([`015_user_quiet_mode.py`](backend/alembic/versions/015_user_quiet_mode.py), [`notification_service.py`](backend/app/services/notification_service.py), [`auth.py`](backend/app/api/v1/auth.py), [`index.html`](frontend/index.html), [`modals-account.html`](frontend/views/modals-account.html), [`auth-nav.js`](frontend/js/auth-nav.js))**:
