@@ -89,6 +89,8 @@ class FuelReceiptOut(BaseModel):
     driver_name: str
     receipt_number: str
     comment: Optional[str] = None
+    has_photo: bool = False
+    photo_url: Optional[str] = None
     idempotency_key: Optional[str] = None
     created_at: datetime.datetime
 
@@ -190,6 +192,7 @@ class CanisterPoolOut(BaseModel):
     reserve_liters: float
     available_liters: float
     is_active: bool = True
+    last_receipt_id: Optional[int] = None
     updated_at: datetime.datetime
 
     model_config = {"from_attributes": True}

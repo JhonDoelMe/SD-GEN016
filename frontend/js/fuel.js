@@ -369,6 +369,7 @@ async function loadFuelData() {
     window._fuelReceiptsMap = {};
     (receipts || []).forEach((r) => { window._fuelReceiptsMap[r.id] = r; });
     const canEditReceipts = typeof isAdmin === 'function' && isAdmin();
+    const canAttachReceiptPhoto = typeof hasPermission === 'function' && hasPermission('fuel:receipt');
 
     window.renderPaginatedTable('fuelReceiptsTable', receipts, (r) => {
       const provLow = (r.fuel_provider || 'wog').toLowerCase();
@@ -385,8 +386,23 @@ async function loadFuelData() {
       const hoursLeft = Math.max(0, 72 - ageHours);
       const isEditable = canEditReceipts && Number.isFinite(ageHours) && ageHours >= 0 && ageHours <= 72;
 
-      const actionCell = isEditable
-        ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.55rem; min-height: auto; font-size: 0.82rem;" onclick="openEditReceiptModal(${Number(r.id)})" title="Редагувати надходження (залишилось ~${Math.ceil(hoursLeft)} год)">✏️</button>`
+      const actionBtns = [];
+      if (r.has_photo) {
+        actionBtns.push(
+          `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.82rem; border-color: rgba(56,189,248,0.45);" onclick="openReceiptPhotoViewer(${Number(r.id)})" title="Переглянути фото чека">🧾</button>`
+        );
+      } else if (canAttachReceiptPhoto) {
+        actionBtns.push(
+          `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.82rem; opacity: 0.78;" onclick="triggerAttachReceiptPhoto(${Number(r.id)})" title="Прикріпити фото чека">📷</button>`
+        );
+      }
+      if (isEditable) {
+        actionBtns.push(
+          `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.82rem;" onclick="openEditReceiptModal(${Number(r.id)})" title="Редагувати надходження (залишилось ~${Math.ceil(hoursLeft)} год)">✏️</button>`
+        );
+      }
+      const actionCell = actionBtns.length
+        ? `<div style="display: inline-flex; gap: 0.3rem; align-items: center; justify-content: center;">${actionBtns.join('')}</div>`
         : '<span style="color: var(--text-muted); font-size: 0.78rem;">—</span>';
 
       return `
@@ -497,6 +513,12 @@ document.addEventListener('submit', async (e) => {
     }
   }
 
+  const photoFile = document.getElementById('recPhotoInput')?.files?.[0] || null;
+  if (photoFile && photoFile.size > 10 * 1024 * 1024) {
+    showToast('Розмір фото чека перевищує 10 МБ', 'warning');
+    return;
+  }
+
   if (submitBtn) {
     submitBtn.disabled = true;
     submitBtn.innerHTML = 'Збереження...';
@@ -504,6 +526,8 @@ document.addEventListener('submit', async (e) => {
 
   try {
     const recFacilityId = parseInt(document.getElementById('recFacility').value, 10) || currentFacilityId;
+    let createdReceiptId = null;
+    let queuedOffline = false;
     if (inCanisterMode) {
       const updatedPool = await api(`/fuel/canisters/${encodeURIComponent(selPool.id)}/receive`, {
         method: 'POST',
@@ -527,8 +551,10 @@ document.addEventListener('submit', async (e) => {
       });
       closeModal('modalReceipt');
       if (updatedPool && updatedPool._queuedOffline) {
+        queuedOffline = true;
         showToast(`📥 Прийом ${canCount} каністр (+${liters.toFixed(1)} л) збережено в офлайн-чергу`, 'warning');
       } else {
+        createdReceiptId = updatedPool?.last_receipt_id || null;
         showToast(
           `Прийнято ${canCount} каністр (+${liters.toFixed(1)} л) на склад «${updatedPool.stock_name || updatedPool.name}»!`,
           'success'
@@ -558,8 +584,10 @@ document.addEventListener('submit', async (e) => {
       });
       closeModal('modalReceipt');
       if (saved && saved._queuedOffline) {
+        queuedOffline = true;
         showToast(`📥 Прийом +${liters.toFixed(1)} л збережено в офлайн-чергу`, 'warning');
       } else {
+        createdReceiptId = saved?.id || null;
         showToast(
           `Паливо оприбутковано: +${Number(saved.liters).toFixed(1)} л (${Number(saved.cost_total).toFixed(2)} грн)!`,
           'success'
@@ -567,10 +595,25 @@ document.addEventListener('submit', async (e) => {
       }
     }
 
+    if (photoFile) {
+      if (queuedOffline) {
+        showToast('Фото чека можна буде прикріпити в журналі надходжень після синхронізації.', 'info');
+      } else if (createdReceiptId) {
+        try {
+          const fd = new FormData();
+          fd.append('file', photoFile);
+          await api(`/fuel/receipts/${encodeURIComponent(createdReceiptId)}/photo`, { method: 'POST', body: fd });
+        } catch (photoErr) {
+          showToast(`Чек збережено, але не вдалося завантажити фото: ${photoErr.message}`, 'warning');
+        }
+      }
+    }
+
     document.getElementById('recCostTotal').value = '';
     document.getElementById('recNumber').value = '';
     document.getElementById('recComment').value = '';
     if (document.getElementById('recLiters')) document.getElementById('recLiters').value = '';
+    if (typeof window.clearReceiptPhotoSelection === 'function') window.clearReceiptPhotoSelection();
     await Promise.allSettled([loadFuelData(), loadAllData()]);
   } catch (err) {
     showToast(err.message || 'Помилка прийому палива', 'error');
@@ -1460,6 +1503,200 @@ document.addEventListener('submit', async (e) => {
     }
   }
 });
+
+// ---------------------------------------------------------------------------
+// 🧾 Fuel Receipt Photo Picker, Attach & Lightbox Viewer
+// ---------------------------------------------------------------------------
+let _recPhotoPreviewObjectUrl = null;
+let _recViewerObjectUrl = null;
+let _recViewerCurrentId = null;
+let _attachPhotoTargetReceiptId = null;
+
+window.handleReceiptPhotoSelect = function (inputEl) {
+  const nameEl = document.getElementById('recPhotoFileName');
+  const clearBtn = document.getElementById('btnClearRecPhoto');
+  const wrapEl = document.getElementById('recPhotoPreviewWrap');
+  const imgEl = document.getElementById('recPhotoPreviewImg');
+  if (_recPhotoPreviewObjectUrl) {
+    try { URL.revokeObjectURL(_recPhotoPreviewObjectUrl); } catch (_) {}
+    _recPhotoPreviewObjectUrl = null;
+  }
+  const file = inputEl?.files?.[0];
+  if (!file) {
+    if (nameEl) nameEl.textContent = 'Файл не обрано';
+    if (clearBtn) clearBtn.style.display = 'none';
+    if (wrapEl) wrapEl.style.display = 'none';
+    if (imgEl) imgEl.removeAttribute('src');
+    return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    showToast('Розмір фото чека перевищує 10 МБ', 'warning');
+    inputEl.value = '';
+    window.clearReceiptPhotoSelection();
+    return;
+  }
+  const sizeKb = Math.max(1, Math.round(file.size / 1024));
+  if (nameEl) {
+    nameEl.textContent = `${file.name} (${sizeKb} КБ)`;
+    nameEl.title = file.name;
+  }
+  if (clearBtn) clearBtn.style.display = 'inline-flex';
+  if (wrapEl && imgEl && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    _recPhotoPreviewObjectUrl = URL.createObjectURL(file);
+    imgEl.src = _recPhotoPreviewObjectUrl;
+    wrapEl.style.display = 'block';
+  }
+};
+
+window.clearReceiptPhotoSelection = function () {
+  const inputEl = document.getElementById('recPhotoInput');
+  if (inputEl) inputEl.value = '';
+  window.handleReceiptPhotoSelect(inputEl);
+};
+
+window.triggerAttachReceiptPhoto = async function (receiptId) {
+  if (window.ViewLoader?.ensureModal) {
+    await window.ViewLoader.ensureModal('modalReceiptPhotoViewer');
+  }
+  _attachPhotoTargetReceiptId = Number(receiptId);
+  const input = document.getElementById('attachReceiptPhotoInput');
+  if (input) {
+    input.value = '';
+    input.click();
+  }
+};
+
+window.handleAttachReceiptPhotoFile = async function (inputEl) {
+  const file = inputEl?.files?.[0];
+  const receiptId = _attachPhotoTargetReceiptId;
+  _attachPhotoTargetReceiptId = null;
+  if (!file || !receiptId) return;
+  if (file.size > 10 * 1024 * 1024) {
+    showToast('Розмір фото чека перевищує 10 МБ', 'warning');
+    inputEl.value = '';
+    return;
+  }
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    const updated = await api(`/fuel/receipts/${encodeURIComponent(receiptId)}/photo`, {
+      method: 'POST',
+      body: fd,
+    });
+    if (window._fuelReceiptsMap && updated?.id) {
+      window._fuelReceiptsMap[updated.id] = updated;
+    }
+    showToast('Фото чека успішно збережено!', 'success');
+    await loadFuelData();
+    if (_recViewerCurrentId === receiptId) {
+      await window.openReceiptPhotoViewer(receiptId);
+    }
+  } catch (err) {
+    showToast(`Помилка завантаження фото чека: ${err.message}`, 'error');
+  } finally {
+    inputEl.value = '';
+  }
+};
+
+window.openReceiptPhotoViewer = async function (receiptId) {
+  if (window.ViewLoader?.ensureModal) {
+    await window.ViewLoader.ensureModal('modalReceiptPhotoViewer');
+  }
+  const rec = (window._fuelReceiptsMap || {})[receiptId];
+  _recViewerCurrentId = Number(receiptId);
+
+  const titleEl = document.getElementById('receiptPhotoModalTitle');
+  const metaEl = document.getElementById('receiptPhotoMeta');
+  const imgEl = document.getElementById('receiptPhotoViewerImg');
+  const loaderEl = document.getElementById('receiptPhotoViewerLoader');
+  const dlBtn = document.getElementById('btnDownloadReceiptPhoto');
+  const replaceBtn = document.getElementById('btnReplaceReceiptPhoto');
+  const deleteBtn = document.getElementById('btnDeleteReceiptPhoto');
+
+  if (titleEl) {
+    titleEl.textContent = rec ? `🧾 Фото чека № ${rec.receipt_number}` : `🧾 Фото чека #${receiptId}`;
+  }
+  if (metaEl) {
+    metaEl.textContent = rec
+      ? `${formatDateTime(rec.created_at)} · ${formatLiters(rec.liters)} · ${formatMoney(rec.cost_total)} · ${rec.driver_name || ''}`
+      : '';
+  }
+  if (imgEl) {
+    imgEl.style.display = 'none';
+    imgEl.removeAttribute('src');
+  }
+  if (loaderEl) {
+    loaderEl.style.display = 'inline';
+    loaderEl.textContent = 'Завантаження фото...';
+  }
+  const canReplace = typeof hasPermission === 'function' && hasPermission('fuel:receipt');
+  const canDelete = canReplace && (
+    (typeof isAdmin === 'function' && isAdmin()) ||
+    (rec && currentUser && Number(rec.user_id) === Number(currentUser.id))
+  );
+  if (replaceBtn) replaceBtn.style.display = canReplace ? 'inline-flex' : 'none';
+  if (deleteBtn) deleteBtn.style.display = canDelete ? 'inline-flex' : 'none';
+
+  await openModal('modalReceiptPhotoViewer');
+
+  if (_recViewerObjectUrl) {
+    try { URL.revokeObjectURL(_recViewerObjectUrl); } catch (_) {}
+    _recViewerObjectUrl = null;
+  }
+  try {
+    const authToken = (typeof token !== 'undefined' && token) || localStorage.getItem('sd_token') || sessionStorage.getItem('sd_token') || '';
+    const resp = await fetch(`/api/v1/fuel/receipts/${encodeURIComponent(receiptId)}/photo?_t=${Date.now()}`, {
+      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+    });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    const blob = await resp.blob();
+    _recViewerObjectUrl = URL.createObjectURL(blob);
+    if (imgEl) {
+      imgEl.src = _recViewerObjectUrl;
+      imgEl.style.display = 'block';
+    }
+    if (loaderEl) loaderEl.style.display = 'none';
+    if (dlBtn) {
+      dlBtn.href = _recViewerObjectUrl;
+      dlBtn.download = `receipt_${(rec?.receipt_number || receiptId).toString().replace(/[^a-zA-Z0-9_-]+/g, '_')}.webp`;
+    }
+  } catch (err) {
+    if (loaderEl) {
+      loaderEl.style.display = 'inline';
+      loaderEl.textContent = `Не вдалося завантажити фото чека (${err.message})`;
+    }
+  }
+};
+
+window.closeReceiptPhotoViewer = function () {
+  _recViewerCurrentId = null;
+  if (_recViewerObjectUrl) {
+    try { URL.revokeObjectURL(_recViewerObjectUrl); } catch (_) {}
+    _recViewerObjectUrl = null;
+  }
+  closeModal('modalReceiptPhotoViewer');
+};
+
+window.replaceCurrentReceiptPhoto = function () {
+  if (!_recViewerCurrentId) return;
+  window.triggerAttachReceiptPhoto(_recViewerCurrentId);
+};
+
+window.deleteCurrentReceiptPhoto = async function () {
+  const receiptId = _recViewerCurrentId;
+  if (!receiptId) return;
+  if (!confirm('Видалити фото цього чека?')) return;
+  try {
+    await api(`/fuel/receipts/${encodeURIComponent(receiptId)}/photo`, { method: 'DELETE' });
+    showToast('Фото чека видалено', 'success');
+    window.closeReceiptPhotoViewer();
+    await loadFuelData();
+  } catch (err) {
+    showToast(`Помилка видалення фото: ${err.message}`, 'error');
+  }
+};
 
 
 

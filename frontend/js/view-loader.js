@@ -41,6 +41,7 @@
     modalManualRun:          { view: 'modals-ops.html', scripts: [] },
     modalReceipt:            { view: 'modals-ops.html', scripts: ['fuel.js'] },
     modalEditReceipt:        { view: 'modals-ops.html', scripts: ['fuel.js'] },
+    modalReceiptPhotoViewer: { view: 'modals-ops.html', scripts: ['fuel.js'] },
     modalTransfer:           { view: 'modals-ops.html', scripts: ['fuel.js'] },
     modalCanisterAction:     { view: 'modals-ops.html', scripts: ['fuel.js'] },
     modalMaintenance:        { view: 'modals-ops.html', scripts: ['operations.js'] },

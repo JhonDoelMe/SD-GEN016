@@ -183,6 +183,7 @@ def to_pool_out(pool: CanisterPool) -> CanisterPoolOut:
         reserve_liters=to_float(pool.reserve_liters, 3),
         available_liters=to_float(avail, 3),
         is_active=bool(pool.is_active),
+        last_receipt_id=getattr(pool, "_last_receipt_id", None),
         updated_at=pool.updated_at,
     )
 
@@ -760,13 +761,16 @@ async def receive_canisters(
     )
     await db.commit()
 
-    return (
+    loaded = (
         await db.execute(
             select(CanisterPool)
             .options(selectinload(CanisterPool.facility), selectinload(CanisterPool.stock))
             .where(CanisterPool.id == pool.id)
         )
     ).scalars().first()
+    if loaded is not None:
+        loaded._last_receipt_id = receipt_id
+    return loaded
 
 
 async def consume_from_canister_pool_for_transfer(

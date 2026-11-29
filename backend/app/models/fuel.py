@@ -38,6 +38,7 @@ class FuelReceipt(Base):
     driver_name = Column(String(255), nullable=False)
     receipt_number = Column(String(100), nullable=False)
     comment = Column(Text, nullable=True)
+    photo_path = Column(String(255), nullable=True)
     idempotency_key = Column(String(64), nullable=True, unique=True, index=True)
 
     created_at = Column(DateTime, default=utc_now, nullable=False)

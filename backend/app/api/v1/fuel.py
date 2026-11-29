@@ -1,5 +1,6 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy import select, or_
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,6 +32,12 @@ from backend.app.services.fuel_service import (
     update_fuel_stock, delete_fuel_stock,
     add_fuel_receipt, update_fuel_receipt, transfer_fuel_to_tank, get_fuel_balances_summary
 )
+from backend.app.services.receipt_photo_service import (
+    save_receipt_photo,
+    resolve_receipt_photo_path,
+    delete_receipt_photo_file,
+)
+from backend.app.services.audit_service import log_audit
 from backend.app.services.canister_service import (
     get_stock_canister_aggregates,
     list_canister_pools,
@@ -225,6 +232,8 @@ async def create_receipt(
         driver_name=receipt.driver_name,
         receipt_number=receipt.receipt_number,
         comment=receipt.comment,
+        has_photo=bool(getattr(receipt, "photo_path", None)),
+        photo_url=f"/api/v1/fuel/receipts/{receipt.id}/photo" if getattr(receipt, "photo_path", None) else None,
         idempotency_key=receipt.idempotency_key,
         created_at=receipt.created_at
     )
@@ -267,6 +276,8 @@ async def list_receipts(
             driver_name=r.driver_name,
             receipt_number=r.receipt_number,
             comment=r.comment,
+            has_photo=bool(getattr(r, "photo_path", None)),
+            photo_url=f"/api/v1/fuel/receipts/{r.id}/photo" if getattr(r, "photo_path", None) else None,
             idempotency_key=r.idempotency_key,
             created_at=r.created_at
         )
@@ -313,9 +324,143 @@ async def edit_receipt(
         driver_name=receipt.driver_name,
         receipt_number=receipt.receipt_number,
         comment=receipt.comment,
+        has_photo=bool(getattr(receipt, "photo_path", None)),
+        photo_url=f"/api/v1/fuel/receipts/{receipt.id}/photo" if getattr(receipt, "photo_path", None) else None,
         idempotency_key=receipt.idempotency_key,
         created_at=receipt.created_at,
     )
+
+
+async def _build_receipt_out(db: AsyncSession, receipt: FuelReceipt) -> FuelReceiptOut:
+    stock = await db.get(FuelStock, receipt.stock_id) if receipt.stock_id else None
+    eff_fac_id = receipt.facility_id or (stock.facility_id if stock else None)
+    fac_name = None
+    if eff_fac_id:
+        fac = await db.get(Facility, eff_fac_id)
+        if fac:
+            fac_name = fac.name
+    rec_user = await db.get(User, receipt.user_id) if receipt.user_id else None
+    has_photo = bool(getattr(receipt, "photo_path", None))
+    return FuelReceiptOut(
+        id=receipt.id,
+        facility_id=eff_fac_id,
+        facility_name=fac_name,
+        stock_id=receipt.stock_id,
+        stock_name=stock.name if stock else "Склад ПММ",
+        user_id=receipt.user_id,
+        user_name=(rec_user.full_name or rec_user.login) if rec_user else None,
+        fuel_provider=getattr(receipt, "fuel_provider", "wog") or "wog",
+        fuel_type=receipt.fuel_type,
+        liters=float(receipt.liters),
+        cost_total=float(receipt.cost_total),
+        price_per_liter=float(receipt.price_per_liter),
+        driver_name=receipt.driver_name,
+        receipt_number=receipt.receipt_number,
+        comment=receipt.comment,
+        has_photo=has_photo,
+        photo_url=f"/api/v1/fuel/receipts/{receipt.id}/photo" if has_photo else None,
+        idempotency_key=receipt.idempotency_key,
+        created_at=receipt.created_at,
+    )
+
+
+@router.post("/receipts/{receipt_id}/photo", response_model=FuelReceiptOut)
+async def upload_receipt_photo(
+    receipt_id: int,
+    request: Request,
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("fuel:receipt")),
+):
+    """Завантаження або заміна фото чека до надходження палива (оптимізується до WebP)."""
+    receipt = await db.get(FuelReceipt, receipt_id)
+    if not receipt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Чек надходження не знайдено")
+    stock = await db.get(FuelStock, receipt.stock_id) if receipt.stock_id else None
+    eff_fac_id = receipt.facility_id or (stock.facility_id if stock else None)
+    verify_facility_access(current_user, eff_fac_id)
+
+    old_path = receipt.photo_path
+    new_path = await save_receipt_photo(file, receipt.id)
+    receipt.photo_path = new_path
+    await db.flush()
+    await log_audit(
+        db=db,
+        action="FUEL_RECEIPT_PHOTO_UPLOADED",
+        entity_type="FuelReceipt",
+        entity_id=str(receipt.id),
+        user_id=current_user.id,
+        details={"receipt_number": receipt.receipt_number, "photo_path": new_path},
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    if old_path and old_path != new_path:
+        delete_receipt_photo_file(old_path)
+    return await _build_receipt_out(db, receipt)
+
+
+@router.get("/receipts/{receipt_id}/photo")
+async def get_receipt_photo(
+    receipt_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("fuel:view")),
+):
+    """Авторизований перегляд фото чека (із перевіркою доступу до об'єкта)."""
+    receipt = await db.get(FuelReceipt, receipt_id)
+    if not receipt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Чек надходження не знайдено")
+    stock = await db.get(FuelStock, receipt.stock_id) if receipt.stock_id else None
+    eff_fac_id = receipt.facility_id or (stock.facility_id if stock else None)
+    verify_facility_access(current_user, eff_fac_id)
+
+    photo_file = resolve_receipt_photo_path(receipt.photo_path)
+    if not photo_file:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Фото чека не прикріплено")
+    return FileResponse(
+        path=photo_file,
+        media_type="image/webp",
+        filename=f"receipt_{receipt.id}.webp",
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
+
+
+@router.delete("/receipts/{receipt_id}/photo", response_model=FuelReceiptOut)
+async def delete_receipt_photo(
+    receipt_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("fuel:receipt")),
+):
+    """Видалення фото чека (дозволено автору чека або адміністратору)."""
+    receipt = await db.get(FuelReceipt, receipt_id)
+    if not receipt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Чек надходження не знайдено")
+    stock = await db.get(FuelStock, receipt.stock_id) if receipt.stock_id else None
+    eff_fac_id = receipt.facility_id or (stock.facility_id if stock else None)
+    verify_facility_access(current_user, eff_fac_id)
+
+    if receipt.user_id != current_user.id and not is_user_admin_or_super(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Видалити фото чека може лише автор запису або адміністратор",
+        )
+
+    old_path = receipt.photo_path
+    receipt.photo_path = None
+    await db.flush()
+    await log_audit(
+        db=db,
+        action="FUEL_RECEIPT_PHOTO_DELETED",
+        entity_type="FuelReceipt",
+        entity_id=str(receipt.id),
+        user_id=current_user.id,
+        details={"receipt_number": receipt.receipt_number},
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    if old_path:
+        delete_receipt_photo_file(old_path)
+    return await _build_receipt_out(db, receipt)
 
 
 @router.post("/transfer", response_model=FuelTransferOut, status_code=status.HTTP_201_CREATED)
