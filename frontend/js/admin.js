@@ -98,25 +98,44 @@ async function loadUsersData() {
         ? `<img src="${escapeHtml(u.avatar_url)}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1px solid rgba(255,255,255,0.2);">`
         : `<span style="width:28px;height:28px;border-radius:50%;background:${grad};color:#fff;font-size:0.72rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</span>`;
 
+      const canViewAnalytics =
+        canManage ||
+        (!isSuper && currentUser?.facility_id != null && Number(u.facility_id) === Number(currentUser.facility_id));
+      const analyticsBtn = canViewAnalytics
+        ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; border-color: rgba(56,189,248,0.45);" onclick="openUserAnalyticsModal(${Number(u.id)})" title="Аналітика активності користувача (входи, IP, пристрої, дії)">📊</button>`
+        : '';
+
       let actionsHtml = '';
       if (isSuper) {
-        actionsHtml = `<span class="badge" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); font-size: 0.75rem;">⭐ Головний адмін (захищено)</span>`;
+        actionsHtml = `
+          <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+            ${analyticsBtn}
+            <span class="badge" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); font-size: 0.75rem;">⭐ Головний адмін (захищено)</span>
+          </div>
+        `;
       } else if (canManage) {
         actionsHtml = `
           <div style="display: flex; gap: 0.35rem; align-items: center;">
+            ${analyticsBtn}
             <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem;" onclick="openEditUserModal(${Number(u.id)})" title="Редагувати користувача (ПІБ, логін, email, роль, статус)">✏️</button>
             <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem;" onclick="openResetPasswordModal(${Number(u.id)})" title="Встановити новий пароль">🔑</button>
             <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; color: #ef4444;" onclick="openDeleteUserModal(${Number(u.id)})" title="Видалити користувача">🗑️</button>
           </div>
         `;
+      } else if (analyticsBtn) {
+        actionsHtml = `<div style="display: flex; gap: 0.35rem; align-items: center;">${analyticsBtn}</div>`;
       } else {
         actionsHtml = `<span style="color: var(--text-muted); font-size: 0.75rem;">Тільки Суперадмін 🔒</span>`;
       }
 
+      const lastLoginHint = u.last_login_at
+        ? `<small style="display:block;color:var(--text-muted);font-size:0.71rem;font-weight:400;">Вхід: ${escapeHtml(formatDateTime(u.last_login_at))}</small>`
+        : '';
+
       return `
         <tr>
           <td>#${Number(u.id)}</td>
-          <td><div style="display:flex;align-items:center;gap:0.5rem;">${avatarChip}<b>${escapeHtml(u.login)}</b></div></td>
+          <td><div style="display:flex;align-items:center;gap:0.5rem;">${avatarChip}<div><b>${escapeHtml(u.login)}</b>${lastLoginHint}</div></div></td>
           <td>${escapeHtml(u.full_name)}</td>
           <td>${escapeHtml(u.email || '-')}</td>
           <td><span class="badge ${u.is_active ? 'badge-running' : 'badge-faulty'}">${u.is_active ? 'Активний' : 'Заблокований'}</span></td>
@@ -2530,6 +2549,216 @@ window.applySystemUpdateFromZip = async function (btnEl = null) {
     if (btnEl) {
       btnEl.disabled = false;
       btnEl.textContent = orig;
+    }
+  }
+};
+
+// ---------------------------------------------------------------------------
+// 📊 Per-User Activity Analytics Modal (SuperAdmin: all, Admin: own facility)
+// ---------------------------------------------------------------------------
+const _UA_ACTION_LABELS = {
+  AUTH_LOGIN_SUCCESS: '🟢 Успішний вхід',
+  AUTH_LOGIN_FAILED: '🔴 Невдала спроба входу',
+  AUTH_LOGIN_LOCKED: '⛔ Тимчасове блокування входу',
+  AUTH_LOGIN_BLOCKED: '⛔ Вхід у заблокований акаунт',
+  AUTH_LOGOUT: '🚪 Вихід із системи',
+  PASSWORD_CHANGED: '🔑 Зміна власного пароля',
+  PROFILE_UPDATED: '✏️ Оновлення профілю',
+  AVATAR_UPDATED: '🖼️ Оновлення аватара',
+  AVATAR_DELETED: '🗑️ Видалення аватара',
+  GENERATOR_START: '▶️ Запуск генератора',
+  GENERATOR_STOP: '⏹️ Зупинка генератора',
+  GENERATOR_MANUAL_RUN: '📝 Ручний запис роботи генератора',
+  FUEL_RECEIPT: '📥 Прийом палива на склад',
+  FUEL_RECEIPT_UPDATED: '✏️ Редагування чека палива',
+  FUEL_RECEIPT_PHOTO_UPLOADED: '🧾 Завантаження фото чека',
+  FUEL_RECEIPT_PHOTO_DELETED: '🗑️ Видалення фото чека',
+  FUEL_TRANSFER: '⛽ Заправка бака генератора',
+  CANISTER_RECEIVED: '📥 Прийом каністр із заправки',
+  CANISTER_DISPATCHED: '🚚 Відправка каністр на заправку',
+  MAINTENANCE_PERFORMED: '🔧 Виконано ТО',
+  FAULT_CREATED: '⚠️ Зареєстровано несправність',
+  FAULT_RESOLVED: '✅ Усунено несправність',
+};
+
+const _uaState = {
+  userId: null,
+  days: 30,
+  category: 'all',
+  offset: 0,
+  limit: 40,
+  total: 0,
+  events: [],
+};
+
+function _uaFormatDetails(details) {
+  if (!details || typeof details !== 'object') return '';
+  const parts = [];
+  if (details.liters != null) parts.push(`${Number(details.liters).toFixed(1)} л`);
+  if (details.receipt_number) parts.push(`Чек ${details.receipt_number}`);
+  if (details.cost_total != null) parts.push(`${Number(details.cost_total).toFixed(2)} грн`);
+  if (details.duration_seconds != null) parts.push(`${Math.round(Number(details.duration_seconds) / 60)} хв`);
+  if (details.reason) parts.push(String(details.reason));
+  if (details.title) parts.push(String(details.title));
+  return parts.join(' · ');
+}
+
+function _uaHighlightButtons() {
+  document.querySelectorAll('#userAnalyticsPeriodBar .ua-period-btn').forEach((btn) => {
+    const active = Number(btn.getAttribute('data-days')) === Number(_uaState.days);
+    btn.style.borderColor = active ? 'var(--accent-cyan, #38bdf8)' : '';
+    btn.style.color = active ? 'var(--accent-cyan, #38bdf8)' : '';
+    btn.style.fontWeight = active ? '700' : '';
+  });
+  document.querySelectorAll('#userAnalyticsCatBar .ua-cat-btn').forEach((btn) => {
+    const active = btn.getAttribute('data-cat') === _uaState.category;
+    btn.style.borderColor = active ? 'var(--accent-cyan, #38bdf8)' : '';
+    btn.style.color = active ? 'var(--accent-cyan, #38bdf8)' : '';
+    btn.style.fontWeight = active ? '700' : '';
+  });
+}
+
+window.openUserAnalyticsModal = async function (userId) {
+  _uaState.userId = Number(userId);
+  _uaState.days = 30;
+  _uaState.category = 'all';
+  _uaState.offset = 0;
+  _uaState.events = [];
+  await openModal('modalUserAnalytics');
+  _uaHighlightButtons();
+  await window.loadUserAnalyticsData(true);
+};
+
+window.setUserAnalyticsPeriod = async function (days) {
+  _uaState.days = Number(days);
+  _uaState.offset = 0;
+  _uaState.events = [];
+  _uaHighlightButtons();
+  await window.loadUserAnalyticsData(true);
+};
+
+window.setUserAnalyticsCategory = async function (cat) {
+  _uaState.category = String(cat || 'all');
+  _uaState.offset = 0;
+  _uaState.events = [];
+  _uaHighlightButtons();
+  await window.loadUserAnalyticsData(true);
+};
+
+window.loadMoreUserAnalytics = async function () {
+  _uaState.offset = _uaState.events.length;
+  await window.loadUserAnalyticsData(false);
+};
+
+window.loadUserAnalyticsData = async function (reset = true) {
+  if (!_uaState.userId) return;
+  const timelineEl = document.getElementById('userAnalyticsTimeline');
+  if (reset && timelineEl) {
+    timelineEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:1rem;font-size:0.84rem;">Завантаження аналітики...</div>';
+  }
+  try {
+    const qs = `?days=${encodeURIComponent(_uaState.days)}&category=${encodeURIComponent(_uaState.category)}&limit=${_uaState.limit}&offset=${_uaState.offset}`;
+    const data = await api(`/users/${encodeURIComponent(_uaState.userId)}/analytics${qs}`);
+
+    const u = data.user || {};
+    const s = data.summary || {};
+    const titleEl = document.getElementById('userAnalyticsTitle');
+    const hdrEl = document.getElementById('userAnalyticsHeader');
+    const lastSeenEl = document.getElementById('userAnalyticsLastSeen');
+    const kpiEl = document.getElementById('userAnalyticsKpiGrid');
+    const devEl = document.getElementById('userAnalyticsDevices');
+    const ipsEl = document.getElementById('userAnalyticsIps');
+    const moreBtn = document.getElementById('btnUserAnalyticsLoadMore');
+    const countEl = document.getElementById('userAnalyticsCountInfo');
+
+    if (titleEl) titleEl.textContent = `📊 Аналітика: ${u.full_name || u.login || '#' + _uaState.userId}`;
+    if (hdrEl) {
+      const rolesTxt = (u.roles || []).map((r) => ROLE_MAP_UA[r] || r).join(', ') || '—';
+      const facTxt = u.facility_name || (u.facility_id ? `Об'єкт #${u.facility_id}` : "Усі об'єкти");
+      hdrEl.innerHTML = `
+        <div>
+          <div style="font-weight:700;font-size:0.95rem;">${escapeHtml(u.full_name || u.login || '')} <span style="color:var(--text-muted);font-weight:500;">@${escapeHtml(u.login || '')}</span></div>
+          <div style="font-size:0.78rem;color:var(--text-muted);margin-top:0.15rem;">${escapeHtml(rolesTxt)} · 🏢 ${escapeHtml(facTxt)}</div>
+        </div>
+        <span class="badge ${u.is_active ? 'badge-running' : 'badge-faulty'}">${u.is_active ? 'Активний' : 'Заблокований'}</span>
+      `;
+    }
+    if (lastSeenEl) {
+      const lastIn = data.last_login_at ? formatDateTime(data.last_login_at) : 'немає даних';
+      const lastAct = data.last_activity_at ? formatDateTime(data.last_activity_at) : 'немає даних';
+      lastSeenEl.textContent = `Останній вхід: ${lastIn} · Дія: ${lastAct}`;
+    }
+    if (kpiEl) {
+      const tiles = [
+        ['🔐 Входи / Виходи', `${Number(s.logins_success || 0)} / ${Number(s.logouts || 0)}`, s.logins_failed ? `невдалих: ${Number(s.logins_failed)}` : 'без помилок'],
+        ['⚡ Генератор', String(Number(s.generator_actions || 0)), 'пуски, зупинки, заміри'],
+        ['⛽ Паливо', String(Number(s.fuel_actions || 0)), 'чеки, заправки, каністри'],
+        ['🔧 ТО / Аварії', String(Number(s.maintenance_fault_actions || 0)), `всього дій: ${Number(s.total_actions || 0)}`],
+      ];
+      kpiEl.innerHTML = tiles.map(([lbl, val, sub]) => `
+        <div style="border:1px solid var(--border-color);border-radius:10px;padding:0.55rem 0.7rem;background:var(--bg-subtle);">
+          <div style="font-size:0.72rem;color:var(--text-muted);">${escapeHtml(lbl)}</div>
+          <div style="font-size:1.1rem;font-weight:700;margin:0.15rem 0;">${escapeHtml(val)}</div>
+          <div style="font-size:0.7rem;color:var(--text-muted);">${escapeHtml(sub)}</div>
+        </div>
+      `).join('');
+    }
+    if (devEl) {
+      const devs = Array.isArray(data.devices) ? data.devices : [];
+      devEl.innerHTML = devs.length
+        ? devs.map((d) => `
+            <div style="display:flex;justify-content:space-between;gap:0.4rem;align-items:center;">
+              <span>${d.is_active ? '🟢' : '⚪'} <b>${escapeHtml(d.device_label || 'Пристрій')}</b> <small style="color:var(--text-muted);">(${escapeHtml(d.channel || '')})</small></span>
+              <small style="color:var(--text-muted);white-space:nowrap;">${d.last_seen_at ? escapeHtml(formatDateTime(d.last_seen_at)) : ''}</small>
+            </div>
+          `).join('')
+        : '<div style="color:var(--text-muted);">Немає зареєстрованих push-пристроїв</div>';
+    }
+    if (ipsEl) {
+      const ips = Array.isArray(data.recent_ips) ? data.recent_ips : [];
+      ipsEl.innerHTML = ips.length
+        ? ips.map((ip) => `
+            <div style="display:flex;justify-content:space-between;gap:0.4rem;align-items:center;">
+              <span><code>${escapeHtml(ip.ip_address)}</code> <small style="color:var(--text-muted);">(${Number(ip.events_count)} дій${ip.last_device ? ' · ' + escapeHtml(ip.last_device) : ''})</small></span>
+              <small style="color:var(--text-muted);white-space:nowrap;">${ip.last_seen_at ? escapeHtml(formatDateTime(ip.last_seen_at)) : ''}</small>
+            </div>
+          `).join('')
+        : '<div style="color:var(--text-muted);">За обраний період IP-адрес не зафіксовано</div>';
+    }
+
+    const incoming = Array.isArray(data.events) ? data.events : [];
+    _uaState.total = Number(data.events_total || 0);
+    _uaState.events = reset ? incoming : _uaState.events.concat(incoming);
+
+    if (timelineEl) {
+      if (_uaState.events.length === 0) {
+        timelineEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:1rem;font-size:0.84rem;">За обраний період та категорію дій не знайдено</div>';
+      } else {
+        timelineEl.innerHTML = _uaState.events.map((ev) => {
+          const label = _UA_ACTION_LABELS[ev.action] || ev.action;
+          const det = _uaFormatDetails(ev.details);
+          const metaParts = [];
+          if (ev.ip_address) metaParts.push(`IP: ${ev.ip_address}`);
+          if (ev.device) metaParts.push(ev.device);
+          return `
+            <div style="border:1px solid var(--border-color);border-radius:8px;padding:0.5rem 0.7rem;background:var(--bg-subtle);font-size:0.8rem;">
+              <div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+                <b>${escapeHtml(label)}</b>
+                <small style="color:var(--text-muted);">${ev.created_at ? escapeHtml(formatDateTime(ev.created_at)) : ''}</small>
+              </div>
+              ${det ? `<div style="margin-top:0.2rem;color:var(--text-primary);">${escapeHtml(det)}</div>` : ''}
+              ${metaParts.length ? `<div style="margin-top:0.2rem;font-size:0.72rem;color:var(--text-muted);">${escapeHtml(metaParts.join(' · '))}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    if (countEl) countEl.textContent = `Показано ${_uaState.events.length} з ${_uaState.total}`;
+    if (moreBtn) moreBtn.style.display = _uaState.events.length < _uaState.total ? 'inline-flex' : 'none';
+  } catch (err) {
+    if (timelineEl) {
+      timelineEl.innerHTML = `<div style="color:#f87171;padding:0.75rem;font-size:0.84rem;">Помилка завантаження аналітики: ${escapeHtml(err.message)}</div>`;
     }
   }
 };

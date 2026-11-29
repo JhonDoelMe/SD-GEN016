@@ -1,20 +1,39 @@
 import asyncio
-from typing import List
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+import datetime
+import json
+from typing import Any, Dict, List, Literal, Optional
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.database import get_db
 from backend.app.core.security import get_password_hash
+from backend.app.core.timezone import now_utc
 from backend.app.models.user import User, Role
 from backend.app.models.facility import Facility
+from backend.app.models.audit import AuditLog
+from backend.app.models.notification import PushSubscription
 from backend.app.schemas.auth import UserCreate, UserUpdate, UserPasswordReset, UserOut, RoleOut
 from backend.app.api.deps import get_current_superadmin, require_permission, get_client_ip
+from backend.app.api.v1.auth import parse_device_label
 from backend.app.services.audit_service import log_audit
 from backend.app.services.avatar_service import delete_avatar_file, save_user_avatar
 
 router = APIRouter(prefix="/users", tags=["Користувачі та Ролі"])
+
+
+def _classify_audit_action(action: str) -> str:
+    act = str(action or "").upper()
+    if act.startswith("AUTH_") or act in ("PASSWORD_CHANGED", "USER_PASSWORD_RESET"):
+        return "auth"
+    if act.startswith("GENERATOR_") or act.startswith("MEASUREMENT_"):
+        return "generator"
+    if act.startswith("FUEL_") or act.startswith("CANISTER_"):
+        return "fuel"
+    if act.startswith("MAINTENANCE_") or act.startswith("FAULT_"):
+        return "maintenance"
+    return "other"
 
 
 @router.get("", response_model=List[UserOut])
@@ -25,8 +44,192 @@ async def list_users(
     res = await db.execute(
         select(User).options(selectinload(User.roles)).order_by(User.id.asc())
     )
-    users = res.scalars().all()
+    users = list(res.scalars().all())
+    if users:
+        user_ids = [u.id for u in users]
+        login_res = await db.execute(
+            select(AuditLog.user_id, func.max(AuditLog.created_at))
+            .where(
+                AuditLog.user_id.in_(user_ids),
+                AuditLog.action == "AUTH_LOGIN_SUCCESS",
+            )
+            .group_by(AuditLog.user_id)
+        )
+        last_login_map = {uid: ts for uid, ts in login_res.all()}
+        for u in users:
+            u.last_login_at = last_login_map.get(u.id)
     return users
+
+
+@router.get("/{user_id}/analytics")
+async def get_user_analytics(
+    user_id: int,
+    days: int = Query(30, ge=0, le=3650, description="Період у днях (0 = за весь час)"),
+    category: Literal["all", "auth", "generator", "fuel", "maintenance", "other"] = "all",
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("users:manage")),
+) -> Dict[str, Any]:
+    """
+    Персональна аналітика активності користувача (входи/виходи, IP, пристрої, службові дії).
+    RBAC: SuperAdmin бачить усіх; Admin — лише користувачів свого об'єкта (без SuperAdmin).
+    Без експорту, без зберігання чи видачі чутливих токенів/ключів.
+    """
+    target_res = await db.execute(
+        select(User)
+        .options(selectinload(User.roles), selectinload(User.facility))
+        .where(User.id == user_id)
+    )
+    target_user = target_res.scalars().first()
+    if not target_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Користувача не знайдено")
+
+    if not current_user.is_superadmin:
+        if target_user.is_superadmin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Доступ до аналітики суперадміністратора заборонено",
+            )
+        if current_user.facility_id is None or target_user.facility_id != current_user.facility_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Доступ дозволено лише до користувачів вашого об'єкта",
+            )
+
+    # All-time last login & last activity timestamps
+    last_login_at = (
+        await db.execute(
+            select(func.max(AuditLog.created_at)).where(
+                AuditLog.user_id == target_user.id,
+                AuditLog.action == "AUTH_LOGIN_SUCCESS",
+            )
+        )
+    ).scalar()
+    last_activity_at = (
+        await db.execute(
+            select(func.max(AuditLog.created_at)).where(AuditLog.user_id == target_user.id)
+        )
+    ).scalar()
+
+    # Load audit events for the selected period (capped safely at 2000 for aggregation)
+    q_logs = select(AuditLog).where(AuditLog.user_id == target_user.id)
+    if days > 0:
+        cutoff = now_utc(naive=True) - datetime.timedelta(days=days)
+        q_logs = q_logs.where(AuditLog.created_at >= cutoff)
+    q_logs = q_logs.order_by(AuditLog.id.desc()).limit(2000)
+    period_logs = list((await db.execute(q_logs)).scalars().all())
+
+    summary = {
+        "total_actions": len(period_logs),
+        "logins_success": 0,
+        "logins_failed": 0,
+        "logouts": 0,
+        "generator_actions": 0,
+        "fuel_actions": 0,
+        "maintenance_fault_actions": 0,
+    }
+    ip_stats: Dict[str, Dict[str, Any]] = {}
+    filtered_events: List[Dict[str, Any]] = []
+
+    for lg in period_logs:
+        act = str(lg.action or "")
+        cat = _classify_audit_action(act)
+        details: Dict[str, Any] = {}
+        if lg.details_json:
+            try:
+                parsed = json.loads(lg.details_json)
+                if isinstance(parsed, dict):
+                    details = parsed
+            except Exception:
+                details = {}
+
+        if act == "AUTH_LOGIN_SUCCESS":
+            summary["logins_success"] += 1
+        elif act in ("AUTH_LOGIN_FAILED", "AUTH_LOGIN_LOCKED", "AUTH_LOGIN_BLOCKED"):
+            summary["logins_failed"] += 1
+        elif act == "AUTH_LOGOUT":
+            summary["logouts"] += 1
+        if cat == "generator":
+            summary["generator_actions"] += 1
+        elif cat == "fuel":
+            summary["fuel_actions"] += 1
+        elif cat == "maintenance":
+            summary["maintenance_fault_actions"] += 1
+
+        device_str = str(details.get("device") or "").strip() or None
+        ip_str = str(lg.ip_address or "").strip()
+        if ip_str:
+            entry = ip_stats.get(ip_str)
+            if not entry:
+                ip_stats[ip_str] = {
+                    "ip_address": ip_str,
+                    "events_count": 1,
+                    "last_seen_at": lg.created_at.isoformat() if lg.created_at else None,
+                    "last_device": device_str,
+                }
+            else:
+                entry["events_count"] += 1
+                if not entry["last_device"] and device_str:
+                    entry["last_device"] = device_str
+
+        if category == "all" or cat == category:
+            filtered_events.append({
+                "id": lg.id,
+                "action": act,
+                "category": cat,
+                "entity_type": lg.entity_type,
+                "entity_id": lg.entity_id,
+                "ip_address": lg.ip_address,
+                "device": device_str,
+                "details": details,
+                "created_at": lg.created_at.isoformat() if lg.created_at else None,
+            })
+
+    # Sanitized registered devices from PushSubscription (never expose endpoints/keys/tokens)
+    subs_res = await db.execute(
+        select(PushSubscription)
+        .where(PushSubscription.user_id == target_user.id)
+        .order_by(PushSubscription.is_active.desc(), PushSubscription.updated_at.desc())
+        .limit(20)
+    )
+    devices: List[Dict[str, Any]] = []
+    for sub in subs_res.scalars().all():
+        is_fcm = bool(sub.endpoint and str(sub.endpoint).startswith("fcm://"))
+        devices.append({
+            "channel": "Android APK (FCM)" if is_fcm else "Web Push",
+            "device_label": parse_device_label(sub.user_agent) if sub.user_agent else ("Android APK (SD-GEN016)" if is_fcm else "Веб-браузер"),
+            "is_active": bool(sub.is_active),
+            "last_seen_at": (sub.updated_at or sub.created_at).isoformat() if (sub.updated_at or sub.created_at) else None,
+        })
+
+    recent_ips = list(ip_stats.values())[:10]
+    page_events = filtered_events[offset : offset + limit]
+
+    return {
+        "user": {
+            "id": target_user.id,
+            "login": target_user.login,
+            "full_name": target_user.full_name,
+            "email": target_user.email,
+            "facility_id": target_user.facility_id,
+            "facility_name": target_user.facility.name if target_user.facility else None,
+            "avatar_url": target_user.avatar_url,
+            "is_active": bool(target_user.is_active),
+            "is_superadmin": bool(target_user.is_superadmin),
+            "roles": [r.name for r in (target_user.roles or [])],
+            "created_at": target_user.created_at.isoformat() if target_user.created_at else None,
+        },
+        "period_days": days,
+        "category": category,
+        "last_login_at": last_login_at.isoformat() if last_login_at else None,
+        "last_activity_at": last_activity_at.isoformat() if last_activity_at else None,
+        "summary": summary,
+        "devices": devices,
+        "recent_ips": recent_ips,
+        "events_total": len(filtered_events),
+        "events": page_events,
+    }
 
 
 @router.get("/roles", response_model=List[RoleOut])

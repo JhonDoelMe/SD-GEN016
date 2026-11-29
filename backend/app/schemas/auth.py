@@ -208,6 +208,7 @@ class UserOut(BaseModel):
     is_active: bool
     is_superadmin: bool
     email_notifications_enabled: bool = True
+    last_login_at: Optional[datetime.datetime] = None
     created_at: datetime.datetime
     roles: List["RoleOut"] = []
 

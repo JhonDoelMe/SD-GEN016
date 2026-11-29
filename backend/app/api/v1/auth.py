@@ -52,6 +52,42 @@ logger = logging.getLogger("auth")
 router = APIRouter(prefix="/auth", tags=["Автентифікація"])
 
 
+def parse_device_label(user_agent: Optional[str]) -> str:
+    """Extracts a privacy-friendly platform/browser summary from User-Agent (no fingerprinting)."""
+    ua = str(user_agent or "").strip()
+    if not ua:
+        return "Невідомий пристрій"
+    low = ua.lower()
+    if "capacitor" in low or "; wv)" in low or "sdgen" in low:
+        return "Android APK (SD-GEN016)"
+    if "android" in low:
+        os_name = "Android"
+    elif "iphone" in low or "ipad" in low or "ios" in low:
+        os_name = "iOS"
+    elif "windows" in low:
+        os_name = "Windows"
+    elif "mac os" in low or "macintosh" in low:
+        os_name = "macOS"
+    elif "linux" in low:
+        os_name = "Linux"
+    else:
+        os_name = "Інша ОС"
+
+    if "edg/" in low or "edge/" in low:
+        browser = "Edge"
+    elif "opr/" in low or "opera" in low:
+        browser = "Opera"
+    elif "firefox/" in low:
+        browser = "Firefox"
+    elif "chrome/" in low or "crios/" in low:
+        browser = "Chrome"
+    elif "safari/" in low:
+        browser = "Safari"
+    else:
+        browser = "Браузер"
+    return f"{os_name} · {browser}"
+
+
 def _build_user_summary(user: User) -> UserSummary:
     role_names = [r.name for r in user.roles]
     permissions_set = {p.code for r in user.roles for p in r.permissions}
@@ -192,12 +228,14 @@ async def login(
 
     response.set_cookie(**cookie_kwargs)
 
+    device_label = parse_device_label(request.headers.get("user-agent"))
     await log_audit(
         db=db,
         action="AUTH_LOGIN_SUCCESS",
         entity_type="User",
         entity_id=str(user.id),
         user_id=user.id,
+        details={"device": device_label, "remember_me": bool(login_data.remember_me)},
         ip_address=ip
     )
     await db.commit()
@@ -417,6 +455,7 @@ async def logout(
         entity_type="User",
         entity_id=str(current_user.id),
         user_id=current_user.id,
+        details={"device": parse_device_label(request.headers.get("user-agent"))},
         ip_address=get_client_ip(request)
     )
     await db.commit()
