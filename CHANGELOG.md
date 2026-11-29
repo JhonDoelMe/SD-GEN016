@@ -5,6 +5,22 @@
 
 ---
 
+## [v6.2.0] — 2026-11-29
+### 🚀 Тихий режим сповіщень, безключові провайдери погоди (Open-Meteo + Yr.no) із тихою звіркою та фото чеків палива
+- **Індивідуальний «🌙 Тихий режим у неробочий час» ([`015_user_quiet_mode.py`](backend/alembic/versions/015_user_quiet_mode.py), [`notification_service.py`](backend/app/services/notification_service.py), [`auth.py`](backend/app/api/v1/auth.py), [`index.html`](frontend/index.html), [`modals-account.html`](frontend/views/modals-account.html), [`auth-nav.js`](frontend/js/auth-nav.js))**:
+  - Кожен користувач може в 1 клік у своєму меню (або в профілі) увімкнути/вимкнути тихий режим.
+  - Поза встановленим робочим графіком об'єкта/генератора для цього користувача повністю глушаться всі Android FCM та Web Push-сповіщення; при цьому події залишаються у дзвіночку 🔔 в системі, email-сповіщення та ручний тест пристрою працюють без змін.
+- **Мультипровайдерна погода без реєстрації + тиха перехресна звірка ([`weather_service.py`](backend/app/services/weather_service.py), [`system.py`](backend/app/api/v1/system.py), [`admin.html`](frontend/views/admin.html), [`modals-utility.html`](frontend/views/modals-utility.html), [`weather-alerts.js`](frontend/js/weather-alerts.js))**:
+  - Додано два 5-зіркові безкоштовні провайдери без API-ключів — **Open-Meteo** (ECMWF/ICON + геокодер по Україні) та **Yr.no / Met.no** (Норвезький метеоінститут) із збереженням існуючого **OpenWeatherMap** та офіційних попереджень **УкрГМЦ (MeteoAlarm)**.
+  - Додано глобальний вибір провайдера в `🖥️ Сервер та Інтеграції` (`Авто`, `Open-Meteo`, `Yr.no`, `OpenWeatherMap`), автоматичне резервування при збої та кнопку `🧪 Тест` для обраного провайдера.
+  - Реалізовано тиху фонову звірку інших провайдерів: при значній розбіжності (опади/сніг/дощ/гроза/туман vs ясно/хмарно, різниця температури `≥ 4°C`, сильний вітер `≥ 12 м/с`) у модалці погоди показується акуратна інформаційна підказка та джерело даних.
+- **Фото чеків при прийнятті палива ([`016_fuel_receipt_photo.py`](backend/alembic/versions/016_fuel_receipt_photo.py), [`receipt_photo_service.py`](backend/app/services/receipt_photo_service.py), [`fuel.py`](backend/app/api/v1/fuel.py), [`modals-ops.html`](frontend/views/modals-ops.html), [`fuel.js`](frontend/js/fuel.js))**:
+  - У формі прийому палива (звичайний склад і режим каністр) додано необов'язкове поле завантаження/фотографування чека з прев'ю.
+  - Зображення автоматично валідуються, обертаються за EXIF, масштабуються зі збереженням пропорцій до `≤1600px` та стискаються у WebP; доступ до фото захищено авторизованими ендпоінтами `POST / GET / DELETE /api/v1/fuel/receipts/{id}/photo` із перевіркою прав об'єкта.
+  - У журналі надходжень додано lightbox-перегляд (`🧾`) із завантаженням/заміною/видаленням та швидке прикріплення фото (`📷`) до вже створених чеків.
+- **Docker ([`Dockerfile`](Dockerfile), [`system_update_service.py`](backend/app/services/system_update_service.py))**:
+  - Додано `COPY version.json /app/version.json` в образ та резервне читання версії з `backend/app/main.py`, щоб блок «Оновлення системи» у Docker коректно відображав актуальну версію сервера.
+
 ## [v6.1.1] — 2026-11-28
 ### 🛠️ Пріоритет Web-OTA на Android, чистий офлайн-режим (SQLite без «Failed to fetch») та естетичний вибір ZIP в адмінці
 - **Android Web-OTA без нав'язливих запитів APK ([`ota-updater.js`](frontend/js/ota-updater.js))**:
