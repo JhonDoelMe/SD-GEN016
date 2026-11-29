@@ -178,12 +178,24 @@ async function setupReceiptModal() {
       const el = document.getElementById(elId);
       if (el) el.value = '';
     });
+    if (typeof window.clearReceiptPhotoSelection === 'function') {
+      window.clearReceiptPhotoSelection();
+    }
     const canCountEl = document.getElementById('recCanisterCount');
     if (canCountEl) canCountEl.value = '1';
-    const [facilities] = await Promise.all([
-      typeof window.getFacilitiesCached === 'function' ? window.getFacilitiesCached() : api('/facilities'),
+
+    // Refresh WOG/OKKO prices asynchronously without ever blocking modal appearance or stock list
+    if (typeof fetchFuelPricesCache === 'function') {
       fetchFuelPricesCache()
-    ]);
+        .then(() => {
+          if (typeof updateReceiptPriceEstimate === 'function') updateReceiptPriceEstimate();
+        })
+        .catch(() => {});
+    }
+
+    const facilities = await (
+      typeof window.getFacilitiesCached === 'function' ? window.getFacilitiesCached() : api('/facilities')
+    );
     cachedReceiptFacilities = facilities || [];
     const facSel = document.getElementById('recFacility');
     const pending = window._pendingReceiptTarget;

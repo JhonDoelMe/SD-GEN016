@@ -840,8 +840,6 @@ window.openModal = async function (id, options = {}) {
     showToast('Аварійне скасування доступне лише Суперадміністратору 🔒', 'warning');
     return;
   }
-  if (id === 'modalReceipt' && typeof setupReceiptModal === 'function') await setupReceiptModal();
-  if (id === 'modalTransfer' && typeof setupTransferModal === 'function') await setupTransferModal();
   if (id === 'modalNewStock' && typeof setupNewStockModal === 'function') {
     const f = document.getElementById('newStockForm');
     if (f) f.reset();
@@ -872,6 +870,8 @@ window.openModal = async function (id, options = {}) {
     if (typeof toggleNavDrawer === 'function') toggleNavDrawer(false);
     if (typeof closeAccountMenu === 'function') closeAccountMenu();
   }
+  if (id === 'modalReceipt' && typeof setupReceiptModal === 'function') setupReceiptModal();
+  if (id === 'modalTransfer' && typeof setupTransferModal === 'function') setupTransferModal();
   if (!options?.skipPostOpen) {
     if (id === 'modalAdjustment' && typeof setupAdjustmentModal === 'function') setupAdjustmentModal();
     if (id === 'modalExportAudit' && typeof setAuditExportPeriod === 'function') setAuditExportPeriod('month');

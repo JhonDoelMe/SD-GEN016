@@ -2,4 +2,7 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="ota_apks" path="ota/" />
     <cache-path name="shared_exports" path="exports/" />
+    <cache-path name="my_cache_images" path="." />
+    <external-files-path name="my_images" path="Pictures" />
+    <external-cache-path name="my_ext_cache" path="." />
 </paths>

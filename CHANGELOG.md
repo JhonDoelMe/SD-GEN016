@@ -5,6 +5,13 @@
 
 ---
 
+## [v6.2.2] — 2026-11-29
+### ⚡ Камера в Android APK (`FileProvider` Pictures) та миттєве відкриття модалки «Прийняти паливо»
+- **Android APK — виправлено `FileProvider` для камери ([`file_paths.xml`](android/app/src/main/res/xml/file_paths.xml))**:
+  - Додано `<external-files-path name="my_images" path="Pictures" />`, `<cache-path name="my_cache_images" path="." />` та `<external-cache-path name="my_ext_cache" path="." />`, яких бракувало Capacitor `BridgeWebChromeClient.createImageFileUri()` (через це `FileProvider.getUriForFile()` падав із винятком і тихо відкочувався на Google Photos замість запуску камери).
+- **Миттєве відкриття модалки прийому/переливу палива ([`core.js`](frontend/js/core.js), [`fuel.js`](frontend/js/fuel.js))**:
+  - Прибрано блокуючий `await setupReceiptModal()` / `await setupTransferModal()` до відображення модалки (`modal.style.display = 'flex'`), а завантаження цін АЗС (`fetchFuelPricesCache()`) переведено в асинхронний фоновий запит — модалка «Прийняти паливо» тепер відкривається миттєво замість 3–5 секунд очікування.
+
 ## [v6.2.1] — 2026-11-29
 ### 📸 Прямий доступ до камери для фото чеків (Android + WebApp) та фікс блокування скролу фону під модалками
 - **Фото чеків — окремі кнопки `📸 Камера` (`capture="environment"`) та `🖼️ Галерея` ([`modals-ops.html`](frontend/views/modals-ops.html), [`fuel.js`](frontend/js/fuel.js), [`AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml))**:
