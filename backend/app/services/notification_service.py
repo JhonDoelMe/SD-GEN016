@@ -14,12 +14,12 @@ import pywebpush
 
 from backend.app.models.settings import SystemSetting
 from backend.app.models.notification import PushSubscription, NotificationLog
-from backend.app.models.generator import Generator
+from backend.app.models.generator import Generator, GeneratorSchedule
 from backend.app.models.facility import Facility
 from backend.app.models.maintenance import MaintenanceSchedule
 from backend.app.services.settings_service import get_runtime_setting, set_runtime_setting
 from backend.app.services.fcm_service import send_fcm_message
-from backend.app.core.timezone import now_utc, now_facility, get_facility_tz
+from backend.app.core.timezone import now_utc, now_facility, get_facility_tz, is_within_work_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -261,6 +261,93 @@ def _send_single_webpush_sync(sub_info: Dict[str, Any], payload_str: str, vapid_
         return False, False
 
 
+async def _load_active_schedules_for_scope(
+    db: AsyncSession,
+    generator_id: Optional[int],
+    facility_id: Optional[int],
+    cache: Dict[Tuple[str, Optional[int]], List[Dict[str, Any]]],
+) -> List[Dict[str, Any]]:
+    """Loads active GeneratorSchedule rows for generator -> facility -> global scope (cached per dispatch)."""
+    if generator_id is not None:
+        key = ("gen", generator_id)
+        if key not in cache:
+            res = await db.execute(
+                select(GeneratorSchedule).where(
+                    GeneratorSchedule.generator_id == generator_id,
+                    GeneratorSchedule.is_active == True,
+                )
+            )
+            cache[key] = [
+                {
+                    "weekday": r.weekday,
+                    "start_time": r.start_time,
+                    "end_time": r.end_time,
+                    "is_active": r.is_active,
+                }
+                for r in res.scalars().all()
+            ]
+        if cache[key]:
+            return cache[key]
+
+    if facility_id is not None:
+        key = ("fac", facility_id)
+        if key not in cache:
+            res = await db.execute(
+                select(GeneratorSchedule)
+                .join(Generator, Generator.id == GeneratorSchedule.generator_id)
+                .where(
+                    Generator.facility_id == facility_id,
+                    GeneratorSchedule.is_active == True,
+                )
+            )
+            cache[key] = [
+                {
+                    "weekday": r.weekday,
+                    "start_time": r.start_time,
+                    "end_time": r.end_time,
+                    "is_active": r.is_active,
+                }
+                for r in res.scalars().all()
+            ]
+        if cache[key]:
+            return cache[key]
+
+    key = ("global", None)
+    if key not in cache:
+        res = await db.execute(
+            select(GeneratorSchedule).where(GeneratorSchedule.is_active == True)
+        )
+        cache[key] = [
+            {
+                "weekday": r.weekday,
+                "start_time": r.start_time,
+                "end_time": r.end_time,
+                "is_active": r.is_active,
+            }
+            for r in res.scalars().all()
+        ]
+    return cache[key]
+
+
+async def _is_user_in_quiet_hours(
+    db: AsyncSession,
+    user: Any,
+    generator_id: Optional[int],
+    facility_id: Optional[int],
+    now: datetime.datetime,
+    schedule_cache: Dict[Tuple[str, Optional[int]], List[Dict[str, Any]]],
+) -> bool:
+    """Returns True when user enabled quiet mode and current time is outside configured working hours."""
+    if not bool(getattr(user, "quiet_mode_outside_work_hours", False)):
+        return False
+    effective_fac_id = facility_id if facility_id is not None else getattr(user, "facility_id", None)
+    schedules = await _load_active_schedules_for_scope(db, generator_id, effective_fac_id, schedule_cache)
+    if not schedules:
+        return False
+    is_working, _ = is_within_work_schedule(schedules, dt=now, ignore_enforce_flag=True)
+    return not is_working
+
+
 async def send_push_notification(
     db: AsyncSession,
     title: str,
@@ -395,11 +482,13 @@ async def send_push_notification(
     all_active = sub_res.scalars().all()
 
     # Routing rules:
-    # - If target_user_id is set (e.g. test notification), send ONLY to that user's own active devices!
-    # - Otherwise, Admins and SuperAdmins ALWAYS receive start, stop, critical fault, low fuel and maintenance notifications!
-    # - Other roles (e.g. operators) receive notifications matching their facility or global.
+    # - If target_user_id is set (e.g. test notification), send ONLY to that user's own active devices (ignores quiet mode).
+    # - Otherwise, if user enabled quiet_mode_outside_work_hours and current time is outside working hours,
+    #   suppress ALL Android FCM and Web Push deliveries for that user (in-app NotificationLog is still recorded).
+    # - Admins and SuperAdmins receive all notifications; other roles receive notifications matching their facility or global.
     subscriptions = []
     seen_endpoints = set()
+    schedule_cache: Dict[Tuple[str, Optional[int]], List[Dict[str, Any]]] = {}
     for s in all_active:
         if s.endpoint in seen_endpoints:
             continue
@@ -411,6 +500,9 @@ async def send_push_notification(
             if s.user_id == target_user_id:
                 subscriptions.append(s)
                 seen_endpoints.add(s.endpoint)
+            continue
+
+        if await _is_user_in_quiet_hours(db, user, generator_id, facility_id, now, schedule_cache):
             continue
 
         is_admin_or_super = user.is_superadmin or any(r.name.lower() in ("admin", "superadmin") for r in (user.roles or []))

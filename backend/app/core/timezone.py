@@ -55,6 +55,7 @@ def is_within_work_schedule(
     schedules: List[dict],
     dt: Optional[datetime.datetime] = None,
     tz_name: Optional[str] = None,
+    ignore_enforce_flag: bool = False,
 ) -> tuple[bool, str]:
     """
     Checks if the given datetime (or now) falls within the allowed generator operating schedule.
@@ -64,7 +65,7 @@ def is_within_work_schedule(
     Intervals are half-open: [start_time, end_time).
     Supports daytime and overnight shifts (crossing midnight).
     """
-    if not bool(get_runtime_setting("enforce_work_schedule", True)):
+    if not ignore_enforce_flag and not bool(get_runtime_setting("enforce_work_schedule", True)):
         return True, "Контроль робочого графіка вимкнено в налаштуваннях (режим 24/7)"
 
     if not schedules or not isinstance(schedules, list):

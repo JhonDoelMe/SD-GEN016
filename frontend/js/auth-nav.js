@@ -41,6 +41,55 @@ window.updateAccountHeaderUI = function () {
   if (loginEl) loginEl.innerText = `@${currentUser.login || 'user'}${currentUser.email ? ' • ' + currentUser.email : ''}`;
   if (roleEl) roleEl.innerText = rolesUa;
   if (btnEl) btnEl.title = `${currentUser.full_name || currentUser.login} (${rolesUa})`;
+
+  const quietLabel = document.getElementById('accountQuietModeLabel');
+  const quietBtn = document.getElementById('accountQuietModeBtn');
+  const isQuiet = Boolean(currentUser.quiet_mode_outside_work_hours);
+  if (quietLabel) {
+    quietLabel.innerText = isQuiet ? 'Увімк' : 'Вимк';
+    quietLabel.style.color = isQuiet ? 'var(--accent-cyan, #38bdf8)' : '';
+  }
+  if (quietBtn) {
+    quietBtn.setAttribute('aria-pressed', isQuiet ? 'true' : 'false');
+    quietBtn.title = isQuiet
+      ? 'Тихий режим увімкнено: push-сповіщення у неробочий час вимкнено'
+      : 'Тихий режим вимкнено: push-сповіщення надходять цілодобово';
+  }
+};
+
+window.toggleMyQuietMode = async function (event, explicitValue = null) {
+  if (event && typeof event.stopPropagation === 'function') {
+    event.stopPropagation();
+  }
+  if (!currentUser) return;
+  const nextVal = typeof explicitValue === 'boolean'
+    ? explicitValue
+    : !Boolean(currentUser.quiet_mode_outside_work_hours);
+  const btn = document.getElementById('accountQuietModeBtn');
+  if (btn) btn.disabled = true;
+  try {
+    const updated = await api('/auth/me', {
+      method: 'PUT',
+      body: JSON.stringify({
+        quiet_mode_outside_work_hours: nextVal,
+      }),
+    });
+    currentUser = updated;
+    if (typeof window.OfflineQueue === 'object') {
+      window.OfflineQueue.cachePut('/auth/me', currentUser).catch(() => {});
+    }
+    window.updateAccountHeaderUI();
+    window.syncProfileModalUI(currentUser);
+    showToast(
+      nextVal
+        ? '🌙 Тихий режим увімкнено — push у неробочий час вимкнено'
+        : '🔔 Тихий режим вимкнено — push надходять як зазвичай',
+      'success'
+    );
+  } catch (_) {
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 };
 
 window.closeAccountMenu = function () {
@@ -278,6 +327,7 @@ window.syncProfileModalUI = function (userObj) {
   const fullNameIn = document.getElementById('profileFullName');
   const emailIn = document.getElementById('profileEmail');
   const emailNotifyIn = document.getElementById('profileEmailNotify');
+  const quietModeIn = document.getElementById('profileQuietMode');
 
   if (typeof window.renderAvatarElement === 'function') {
     window.renderAvatarElement(img, init, userObj);
@@ -290,6 +340,7 @@ window.syncProfileModalUI = function (userObj) {
   if (fullNameIn) fullNameIn.value = userObj.full_name || '';
   if (emailIn) emailIn.value = userObj.email || '';
   if (emailNotifyIn) emailNotifyIn.checked = userObj.email_notifications_enabled !== false;
+  if (quietModeIn) quietModeIn.checked = Boolean(userObj.quiet_mode_outside_work_hours);
 };
 
 window.uploadMyAvatar = async function (input) {
@@ -939,6 +990,7 @@ document.addEventListener('submit', async (e) => {
     const fullName = document.getElementById('profileFullName')?.value.trim();
     const emailRaw = document.getElementById('profileEmail')?.value.trim();
     const emailNotify = document.getElementById('profileEmailNotify')?.checked ?? true;
+    const quietMode = document.getElementById('profileQuietMode')?.checked ?? false;
     const btn = document.getElementById('btnSaveProfile');
     if (!fullName) {
       showToast('ПІБ не може бути порожнім', 'warning');
@@ -951,7 +1003,8 @@ document.addEventListener('submit', async (e) => {
         body: JSON.stringify({
           full_name: fullName,
           email: emailRaw || null,
-          email_notifications_enabled: emailNotify
+          email_notifications_enabled: emailNotify,
+          quiet_mode_outside_work_hours: quietMode
         })
       });
       currentUser = updated;

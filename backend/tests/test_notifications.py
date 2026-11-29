@@ -345,3 +345,180 @@ async def test_air_alert_start_and_end_notifications(
     end_logs = [l for l in logs_after_end if l["event_type"] == "AIR_ALERT_END"]
     assert len(end_logs) == 1
     assert "Відбій повітряної тривоги" in end_logs[0]["title"]
+
+
+@pytest.mark.asyncio
+async def test_profile_quiet_mode_toggle_api(client: AsyncClient, operator_auth: dict):
+    res_me = await client.get("/api/v1/auth/me", headers=operator_auth)
+    assert res_me.status_code == 200
+    assert res_me.json().get("quiet_mode_outside_work_hours") is False
+
+    res_on = await client.put(
+        "/api/v1/auth/me",
+        json={"quiet_mode_outside_work_hours": True},
+        headers=operator_auth,
+    )
+    assert res_on.status_code == 200
+    assert res_on.json()["quiet_mode_outside_work_hours"] is True
+
+    res_off = await client.put(
+        "/api/v1/auth/me",
+        json={"quiet_mode_outside_work_hours": False},
+        headers=operator_auth,
+    )
+    assert res_off.status_code == 200
+    assert res_off.json()["quiet_mode_outside_work_hours"] is False
+
+
+@pytest.mark.asyncio
+async def test_quiet_mode_suppresses_push_outside_work_hours_but_keeps_in_app_log(
+    client: AsyncClient,
+    superadmin_auth: dict,
+    operator_auth: dict,
+    db_session: AsyncSession,
+    monkeypatch,
+):
+    import datetime
+    from backend.app.models.generator import GeneratorSchedule
+    from backend.app.models.user import User
+    import backend.app.services.notification_service as ns
+
+    # Ensure active working schedule 08:00-20:00 for generator 1
+    gen = (await db_session.execute(select(Generator).where(Generator.id == 1))).scalars().first()
+    assert gen is not None
+    existing_sched = (
+        await db_session.execute(select(GeneratorSchedule).where(GeneratorSchedule.generator_id == gen.id))
+    ).scalars().all()
+    for sc in existing_sched:
+        await db_session.delete(sc)
+    db_session.add(
+        GeneratorSchedule(
+            generator_id=gen.id,
+            weekday=-1,
+            start_time="08:00",
+            end_time="20:00",
+            is_active=True,
+        )
+    )
+    await db_session.commit()
+
+    # Enable quiet mode for superadmin, keep OFF for operator
+    me_admin = (
+        await client.put(
+            "/api/v1/auth/me",
+            json={"quiet_mode_outside_work_hours": True},
+            headers=superadmin_auth,
+        )
+    ).json()
+    me_op = (
+        await client.put(
+            "/api/v1/auth/me",
+            json={"quiet_mode_outside_work_hours": False},
+            headers=operator_auth,
+        )
+    ).json()
+
+    # Register FCM + WebPush for superadmin, WebPush for operator
+    db_session.add_all([
+        PushSubscription(
+            user_id=me_admin["id"],
+            facility_id=1,
+            endpoint="fcm://quiet-admin-token-1",
+            p256dh="fcm",
+            auth="fcm",
+            is_active=True,
+        ),
+        PushSubscription(
+            user_id=me_admin["id"],
+            facility_id=1,
+            endpoint="https://push.example.test/quiet-admin-web-1",
+            p256dh="p256dh-admin",
+            auth="auth-admin",
+            is_active=True,
+        ),
+        PushSubscription(
+            user_id=me_op["id"],
+            facility_id=1,
+            endpoint="https://push.example.test/noisy-op-web-1",
+            p256dh="p256dh-op",
+            auth="auth-op",
+            is_active=True,
+        ),
+    ])
+    await db_session.commit()
+
+    delivered_endpoints = []
+
+    async def fake_fcm(device_token, title, body, event_type, data=None):
+        delivered_endpoints.append(f"fcm://{device_token}")
+        return True, False
+
+    def fake_webpush(sub_info, payload_str, vapid_obj, claims):
+        delivered_endpoints.append(sub_info["endpoint"])
+        return True, False
+
+    monkeypatch.setattr(ns, "send_fcm_message", fake_fcm)
+    monkeypatch.setattr(ns, "_send_single_webpush_sync", fake_webpush)
+
+    # 1. Outside work hours: 21:30 UTC (23:30 Europe/Kyiv winter) -> admin muted, operator receives, log recorded
+    night_utc = datetime.datetime(2026, 11, 29, 21, 30, 0)
+    monkeypatch.setattr(ns, "now_utc", lambda naive=True: night_utc)
+    delivered_endpoints.clear()
+
+    res_night = await send_push_notification(
+        db=db_session,
+        event_type="GENERATOR_START",
+        title="Нічний пуск",
+        body="Тест тихого режиму",
+        generator_id=gen.id,
+        facility_id=1,
+    )
+    assert res_night["sent"] == 1
+    assert delivered_endpoints == ["https://push.example.test/noisy-op-web-1"]
+
+    # In-app notification log still exists
+    log_row = (
+        await db_session.execute(
+            select(NotificationLog).where(NotificationLog.title == "Нічний пуск")
+        )
+    ).scalars().first()
+    assert log_row is not None
+
+    # 2. Manual test push (target_user_id) still delivers to quiet admin even at night
+    delivered_endpoints.clear()
+    res_test = await send_push_notification(
+        db=db_session,
+        event_type="TEST",
+        title="Тест пристрою",
+        body="Перевірка",
+        target_user_id=me_admin["id"],
+    )
+    assert res_test["sent"] == 2
+    assert set(delivered_endpoints) == {
+        "fcm://quiet-admin-token-1",
+        "https://push.example.test/quiet-admin-web-1",
+    }
+
+    # 3. Inside work hours: 10:00 UTC (12:00 Europe/Kyiv) -> both admin and operator receive
+    day_utc = datetime.datetime(2026, 11, 29, 10, 0, 0)
+    monkeypatch.setattr(ns, "now_utc", lambda naive=True: day_utc)
+    delivered_endpoints.clear()
+
+    res_day = await send_push_notification(
+        db=db_session,
+        event_type="GENERATOR_STOP",
+        title="Денна зупинка",
+        body="У робочий час",
+        generator_id=gen.id,
+        facility_id=1,
+    )
+    assert res_day["sent"] == 3
+    assert "fcm://quiet-admin-token-1" in delivered_endpoints
+    assert "https://push.example.test/quiet-admin-web-1" in delivered_endpoints
+    assert "https://push.example.test/noisy-op-web-1" in delivered_endpoints
+
+    # Cleanup quiet mode on superadmin
+    admin_row = (await db_session.execute(select(User).where(User.id == me_admin["id"]))).scalars().first()
+    if admin_row:
+        admin_row.quiet_mode_outside_work_hours = False
+        await db_session.commit()

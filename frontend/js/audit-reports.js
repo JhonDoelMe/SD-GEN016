@@ -327,6 +327,7 @@ function formatAuditDetailsUa(detailsRaw, action) {
       email_notify_maintenance_due: 'Email-сповіщення про наближення ТО',
       notify_outside_schedule: 'Сповіщення про роботу поза графіком',
       email_notifications_enabled: 'Email-сповіщення',
+      quiet_mode_outside_work_hours: 'Тихий режим у неробочий час',
       smtp_enabled: 'SMTP увімкнено',
       smtp_primary_host: 'Основний SMTP-сервер',
       smtp_primary_port: 'Порт основного SMTP',

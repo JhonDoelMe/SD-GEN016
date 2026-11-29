@@ -65,6 +65,7 @@ def _build_user_summary(user: User) -> UserSummary:
         is_active=user.is_active,
         is_superadmin=user.is_superadmin,
         email_notifications_enabled=bool(getattr(user, "email_notifications_enabled", True)),
+        quiet_mode_outside_work_hours=bool(getattr(user, "quiet_mode_outside_work_hours", False)),
         roles=role_names,
         permissions=sorted(permissions_set),
     )
@@ -227,6 +228,8 @@ async def update_my_profile(
         current_user.email = payload.email
     if payload.email_notifications_enabled is not None:
         current_user.email_notifications_enabled = bool(payload.email_notifications_enabled)
+    if payload.quiet_mode_outside_work_hours is not None:
+        current_user.quiet_mode_outside_work_hours = bool(payload.quiet_mode_outside_work_hours)
 
     await db.flush()
     await log_audit(
@@ -239,6 +242,7 @@ async def update_my_profile(
             "full_name": current_user.full_name,
             "email": current_user.email,
             "email_notifications_enabled": bool(current_user.email_notifications_enabled),
+            "quiet_mode_outside_work_hours": bool(current_user.quiet_mode_outside_work_hours),
         },
         ip_address=get_client_ip(request),
     )
