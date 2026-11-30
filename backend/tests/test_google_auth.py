@@ -18,8 +18,8 @@ async def test_google_login_variant_b_and_admin_linking(
     await update_system_settings(
         db=db_session,
         updates={
-            "google_client_id": "test-client-id.apps.googleusercontent.com",
-            "google_client_secret": "GOCSPX-TEST-FAKE-SECRET",
+            "google_client_id": "unit-test-client-id",
+            "google_client_secret": "unit-test-dummy-value",
             "google_auth_enabled": True,
         },
     )
@@ -99,8 +99,8 @@ async def test_google_login_auto_links_existing_verified_email(
     await update_system_settings(
         db=db_session,
         updates={
-            "google_client_id": "test-client-id.apps.googleusercontent.com",
-            "google_client_secret": "GOCSPX-TEST-FAKE-SECRET",
+            "google_client_id": "unit-test-client-id",
+            "google_client_secret": "unit-test-dummy-value",
             "google_auth_enabled": True,
         },
     )
@@ -150,8 +150,8 @@ async def test_google_security_hardening_pkce_self_reg_block_superadmin_and_rate
     await update_system_settings(
         db=db_session,
         updates={
-            "google_client_id": "test-client-id.apps.googleusercontent.com",
-            "google_client_secret": "GOCSPX-TEST-FAKE-SECRET",
+            "google_client_id": "unit-test-client-id",
+            "google_client_secret": "unit-test-dummy-value",
             "google_auth_enabled": True,
             "allow_external_self_registration": False,
         },
