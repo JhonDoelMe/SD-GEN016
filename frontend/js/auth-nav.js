@@ -1411,7 +1411,8 @@ window.startTelegramLoginFlow = async function () {
   if (btn) btn.disabled = true;
 
   try {
-    const startRes = await fetch('/api/v1/auth/telegram/start', { method: 'POST' });
+    const clientTag = window.Capacitor?.isNativePlatform?.() ? '?client=apk' : '';
+    const startRes = await fetch(`/api/v1/auth/telegram/start${clientTag}`, { method: 'POST' });
     const startData = await startRes.json().catch(() => ({}));
     if (!startRes.ok || !startData.session_token || !startData.bot_url) {
       throw new Error(startData.detail || 'Не вдалося розпочати вхід через Telegram');
@@ -1555,7 +1556,8 @@ window.startLinkMyTelegram = async function () {
     _tgLinkPollTimer = null;
   }
   try {
-    const res = await api('/auth/me/telegram/link-start', { method: 'POST' });
+    const clientTag = window.Capacitor?.isNativePlatform?.() ? '?client=apk' : '';
+    const res = await api(`/auth/me/telegram/link-start${clientTag}`, { method: 'POST' });
     if (!res?.bot_url || !res?.session_token) {
       showToast('Telegram-бот не налаштований', 'warning');
       return;
@@ -1629,7 +1631,8 @@ window.startGoogleLoginFlow = async function () {
   if (btn) btn.disabled = true;
 
   try {
-    const startRes = await fetch('/api/v1/auth/google/start', { method: 'POST' });
+    const clientTag = window.Capacitor?.isNativePlatform?.() ? '?client=apk' : '';
+    const startRes = await fetch(`/api/v1/auth/google/start${clientTag}`, { method: 'POST' });
     const startData = await startRes.json().catch(() => ({}));
     if (!startRes.ok || !startData.session_token || !startData.auth_url) {
       throw new Error(startData.detail || 'Не вдалося розпочати вхід через Google');
@@ -1719,7 +1722,8 @@ window.startLinkMyGoogle = async function () {
     _googleLinkPollTimer = null;
   }
   try {
-    const res = await api('/auth/me/google/link-start', { method: 'POST' });
+    const clientTag = window.Capacitor?.isNativePlatform?.() ? '?client=apk' : '';
+    const res = await api(`/auth/me/google/link-start${clientTag}`, { method: 'POST' });
     if (!res?.auth_url || !res?.session_token) {
       showToast('Google OAuth не налаштований адміністратором', 'warning');
       return;

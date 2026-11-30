@@ -648,6 +648,7 @@ async def get_auth_providers(db: AsyncSession = Depends(get_db)):
 @router.post("/telegram/start")
 async def start_telegram_login(
     request: Request,
+    client: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
 ):
     """Створює одноразову сесію входу/реєстрації через Telegram-бота (діє 5 хв)."""
@@ -662,11 +663,16 @@ async def start_telegram_login(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Вхід через Telegram вимкнено або бот не налаштований адміністратором",
         )
+    device_label = (
+        "Android APK (SD-GEN016)"
+        if str(client or "").lower() == "apk"
+        else parse_device_label(request.headers.get("user-agent"))
+    )
     try:
         raw_token, bot_url, expires_in = await create_telegram_auth_session(
             db=db,
             purpose="login",
-            client_device=parse_device_label(request.headers.get("user-agent")),
+            client_device=device_label,
             client_ip=get_client_ip(request),
         )
     except ValueError as ve:
@@ -782,6 +788,7 @@ async def poll_telegram_login(
 @router.post("/me/telegram/link-start")
 async def start_link_my_telegram(
     request: Request,
+    client: Optional[str] = None,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -797,12 +804,17 @@ async def start_link_my_telegram(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Telegram-бот не налаштований адміністратором",
         )
+    device_label = (
+        "Android APK (SD-GEN016)"
+        if str(client or "").lower() == "apk"
+        else parse_device_label(request.headers.get("user-agent"))
+    )
     try:
         raw_token, bot_url, expires_in = await create_telegram_auth_session(
             db=db,
             purpose="link",
             initiator_user_id=current_user.id,
-            client_device=parse_device_label(request.headers.get("user-agent")),
+            client_device=device_label,
             client_ip=get_client_ip(request),
         )
     except ValueError as ve:
@@ -872,13 +884,36 @@ async def unlink_my_telegram(
 # 🔵 Google OAuth 2.0 / OIDC Auth & Linking (Web / PWA / Android APK)
 # ---------------------------------------------------------------------------
 
-def _render_google_callback_html(ok: bool, message: str) -> str:
+ANDROID_APP_INTENT_URI = (
+    "intent://auth-done#Intent;"
+    "package=ua.pp.sdgen.app;"
+    "action=android.intent.action.MAIN;"
+    "category=android.intent.category.LAUNCHER;"
+    "S.browser_fallback_url=https%3A%2F%2Fsdgen.pp.ua%2F;end"
+)
+
+
+def _render_google_callback_html(ok: bool, message: str, is_apk: bool = False) -> str:
     import html as _html
     safe_msg = _html.escape(message or "")
     icon = "✅" if ok else "⚠️"
     title = "Авторизацію підтверджено" if ok else "Помилка авторизації"
     accent = "#10b981" if ok else "#ef4444"
-    auto_close_js = "<script>setTimeout(function(){try{window.close();}catch(e){}}, 1800);</script>" if ok else ""
+    if is_apk:
+        primary_href = ANDROID_APP_INTENT_URI
+        primary_label = "📱 Повернутися в додаток SD-GEN016"
+        secondary_html = '<div style="margin-top:12px;"><a href="/" style="color:#94a3b8;font-size:12px;">Або відкрити веб-версію</a></div>'
+        auto_action_js = (
+            f"<script>setTimeout(function(){{try{{window.location.href={ANDROID_APP_INTENT_URI!r};}}catch(e){{}}}}, 350);</script>"
+            if ok
+            else ""
+        )
+    else:
+        primary_href = "/"
+        primary_label = "⚡ Повернутися на сайт SD-GEN016"
+        secondary_html = ""
+        auto_action_js = "<script>setTimeout(function(){try{window.close();}catch(e){}}, 1800);</script>" if ok else ""
+
     return f"""<!DOCTYPE html>
 <html lang="uk">
 <head>
@@ -912,16 +947,32 @@ def _render_google_callback_html(ok: bool, message: str) -> str:
     <div class="icon">{icon}</div>
     <h1>{title}</h1>
     <p>{safe_msg}</p>
-    <a class="btn" href="/">⚡ Повернутися в SD-GEN016</a>
+    <a class="btn" href="{primary_href}">{primary_label}</a>
+    {secondary_html}
   </div>
-  {auto_close_js}
+  {auto_action_js}
 </body>
 </html>"""
+
+
+@router.get("/return-app", include_in_schema=False)
+async def return_to_android_app():
+    """Проміжна HTTPS-сторінка для миттєвого повернення з Telegram/браузера назад у Android APK."""
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(
+        _render_google_callback_html(
+            True,
+            "Перенаправляємо назад у додаток SD-GEN016...",
+            is_apk=True,
+        ),
+        status_code=200,
+    )
 
 
 @router.post("/google/start")
 async def start_google_login(
     request: Request,
+    client: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
 ):
     """Створює одноразову OAuth 2.0 сесію входу/реєстрації через Google (діє 5 хв)."""
@@ -937,11 +988,16 @@ async def start_google_login(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Вхід через Google вимкнено або ще не налаштовано адміністратором",
         )
+    device_label = (
+        "Android APK (SD-GEN016)"
+        if str(client or "").lower() == "apk"
+        else parse_device_label(request.headers.get("user-agent"))
+    )
     try:
         raw_token, auth_url, expires_in = await create_google_auth_session(
             db=db,
             purpose="google_login",
-            client_device=parse_device_label(request.headers.get("user-agent")),
+            client_device=device_label,
             client_ip=get_client_ip(request),
         )
     except ValueError as ve:
@@ -971,8 +1027,8 @@ async def google_oauth_callback(
             status_code=400,
         )
 
-    ok, msg = await complete_google_oauth_callback(db=db, state_token=state, code=code)
-    return HTMLResponse(_render_google_callback_html(ok, msg), status_code=200)
+    ok, msg, is_apk = await complete_google_oauth_callback(db=db, state_token=state, code=code)
+    return HTMLResponse(_render_google_callback_html(ok, msg, is_apk=is_apk), status_code=200)
 
 
 @router.get("/google/poll")
@@ -1083,6 +1139,7 @@ async def poll_google_login(
 @router.post("/me/google/link-start")
 async def start_link_my_google(
     request: Request,
+    client: Optional[str] = None,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -1099,12 +1156,17 @@ async def start_link_my_google(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Google OAuth не налаштований адміністратором",
         )
+    device_label = (
+        "Android APK (SD-GEN016)"
+        if str(client or "").lower() == "apk"
+        else parse_device_label(request.headers.get("user-agent"))
+    )
     try:
         raw_token, auth_url, expires_in = await create_google_auth_session(
             db=db,
             purpose="google_link",
             initiator_user_id=current_user.id,
-            client_device=parse_device_label(request.headers.get("user-agent")),
+            client_device=device_label,
             client_ip=get_client_ip(request),
         )
     except ValueError as ve:

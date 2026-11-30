@@ -203,14 +203,14 @@ async def complete_google_oauth_callback(
     db: AsyncSession,
     state_token: str,
     code: str,
-) -> Tuple[bool, str]:
+) -> Tuple[bool, str, bool]:
     """
     Processes Google OAuth callback: verifies state session, exchanges code for profile,
     links or resolves/auto-creates user, and marks session `confirmed`.
-    Returns (success, ua_message).
+    Returns (success, ua_message, is_apk).
     """
     if not state_token or not code:
-        return False, "Неповні параметри авторизації Google."
+        return False, "Неповні параметри авторизації Google.", False
 
     sess = (
         await db.execute(
@@ -222,14 +222,16 @@ async def complete_google_oauth_callback(
     ).scalars().first()
     now = now_utc(naive=True)
     if not sess or sess.status != "pending" or sess.expires_at < now:
-        return False, "Термін дії запиту Google вичерпано. Спробуйте ще раз у SD-GEN016."
+        return False, "Термін дії запиту Google вичерпано. Спробуйте ще раз у SD-GEN016.", False
+
+    is_apk = "android apk" in str(sess.client_device or "").lower()
 
     try:
         profile = await exchange_google_code_for_profile(code)
     except Exception as exc:
         sess.status = "cancelled"
         await db.commit()
-        return False, f"Помилка перевірки Google: {exc}"
+        return False, f"Помилка перевірки Google: {exc}", is_apk
 
     g_sub = str(profile.get("sub") or "").strip()[:128]
     g_email = str(profile.get("email") or "").strip().lower() or None
@@ -243,12 +245,12 @@ async def complete_google_oauth_callback(
         if conflict and conflict.id != sess.initiator_user_id:
             sess.status = "cancelled"
             await db.commit()
-            return False, "Цей Google-акаунт уже прив'язано до іншого користувача в SD-GEN016."
+            return False, "Цей Google-акаунт уже прив'язано до іншого користувача в SD-GEN016.", is_apk
         target = await db.get(User, sess.initiator_user_id)
         if not target:
             sess.status = "cancelled"
             await db.commit()
-            return False, "Користувача не знайдено."
+            return False, "Користувача не знайдено.", is_apk
         target.google_sub = g_sub
         if not target.email and g_email:
             target.email = g_email
@@ -264,7 +266,7 @@ async def complete_google_oauth_callback(
             ip_address=sess.client_ip,
         )
         await db.commit()
-        return True, f"Google-акаунт ({g_email or g_name}) успішно прив'язано! Поверніться в SD-GEN016."
+        return True, f"Google-акаунт ({g_email or g_name}) успішно прив'язано! Поверніться в SD-GEN016.", is_apk
 
     # google_login flow
     user = (
@@ -291,7 +293,7 @@ async def complete_google_oauth_callback(
         if not user.is_active:
             sess.status = "cancelled"
             await db.commit()
-            return False, "Ваш обліковий запис деактивовано адміністратором."
+            return False, "Ваш обліковий запис деактивовано адміністратором.", is_apk
     else:
         user = await _auto_register_google_viewer(db, g_sub, g_email, g_name)
         is_new_user = True
@@ -314,5 +316,5 @@ async def complete_google_oauth_callback(
             pass
 
     if is_new_user:
-        return True, "Вхід через Google підтверджено! Створено акаунт Спостерігача — поверніться в SD-GEN016."
-    return True, "Вхід через Google підтверджено! Поверніться в SD-GEN016 — сесія активується автоматично."
+        return True, "Вхід через Google підтверджено! Створено акаунт Спостерігача — поверніться в SD-GEN016.", is_apk
+    return True, "Вхід через Google підтверджено! Поверніться в SD-GEN016 — сесія активується автоматично.", is_apk

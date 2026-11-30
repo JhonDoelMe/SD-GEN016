@@ -650,6 +650,12 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
                     )
                     await db.commit()
                     if chat_id and msg_id:
+                        is_apk_sess = "android apk" in str(sess.client_device or "").lower()
+                        return_btn = (
+                            {"text": "📱 Повернутися в додаток SD-GEN016", "url": f"{_public_app_url()}/api/v1/auth/return-app"}
+                            if is_apk_sess
+                            else {"text": "⚡ Повернутися на сайт SD-GEN016", "url": _public_app_url()}
+                        )
                         await telegram_api_call(
                             "editMessageText",
                             {
@@ -663,7 +669,7 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
                                 ),
                                 "reply_markup": {
                                     "inline_keyboard": [
-                                        [{"text": "⚡ Відкрити SD-GEN016", "url": _public_app_url()}],
+                                        [return_btn],
                                         [{"text": "🏠 Головне меню", "callback_data": "menu"}],
                                     ]
                                 },
@@ -718,6 +724,12 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
                     if is_new_user
                     else ""
                 )
+                is_apk_sess = "android apk" in str(sess.client_device or "").lower()
+                return_btn = (
+                    {"text": "📱 Повернутися в додаток SD-GEN016", "url": f"{_public_app_url()}/api/v1/auth/return-app"}
+                    if is_apk_sess
+                    else {"text": "⚡ Повернутися на сайт SD-GEN016", "url": _public_app_url()}
+                )
                 await telegram_api_call(
                     "editMessageText",
                     {
@@ -726,11 +738,11 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
                         "parse_mode": "HTML",
                         "text": (
                             f"✅ <b>Вхід підтверджено!</b>\n"
-                            f"Поверніться в додаток або браузер SD-GEN016 — сесія активується автоматично.{extra_note}"
+                            f"Поверніться в {'додаток' if is_apk_sess else 'браузер'} SD-GEN016 — сесія активується автоматично.{extra_note}"
                         ),
                         "reply_markup": {
                             "inline_keyboard": [
-                                [{"text": "⚡ Відкрити SD-GEN016", "url": _public_app_url()}],
+                                [return_btn],
                                 [{"text": "🏠 Головне меню", "callback_data": "menu"}],
                             ]
                         },
