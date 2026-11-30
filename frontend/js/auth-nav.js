@@ -335,6 +335,8 @@ window.syncProfileModalUI = function (userObj) {
   const fullNameIn = document.getElementById('profileFullName');
   const emailIn = document.getElementById('profileEmail');
   const emailNotifyIn = document.getElementById('profileEmailNotify');
+  const tgNotifyIn = document.getElementById('profileTelegramNotify');
+  const tgNotifyDesc = document.getElementById('profileTelegramNotifyDesc');
   const quietModeIn = document.getElementById('profileQuietMode');
 
   if (typeof window.renderAvatarElement === 'function') {
@@ -348,6 +350,16 @@ window.syncProfileModalUI = function (userObj) {
   if (fullNameIn) fullNameIn.value = userObj.full_name || '';
   if (emailIn) emailIn.value = userObj.email || '';
   if (emailNotifyIn) emailNotifyIn.checked = userObj.email_notifications_enabled !== false;
+  if (tgNotifyIn) {
+    const hasTgLinked = Boolean(userObj.telegram_id);
+    tgNotifyIn.checked = hasTgLinked && Boolean(userObj.telegram_notifications_enabled);
+    tgNotifyIn.disabled = !hasTgLinked;
+    if (tgNotifyDesc) {
+      tgNotifyDesc.textContent = hasTgLinked
+        ? 'Запуски/зупинки, аварії, низький рівень палива, тривоги та погода у чаті бота (поважає Тихий режим).'
+        : 'Спочатку прив\'яжіть Telegram нижче у цьому вікні, щоб увімкнути сповіщення в бот.';
+    }
+  }
   if (quietModeIn) quietModeIn.checked = Boolean(userObj.quiet_mode_outside_work_hours);
 
   const tgBadge = document.getElementById('profileTelegramBadge');
@@ -1034,6 +1046,8 @@ document.addEventListener('submit', async (e) => {
     const fullName = document.getElementById('profileFullName')?.value.trim();
     const emailRaw = document.getElementById('profileEmail')?.value.trim();
     const emailNotify = document.getElementById('profileEmailNotify')?.checked ?? true;
+    const tgNotifyEl = document.getElementById('profileTelegramNotify');
+    const tgNotify = tgNotifyEl && !tgNotifyEl.disabled ? Boolean(tgNotifyEl.checked) : Boolean(currentUser?.telegram_notifications_enabled);
     const quietMode = document.getElementById('profileQuietMode')?.checked ?? false;
     const btn = document.getElementById('btnSaveProfile');
     if (!fullName) {
@@ -1048,6 +1062,7 @@ document.addEventListener('submit', async (e) => {
           full_name: fullName,
           email: emailRaw || null,
           email_notifications_enabled: emailNotify,
+          telegram_notifications_enabled: tgNotify,
           quiet_mode_outside_work_hours: quietMode
         })
       });

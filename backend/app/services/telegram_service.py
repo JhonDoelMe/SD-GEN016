@@ -245,6 +245,53 @@ def _esc_html(val: Any) -> str:
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+# In-memory short-lived draft state for reporting a fault via bot (tg_id -> draft dict, 10 min TTL)
+_PENDING_FAULT_DRAFT: Dict[int, Dict[str, Any]] = {}
+_FAULT_DRAFT_TTL_SEC = 600
+
+_ROLE_LABELS_UA = {
+    "superadmin": "Суперадміністратор",
+    "admin": "Адміністратор",
+    "operator": "Оператор",
+    "viewer": "Спостерігач",
+}
+
+_PRIORITY_LABELS_UA = {
+    "MEDIUM": "🟡 Середня",
+    "HIGH": "🟠 Висока",
+    "CRITICAL": "🔴 Критична",
+}
+
+
+def _is_admin_or_super(user: Optional[User]) -> bool:
+    if not user:
+        return False
+    return bool(user.is_superadmin) or any(
+        (r.name or "").lower() in ("admin", "superadmin") for r in (user.roles or [])
+    )
+
+
+def _user_has_permission(user: Optional[User], perm_code: str) -> bool:
+    if not user or not user.is_active:
+        return False
+    if user.is_superadmin:
+        return True
+    for r in (user.roles or []):
+        for p in (getattr(r, "permissions", None) or []):
+            if getattr(p, "code", "") == perm_code:
+                return True
+    return False
+
+
+async def _get_accessible_generators(db: AsyncSession, user: User) -> List[Generator]:
+    q = select(Generator).options(selectinload(Generator.facility)).where(Generator.is_active == True)
+    if not _is_admin_or_super(user):
+        if user.facility_id is None:
+            return []
+        q = q.where(Generator.facility_id == user.facility_id)
+    return list((await db.execute(q.order_by(Generator.id.asc()).limit(10))).scalars().all())
+
+
 def _build_main_menu_payload(user: Optional[User]) -> Tuple[str, Dict[str, Any]]:
     app_url = _public_app_url()
     if not user:
@@ -260,9 +307,7 @@ def _build_main_menu_payload(user: Optional[User]) -> Tuple[str, Dict[str, Any]]
         }
         return text, kb
 
-    is_admin_or_super = bool(user.is_superadmin) or any(
-        r.name.lower() in ("admin", "superadmin") for r in (user.roles or [])
-    )
+    is_admin_or_super = _is_admin_or_super(user)
     if not is_admin_or_super and user.facility_id is None:
         text = (
             f"👋 Вітаємо, <b>{_esc_html(user.full_name)}</b>!\n\n"
@@ -284,16 +329,104 @@ def _build_main_menu_payload(user: Optional[User]) -> Tuple[str, Dict[str, Any]]
         f"🏢 Об'єкт: <b>{_esc_html(fac_name)}</b>\n\n"
         "Оберіть дію кнопкою нижче:"
     )
+    rows: List[List[Dict[str, Any]]] = [
+        [{"text": "⚡ Відкрити SD-GEN016", "url": app_url}],
+    ]
+    can_operate = _user_has_permission(user, "generator:operate")
+    can_fault = _user_has_permission(user, "faults:create")
+    ops_row: List[Dict[str, Any]] = []
+    if can_operate:
+        ops_row.append({"text": "⚡ Старт / Стоп", "callback_data": "gen_ctrl"})
+    if can_fault:
+        ops_row.append({"text": "⚠️ Поломка", "callback_data": "fault_new"})
+    if ops_row:
+        rows.append(ops_row)
+
+    rows.append([
+        {"text": "📊 Поточний стан", "callback_data": "gen_status"},
+        {"text": "⛽ Залишки палива", "callback_data": "fuel_status"},
+    ])
+    rows.append([
+        {"text": "👤 Мій профіль", "callback_data": "my_profile"},
+    ])
+    kb = {"inline_keyboard": rows}
+    return text, kb
+
+
+def _render_profile_payload(user: User) -> Tuple[str, Dict[str, Any]]:
+    from backend.app.core.timezone import now_facility
+    roles_ua = ", ".join(
+        _ROLE_LABELS_UA.get((r.name or "").lower(), r.name) for r in (user.roles or [])
+    ) or "—"
+    fac_name = user.facility.name if getattr(user, "facility", None) else (
+        "Усі об'єкти" if _is_admin_or_super(user) else "Не призначено"
+    )
+    tg_notif = bool(getattr(user, "telegram_notifications_enabled", False))
+    quiet_on = bool(getattr(user, "quiet_mode_outside_work_hours", False))
+    google_linked = bool(getattr(user, "google_sub", None))
+    tg_label = f"@{user.telegram_username}" if user.telegram_username else f"ID {user.telegram_id}"
+
+    text = (
+        f"👤 <b>Профіль користувача</b>\n\n"
+        f"• <b>ПІБ:</b> {_esc_html(user.full_name)}\n"
+        f"• <b>Логін:</b> <code>{_esc_html(user.login)}</code>\n"
+        f"• <b>Роль:</b> {_esc_html(roles_ua)}\n"
+        f"• <b>Об'єкт:</b> {_esc_html(fac_name)}\n"
+        f"• <b>Telegram:</b> {_esc_html(tg_label)}\n"
+        f"• <b>Google:</b> {'✅ Прив\'язано' if google_linked else '⚪ Не прив\'язано'}\n\n"
+        f"🔔 <b>Сповіщення в Telegram-бот:</b> {'✅ Увімкнено' if tg_notif else '🔕 Вимкнено'}\n"
+        f"🌙 <b>Тихий режим (поза графіком):</b> {'✅ Увімкнено' if quiet_on else '☀️ Вимкнено'}\n"
+        f"\n<i>🕒 {now_facility().strftime('%H:%M:%S')}</i>"
+    )
     kb = {
         "inline_keyboard": [
-            [{"text": "⚡ Відкрити SD-GEN016", "url": app_url}],
-            [
-                {"text": "📊 Стан генераторів", "callback_data": "gen_status"},
-                {"text": "⛽ Залишки палива", "callback_data": "fuel_status"},
-            ],
+            [{"text": "🔕 Вимкнути сповіщення в бот" if tg_notif else "🔔 Увімкнути сповіщення в бот", "callback_data": "toggle_tg_notif"}],
+            [{"text": "☀️ Вимкнути тихий режим" if quiet_on else "🌙 Увімкнути тихий режим", "callback_data": "toggle_quiet_mode"}],
+            [{"text": "🏠 Меню", "callback_data": "menu"}, {"text": "⚡ Відкрити", "url": _public_app_url()}],
         ]
     }
     return text, kb
+
+
+async def _render_gen_ctrl_payload(db: AsyncSession, user: User) -> Tuple[str, Dict[str, Any]]:
+    from backend.app.core.timezone import now_facility
+    if not _user_has_permission(user, "generator:operate"):
+        return (
+            "🔒 <b>Недостатньо прав</b>\n\nКерування запуском/зупинкою доступне лише для ролей Оператор, Адміністратор або Суперадміністратор.",
+            {"inline_keyboard": [[{"text": "🏠 Меню", "callback_data": "menu"}]]},
+        )
+    gens = await _get_accessible_generators(db, user)
+    if not gens:
+        return (
+            "📊 Активних генераторів на вашому об'єкті не знайдено.",
+            {"inline_keyboard": [[{"text": "🏠 Меню", "callback_data": "menu"}]]},
+        )
+    lines = ["⚡ <b>Керування генераторами (Старт / Стоп):</b>\n"]
+    rows: List[List[Dict[str, Any]]] = []
+    for g in gens:
+        st = str(g.status or "STOPPED").upper()
+        fac = f" ({_esc_html(g.facility.name)})" if g.facility else ""
+        fuel_l = float(getattr(g, "fuel_tank_level_l", 0) or 0)
+        cap_l = float(getattr(g, "tank_capacity_l", 0) or 0)
+        if st == "RUNNING":
+            lines.append(f"• 🟢 <b>{_esc_html(g.name)}</b>{fac} — ПРАЦЮЄ (⛽ {fuel_l:.1f}/{cap_l:.0f} л)")
+            rows.append([{"text": f"⏹️ Зупинити {g.name}", "callback_data": f"gen_ask_stop:{g.id}"}])
+        elif st in ("FAULTY", "BLOCKED"):
+            lines.append(f"• 🔴 <b>{_esc_html(g.name)}</b>{fac} — НЕСПРАВНИЙ (запуск заблоковано)")
+        elif st in ("MAINTENANCE", "MAINTENANCE_REQUIRED"):
+            lines.append(f"• 🔧 <b>{_esc_html(g.name)}</b>{fac} — ПОТРІБНЕ ТО (запуск через веб-інтерфейс)")
+        else:
+            lines.append(f"• ⚪ <b>{_esc_html(g.name)}</b>{fac} — ЗУПИНЕНО (⛽ {fuel_l:.1f}/{cap_l:.0f} л)")
+            rows.append([{"text": f"▶️ Запустити {g.name}", "callback_data": f"gen_ask_start:{g.id}"}])
+    lines.append(f"\n<i>🕒 Оновлено: {now_facility().strftime('%H:%M:%S')}</i>")
+    rows.append([
+        {"text": "🔄 Оновити", "callback_data": "gen_ctrl"},
+        {"text": "🏠 Меню", "callback_data": "menu"},
+    ])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+send_telegram_message = send_telegram_dm
 
 
 async def _find_user_by_telegram_id(db: AsyncSession, tg_id: int) -> Optional[User]:
@@ -607,6 +740,212 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
 
         # Interactive menu callbacks (zero commands!)
         linked_user = await _find_user_by_telegram_id(db, int(tg_id)) if tg_id else None
+
+        async def _edit_or_send(msg_text: str, reply_kb: Dict[str, Any]):
+            if chat_id and msg_id:
+                await telegram_api_call(
+                    "editMessageText",
+                    {"chat_id": chat_id, "message_id": msg_id, "text": msg_text, "parse_mode": "HTML", "reply_markup": reply_kb},
+                )
+            elif chat_id:
+                await send_telegram_dm(chat_id, msg_text, reply_markup=reply_kb)
+
+        if cb_data == "fault_cancel":
+            if tg_id:
+                _PENDING_FAULT_DRAFT.pop(int(tg_id), None)
+            txt, kb = _build_main_menu_payload(linked_user)
+            await _edit_or_send(txt, kb)
+            return {"ok": True}
+
+        if cb_data == "my_profile" and linked_user:
+            txt, kb = _render_profile_payload(linked_user)
+            await _edit_or_send(txt, kb)
+            return {"ok": True}
+
+        if cb_data == "toggle_tg_notif" and linked_user:
+            linked_user.telegram_notifications_enabled = not bool(getattr(linked_user, "telegram_notifications_enabled", False))
+            await db.commit()
+            txt, kb = _render_profile_payload(linked_user)
+            await _edit_or_send(txt, kb)
+            return {"ok": True}
+
+        if cb_data == "toggle_quiet_mode" and linked_user:
+            linked_user.quiet_mode_outside_work_hours = not bool(getattr(linked_user, "quiet_mode_outside_work_hours", False))
+            await db.commit()
+            txt, kb = _render_profile_payload(linked_user)
+            await _edit_or_send(txt, kb)
+            return {"ok": True}
+
+        if cb_data == "gen_ctrl" and linked_user:
+            txt, kb = await _render_gen_ctrl_payload(db, linked_user)
+            await _edit_or_send(txt, kb)
+            return {"ok": True}
+
+        if (cb_data.startswith("gen_ask_start:") or cb_data.startswith("gen_ask_stop:")) and linked_user:
+            if not _user_has_permission(linked_user, "generator:operate"):
+                await _edit_or_send("🔒 Недостатньо прав для керування генератором.", {"inline_keyboard": [[{"text": "🏠 Меню", "callback_data": "menu"}]]})
+                return {"ok": True}
+            is_start = cb_data.startswith("gen_ask_start:")
+            try:
+                gid = int(cb_data.split(":", 1)[1])
+            except ValueError:
+                return {"ok": True}
+            gens = await _get_accessible_generators(db, linked_user)
+            gen = next((g for g in gens if g.id == gid), None)
+            if not gen:
+                await _edit_or_send("⚠️ Генератор не знайдено або немає доступу.", {"inline_keyboard": [[{"text": "🏠 Меню", "callback_data": "menu"}]]})
+                return {"ok": True}
+            action_word = "запустити" if is_start else "зупинити"
+            confirm_cb = f"gen_do_start:{gen.id}" if is_start else f"gen_do_stop:{gen.id}"
+            confirm_btn = "✅ Так, запустити" if is_start else "✅ Так, зупинити"
+            await _edit_or_send(
+                f"⚡ <b>Підтвердження дії</b>\n\nВи дійсно хочете <b>{action_word}</b> генератор <b>{_esc_html(gen.name)}</b>?\n"
+                f"⛽ Бак: {float(gen.fuel_tank_level_l or 0):.1f} / {float(gen.tank_capacity_l or 0):.0f} л · ⏱ {float(gen.current_operating_hours or 0):.1f} год",
+                {
+                    "inline_keyboard": [
+                        [{"text": confirm_btn, "callback_data": confirm_cb}, {"text": "❌ Скасувати", "callback_data": "gen_ctrl"}],
+                    ]
+                },
+            )
+            return {"ok": True}
+
+        if (cb_data.startswith("gen_do_start:") or cb_data.startswith("gen_do_stop:")) and linked_user:
+            if not _user_has_permission(linked_user, "generator:operate"):
+                await _edit_or_send("🔒 Недостатньо прав для керування генератором.", {"inline_keyboard": [[{"text": "🏠 Меню", "callback_data": "menu"}]]})
+                return {"ok": True}
+            is_start = cb_data.startswith("gen_do_start:")
+            try:
+                gid = int(cb_data.split(":", 1)[1])
+            except ValueError:
+                return {"ok": True}
+            gens = await _get_accessible_generators(db, linked_user)
+            gen = next((g for g in gens if g.id == gid), None)
+            if not gen:
+                await _edit_or_send("⚠️ Генератор не знайдено або немає доступу.", {"inline_keyboard": [[{"text": "🏠 Меню", "callback_data": "menu"}]]})
+                return {"ok": True}
+            from fastapi import HTTPException
+            from backend.app.services.generator_service import start_generator, stop_generator
+            fac_scope = None if _is_admin_or_super(linked_user) else linked_user.facility_id
+            try:
+                if is_start:
+                    await start_generator(
+                        db=db,
+                        generator_id=gen.id,
+                        user_id=linked_user.id,
+                        ip_address="telegram-bot",
+                        facility_id=fac_scope,
+                    )
+                    res_txt = f"🟢 <b>Генератор {_esc_html(gen.name)} ЗАПУЩЕНО!</b>"
+                else:
+                    await stop_generator(
+                        db=db,
+                        generator_id=gen.id,
+                        user_id=linked_user.id,
+                        ip_address="telegram-bot",
+                        reason="MANUAL",
+                        facility_id=fac_scope,
+                    )
+                    res_txt = f"⚪ <b>Генератор {_esc_html(gen.name)} ЗУПИНЕНО!</b>"
+            except HTTPException as he:
+                await db.rollback()
+                res_txt = f"⚠️ <b>Не вдалося виконати дію:</b>\n{_esc_html(he.detail)}"
+            except Exception as exc:
+                await db.rollback()
+                res_txt = f"⚠️ <b>Помилка:</b> {_esc_html(str(exc))}"
+            await _edit_or_send(
+                res_txt,
+                {
+                    "inline_keyboard": [
+                        [{"text": "⚡ Старт / Стоп", "callback_data": "gen_ctrl"}, {"text": "📊 Стан", "callback_data": "gen_status"}],
+                        [{"text": "🏠 Меню", "callback_data": "menu"}],
+                    ]
+                },
+            )
+            return {"ok": True}
+
+        if cb_data == "fault_new" and linked_user:
+            if not _user_has_permission(linked_user, "faults:create"):
+                await _edit_or_send("🔒 Недостатньо прав для реєстрації несправностей.", {"inline_keyboard": [[{"text": "🏠 Меню", "callback_data": "menu"}]]})
+                return {"ok": True}
+            gens = await _get_accessible_generators(db, linked_user)
+            if not gens:
+                await _edit_or_send("⚠️ Активних генераторів не знайдено.", {"inline_keyboard": [[{"text": "🏠 Меню", "callback_data": "menu"}]]})
+                return {"ok": True}
+            if len(gens) == 1:
+                g = gens[0]
+                await _edit_or_send(
+                    f"⚠️ <b>Повідомити про несправність</b>\nГенератор: <b>{_esc_html(g.name)}</b>\n\nОберіть рівень критичності:",
+                    {
+                        "inline_keyboard": [
+                            [{"text": "🟡 Середня (попередження)", "callback_data": f"fault_sev:{g.id}:MEDIUM"}],
+                            [{"text": "🟠 Висока", "callback_data": f"fault_sev:{g.id}:HIGH"}],
+                            [{"text": "🔴 Критична (блокує запуск)", "callback_data": f"fault_sev:{g.id}:CRITICAL"}],
+                            [{"text": "❌ Скасувати", "callback_data": "fault_cancel"}],
+                        ]
+                    },
+                )
+                return {"ok": True}
+            rows = [[{"text": f"⚡ {g.name}", "callback_data": f"fault_gen:{g.id}"}] for g in gens]
+            rows.append([{"text": "❌ Скасувати", "callback_data": "fault_cancel"}])
+            await _edit_or_send("⚠️ <b>Повідомити про несправність</b>\n\nОберіть генератор:", {"inline_keyboard": rows})
+            return {"ok": True}
+
+        if cb_data.startswith("fault_gen:") and linked_user:
+            if not _user_has_permission(linked_user, "faults:create"):
+                return {"ok": True}
+            try:
+                gid = int(cb_data.split(":", 1)[1])
+            except ValueError:
+                return {"ok": True}
+            gens = await _get_accessible_generators(db, linked_user)
+            g = next((x for x in gens if x.id == gid), None)
+            if not g:
+                return {"ok": True}
+            await _edit_or_send(
+                f"⚠️ <b>Повідомити про несправність</b>\nГенератор: <b>{_esc_html(g.name)}</b>\n\nОберіть рівень критичності:",
+                {
+                    "inline_keyboard": [
+                        [{"text": "🟡 Середня (попередження)", "callback_data": f"fault_sev:{g.id}:MEDIUM"}],
+                        [{"text": "🟠 Висока", "callback_data": f"fault_sev:{g.id}:HIGH"}],
+                        [{"text": "🔴 Критична (блокує запуск)", "callback_data": f"fault_sev:{g.id}:CRITICAL"}],
+                        [{"text": "❌ Скасувати", "callback_data": "fault_cancel"}],
+                    ]
+                },
+            )
+            return {"ok": True}
+
+        if cb_data.startswith("fault_sev:") and linked_user:
+            if not _user_has_permission(linked_user, "faults:create"):
+                return {"ok": True}
+            parts = cb_data.split(":")
+            if len(parts) != 3:
+                return {"ok": True}
+            try:
+                gid = int(parts[1])
+            except ValueError:
+                return {"ok": True}
+            prio = parts[2].upper()
+            if prio not in ("MEDIUM", "HIGH", "CRITICAL"):
+                prio = "MEDIUM"
+            gens = await _get_accessible_generators(db, linked_user)
+            g = next((x for x in gens if x.id == gid), None)
+            if not g:
+                return {"ok": True}
+            _PENDING_FAULT_DRAFT[int(tg_id)] = {
+                "generator_id": g.id,
+                "generator_name": g.name,
+                "priority": prio,
+                "expires_at": now_utc(naive=True) + datetime.timedelta(seconds=_FAULT_DRAFT_TTL_SEC),
+            }
+            await _edit_or_send(
+                f"⚠️ <b>Реєстрація несправності</b>\n"
+                f"• Генератор: <b>{_esc_html(g.name)}</b>\n"
+                f"• Критичність: <b>{_PRIORITY_LABELS_UA.get(prio, prio)}</b>\n\n"
+                "✍️ Надішліть <b>короткий опис поломки</b> наступним повідомленням у цей чат:",
+                {"inline_keyboard": [[{"text": "❌ Скасувати", "callback_data": "fault_cancel"}]]},
+            )
+            return {"ok": True}
+
         if cb_data == "gen_status" and linked_user:
             txt = await _render_generators_status_text(db, linked_user)
             kb = {
@@ -618,11 +957,7 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
                     [{"text": "🏠 Меню", "callback_data": "menu"}, {"text": "⚡ Відкрити", "url": _public_app_url()}],
                 ]
             }
-            if chat_id and msg_id:
-                await telegram_api_call(
-                    "editMessageText",
-                    {"chat_id": chat_id, "message_id": msg_id, "text": txt, "parse_mode": "HTML", "reply_markup": kb},
-                )
+            await _edit_or_send(txt, kb)
             return {"ok": True}
 
         if cb_data == "fuel_status" and linked_user:
@@ -636,20 +971,12 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
                     [{"text": "🏠 Меню", "callback_data": "menu"}, {"text": "⚡ Відкрити", "url": _public_app_url()}],
                 ]
             }
-            if chat_id and msg_id:
-                await telegram_api_call(
-                    "editMessageText",
-                    {"chat_id": chat_id, "message_id": msg_id, "text": txt, "parse_mode": "HTML", "reply_markup": kb},
-                )
+            await _edit_or_send(txt, kb)
             return {"ok": True}
 
         # Default: main menu
         txt, kb = _build_main_menu_payload(linked_user)
-        if chat_id and msg_id:
-            await telegram_api_call(
-                "editMessageText",
-                {"chat_id": chat_id, "message_id": msg_id, "text": txt, "parse_mode": "HTML", "reply_markup": kb},
-            )
+        await _edit_or_send(txt, kb)
         return {"ok": True}
 
     # 2. Handle incoming Messages (deep-link /start auth_... or plain message -> button menu)
@@ -713,8 +1040,50 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
                 await send_telegram_dm(chat_id, prompt_text, reply_markup=kb)
                 return {"ok": True}
 
-        # Plain /start or any message -> modern button-driven menu
+        # Check if user is replying to an active Fault Report draft
         linked_user = await _find_user_by_telegram_id(db, int(tg_id)) if tg_id else None
+        if linked_user and tg_id and int(tg_id) in _PENDING_FAULT_DRAFT and text and not text.startswith("/"):
+            draft = _PENDING_FAULT_DRAFT.pop(int(tg_id), None)
+            if draft and draft.get("expires_at") and draft["expires_at"] >= now_utc(naive=True):
+                if _user_has_permission(linked_user, "faults:create"):
+                    from fastapi import HTTPException
+                    from backend.app.schemas.fault import FaultCreate
+                    from backend.app.services.fault_service import create_fault
+                    clean_desc = text[:1000]
+                    title = clean_desc[:80] if len(clean_desc) > 80 else clean_desc
+                    fac_scope = None if _is_admin_or_super(linked_user) else linked_user.facility_id
+                    try:
+                        fault = await create_fault(
+                            db=db,
+                            fault_data=FaultCreate(
+                                generator_id=int(draft["generator_id"]),
+                                title=title,
+                                description=clean_desc,
+                                priority=str(draft.get("priority") or "MEDIUM"),
+                            ),
+                            user_id=linked_user.id,
+                            ip_address="telegram-bot",
+                            facility_id=fac_scope,
+                        )
+                        await send_telegram_dm(
+                            chat_id,
+                            f"✅ <b>Несправність #{fault.id} зареєстровано!</b>\n"
+                            f"• Генератор: <b>{_esc_html(draft.get('generator_name'))}</b>\n"
+                            f"• Критичність: <b>{_PRIORITY_LABELS_UA.get(fault.priority, fault.priority)}</b>\n"
+                            f"• Опис: {_esc_html(clean_desc)}",
+                            reply_markup={
+                                "inline_keyboard": [
+                                    [{"text": "📊 Поточний стан", "callback_data": "gen_status"}, {"text": "🏠 Меню", "callback_data": "menu"}],
+                                ]
+                            },
+                        )
+                        return {"ok": True}
+                    except HTTPException as he:
+                        await db.rollback()
+                        await send_telegram_dm(chat_id, f"⚠️ Помилка реєстрації: {_esc_html(he.detail)}")
+                        return {"ok": True}
+
+        # Plain /start or any message -> modern button-driven menu
         txt, kb = _build_main_menu_payload(linked_user)
         if chat_id:
             await send_telegram_dm(chat_id, txt, reply_markup=kb)

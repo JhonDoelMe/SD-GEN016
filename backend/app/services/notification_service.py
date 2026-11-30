@@ -261,6 +261,70 @@ def _send_single_webpush_sync(sub_info: Dict[str, Any], payload_str: str, vapid_
         return False, False
 
 
+async def _dispatch_telegram_notifications(
+    db: AsyncSession,
+    title: str,
+    body: str,
+    generator_id: Optional[int],
+    facility_id: Optional[int],
+    target_user_id: Optional[int],
+    now: datetime.datetime,
+    schedule_cache: Dict[Tuple[str, Optional[int]], List[Dict[str, Any]]],
+) -> int:
+    """Sends system notifications to opted-in Telegram bot users (respecting facility RBAC and Quiet Mode)."""
+    try:
+        from backend.app.services.telegram_service import (
+            get_telegram_bot_token,
+            send_telegram_message,
+            _esc_html,
+            _public_app_url,
+        )
+        if not get_telegram_bot_token():
+            return 0
+
+        q = (
+            select(User)
+            .options(selectinload(User.roles))
+            .where(
+                User.is_active == True,
+                User.telegram_id.isnot(None),
+                User.telegram_notifications_enabled == True,
+            )
+        )
+        if target_user_id is not None:
+            q = q.where(User.id == target_user_id)
+        tg_users = list((await db.execute(q)).scalars().all())
+        if not tg_users:
+            return 0
+
+        recipients: List[int] = []
+        for u in tg_users:
+            if target_user_id is None:
+                if await _is_user_in_quiet_hours(db, u, generator_id, facility_id, now, schedule_cache):
+                    continue
+                is_admin_or_super = u.is_superadmin or any(
+                    r.name.lower() in ("admin", "superadmin") for r in (u.roles or [])
+                )
+                if not is_admin_or_super:
+                    if u.facility_id is None:
+                        continue
+                    if facility_id is not None and u.facility_id != facility_id:
+                        continue
+            recipients.append(int(u.telegram_id))
+
+        if not recipients:
+            return 0
+
+        msg_text = f"🔔 <b>{_esc_html(title)}</b>\n{_esc_html(body)}"
+        kb = {"inline_keyboard": [[{"text": "⚡ Відкрити SD-GEN016", "url": _public_app_url()}]]}
+        tasks = [send_telegram_message(chat_id, msg_text, reply_markup=kb) for chat_id in set(recipients)]
+        res_list = await asyncio.gather(*tasks, return_exceptions=True)
+        return sum(1 for r in res_list if r is True)
+    except Exception as exc:
+        logger.warning("Telegram notification dispatch skipped/failed: %s", exc)
+        return 0
+
+
 async def _load_active_schedules_for_scope(
     db: AsyncSession,
     generator_id: Optional[int],
@@ -514,21 +578,24 @@ async def send_push_notification(
             seen_endpoints.add(s.endpoint)
 
     if not subscriptions:
-        # Log notification attempt even with 0 subscribers
+        tg_sent = await _dispatch_telegram_notifications(
+            db, title, body, generator_id, facility_id, target_user_id, now, schedule_cache
+        )
+        # Log notification attempt even with 0 push subscribers
         log_entry = NotificationLog(
             event_type=event_type,
             generator_id=generator_id,
             facility_id=facility_id,
             title=title,
             body=body,
-            recipients_count=0,
-            success_count=0,
+            recipients_count=tg_sent,
+            success_count=tg_sent,
             failure_count=0,
             created_at=now
         )
         db.add(log_entry)
         await db.commit()
-        return {"sent": 0, "failed": 0, "recipients": 0}
+        return {"sent": tg_sent, "failed": 0, "recipients": tg_sent}
 
     # 6. Prepare VAPID keys, pre-flush log entry for unique tag deduplication, and build payload
     pub_b64, priv_pem, sub_claim = await get_or_create_vapid_keys(db)
@@ -624,15 +691,19 @@ async def send_push_notification(
                     s.is_active = False
                     s.updated_at = now
 
-    # 7. Finalize notification log counts
-    log_entry.success_count = success_count
+    # 7. Also dispatch to opted-in Telegram bot users & finalize log counts
+    tg_sent = await _dispatch_telegram_notifications(
+        db, title, body, generator_id, facility_id, target_user_id, now, schedule_cache
+    )
+    log_entry.recipients_count = len(subscriptions) + tg_sent
+    log_entry.success_count = success_count + tg_sent
     log_entry.failure_count = failure_count
     await db.commit()
 
     return {
-        "sent": success_count,
+        "sent": success_count + tg_sent,
         "failed": failure_count,
-        "recipients": len(subscriptions)
+        "recipients": len(subscriptions) + tg_sent
     }
 
 

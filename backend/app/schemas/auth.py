@@ -83,6 +83,7 @@ class UserSummary(BaseModel):
     is_active: bool
     is_superadmin: bool
     email_notifications_enabled: bool = True
+    telegram_notifications_enabled: bool = False
     quiet_mode_outside_work_hours: bool = False
     telegram_id: Optional[int] = None
     telegram_username: Optional[str] = None
@@ -98,6 +99,7 @@ class ProfileUpdateRequest(BaseModel):
     full_name: Optional[str] = Field(None, max_length=150)
     email: Optional[str] = Field(None, max_length=150)
     email_notifications_enabled: Optional[bool] = None
+    telegram_notifications_enabled: Optional[bool] = None
     quiet_mode_outside_work_hours: Optional[bool] = None
 
     @field_validator("full_name")

@@ -182,6 +182,8 @@ def ensure_schema_updates(sync_conn):
             cols = [c["name"] for c in inspector.get_columns("users")]
             if "email_notifications_enabled" not in cols:
                 sync_conn.execute(text("ALTER TABLE users ADD COLUMN email_notifications_enabled BOOLEAN NOT NULL DEFAULT 1"))
+            if "telegram_notifications_enabled" not in cols:
+                sync_conn.execute(text("ALTER TABLE users ADD COLUMN telegram_notifications_enabled BOOLEAN NOT NULL DEFAULT 0"))
             if "notifications_read_at" not in cols:
                 sync_conn.execute(text("ALTER TABLE users ADD COLUMN notifications_read_at TIMESTAMP"))
 

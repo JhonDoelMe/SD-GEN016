@@ -120,8 +120,8 @@ async def test_telegram_login_variant_b_and_admin_linking(
     gone = await db_session.get(User, new_user["id"])
     assert gone is None
 
-    # 8. Test bot inline menu callbacks (gen_status, fuel_status, menu) for linked operator
-    for cb_key in ("gen_status", "fuel_status", "menu"):
+    # 8. Test bot inline menu callbacks (gen_status, fuel_status, my_profile, toggle_tg_notif, gen_ctrl, menu)
+    for cb_key in ("gen_status", "fuel_status", "my_profile", "toggle_tg_notif", "gen_ctrl", "menu"):
         cb_res = await client.post(
             "/api/v1/telegram/webhook",
             json={
@@ -136,3 +136,7 @@ async def test_telegram_login_variant_b_and_admin_linking(
         )
         assert cb_res.status_code == 200
         assert cb_res.json().get("ok") is True
+
+    # Verify toggle_tg_notif flipped telegram_notifications_enabled to True
+    me_after = (await client.get("/api/v1/auth/me", headers=operator_auth)).json()
+    assert me_after["telegram_notifications_enabled"] is True
