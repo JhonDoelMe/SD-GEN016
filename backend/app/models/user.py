@@ -1,5 +1,5 @@
 from typing import Optional
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Table, ForeignKey
+from sqlalchemy import Column, Integer, BigInteger, String, Boolean, DateTime, Table, ForeignKey
 from sqlalchemy.orm import relationship
 from backend.app.database import Base, utc_now
 
@@ -57,6 +57,10 @@ class User(Base):
     notifications_read_at = Column(DateTime, nullable=True)
     facility_id = Column(Integer, ForeignKey("facilities.id", ondelete="SET NULL"), nullable=True, index=True)
     avatar_path = Column(String(255), nullable=True)
+    telegram_id = Column(BigInteger, unique=True, nullable=True, index=True)
+    telegram_username = Column(String(100), nullable=True)
+    google_sub = Column(String(128), unique=True, nullable=True, index=True)
+    auth_provider = Column(String(32), nullable=True)
     created_at = Column(DateTime, default=utc_now, nullable=False)
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
 
@@ -89,3 +93,21 @@ class PasswordResetToken(Base):
     created_at = Column(DateTime, default=utc_now, nullable=False)
 
     user = relationship("User", back_populates="password_resets")
+
+
+class TelegramAuthSession(Base):
+    __tablename__ = "telegram_auth_sessions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    token_hash = Column(String(64), unique=True, nullable=False, index=True)
+    purpose = Column(String(20), nullable=False, default="login")  # login | link
+    initiator_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    status = Column(String(20), nullable=False, default="pending", index=True)  # pending | confirmed | cancelled | consumed | expired
+    telegram_id = Column(BigInteger, nullable=True, index=True)
+    telegram_username = Column(String(100), nullable=True)
+    telegram_full_name = Column(String(255), nullable=True)
+    resolved_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    client_device = Column(String(120), nullable=True)
+    client_ip = Column(String(45), nullable=True)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    created_at = Column(DateTime, default=utc_now, nullable=False)

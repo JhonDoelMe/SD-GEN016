@@ -111,6 +111,25 @@
           </button>
         </div>
       </div>
+
+      <!-- 5. Telegram Account Linking -->
+      <div class="profile-section-card" id="profileTelegramSection" style="margin-top: 0.85rem; margin-bottom: 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem; flex-wrap: wrap;">
+          <h4 class="profile-section-title" style="margin: 0;">✈️ Прив'язка Telegram</h4>
+          <span id="profileTelegramBadge" class="badge badge-stopped">Не прив'язано</span>
+        </div>
+        <p id="profileTelegramText" style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.7rem; line-height: 1.45;">
+          Прив'яжіть свій Telegram для швидкого входу в 1 клік без пароля та перегляду статусу генераторів у боті.
+        </p>
+        <div style="display: flex; gap: 0.55rem; flex-wrap: wrap;">
+          <button type="button" id="btnLinkMyTelegram" class="btn-primary" style="width: auto; margin: 0; padding: 0.48rem 0.95rem; background: linear-gradient(135deg, #229ED9, #1d8ac0);" onclick="startLinkMyTelegram()">
+            ✈️ Прив'язати Telegram
+          </button>
+          <button type="button" id="btnUnlinkMyTelegram" class="btn-action" style="display: none; min-height: auto; flex-direction: row; padding: 0.48rem 0.95rem; border-color: #ef4444; color: #f87171;" onclick="unlinkMyTelegram()">
+            🔓 Відв'язати Telegram
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 

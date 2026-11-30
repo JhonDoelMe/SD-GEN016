@@ -204,6 +204,10 @@ DEFAULT_SYSTEM_SETTINGS: Dict[str, Any] = {
     "alerts_cache_seconds": None,
     "ukraine_alarm_cache_seconds": None,
     "firebase_service_account_json": "",
+    "telegram_bot_token": "",
+    "telegram_bot_username": "",
+    "telegram_webhook_secret": "",
+    "telegram_auth_enabled": True,
 }
 
 # Settings strictly restricted to SuperAdmin server-config endpoints/UI
@@ -220,6 +224,10 @@ SERVER_ONLY_SETTING_KEYS: frozenset[str] = frozenset({
     "alerts_cache_seconds",
     "ukraine_alarm_cache_seconds",
     "firebase_service_account_json",
+    "telegram_bot_token",
+    "telegram_bot_username",
+    "telegram_webhook_secret",
+    "telegram_auth_enabled",
 })
 
 # Secret values encrypted at rest inside `system_settings` using Fernet (`enc:v1:`)
@@ -230,6 +238,8 @@ SECRET_SETTING_KEYS: frozenset[str] = frozenset({
     "alerts_in_ua_token",
     "ukraine_alarm_api_key",
     "firebase_service_account_json",
+    "telegram_bot_token",
+    "telegram_webhook_secret",
 })
 
 # Mapping from DB key -> .env attribute name for seamless migration / fallback
@@ -246,6 +256,9 @@ SERVER_ENV_ATTR_MAP: Dict[str, str] = {
     "alerts_cache_seconds": "ALERTS_CACHE_SECONDS",
     "ukraine_alarm_cache_seconds": "UKRAINE_ALARM_CACHE_SECONDS",
     "firebase_service_account_json": "FIREBASE_SERVICE_ACCOUNT_JSON",
+    "telegram_bot_token": "TELEGRAM_BOT_TOKEN",
+    "telegram_bot_username": "TELEGRAM_BOT_USERNAME",
+    "telegram_webhook_secret": "TELEGRAM_WEBHOOK_SECRET",
 }
 
 # In-memory cache of runtime settings for fast synchronous reads (e.g. timezone.py)

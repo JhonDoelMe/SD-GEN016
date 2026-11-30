@@ -94,6 +94,25 @@
 
         <div id="loginError" style="display: none; color: #f87171; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 0.5rem; padding: 0.85rem; margin-top: 1rem; font-size: 0.95rem; text-align: left; line-height: 1.4;"></div>
         <button type="submit" id="loginSubmitBtn" class="btn-primary" style="padding: 1rem; font-size: 1.15rem; margin-top: 1.25rem; width: 100%; border-radius: 0.65rem;">Увійти в систему</button>
+
+        <div id="telegramAuthWrap" style="display: none; margin-top: 0.9rem;">
+          <div style="display: flex; align-items: center; gap: 0.65rem; margin: 0.65rem 0; color: var(--text-muted); font-size: 0.8rem;">
+            <span style="flex: 1; height: 1px; background: var(--border-color);"></span>
+            <span>або швидкий вхід</span>
+            <span style="flex: 1; height: 1px; background: var(--border-color);"></span>
+          </div>
+          <button type="button" id="btnTelegramLogin" onclick="startTelegramLoginFlow()" style="width: 100%; padding: 0.85rem 1rem; border-radius: 0.65rem; border: 1px solid rgba(34, 158, 217, 0.55); background: linear-gradient(135deg, #229ED9, #1d8ac0); color: #fff; font-weight: 700; font-size: 0.98rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;">
+            <span>✈️</span> <span>Увійти / Реєстрація через Telegram</span>
+          </button>
+          <div id="telegramAuthWaiting" style="display: none; margin-top: 0.65rem; padding: 0.75rem; border-radius: 0.6rem; border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.1); font-size: 0.84rem; line-height: 1.45;">
+            <div id="telegramAuthWaitingText" style="font-weight: 600;">⏳ Підтвердіть вхід у Telegram-боті...</div>
+            <div style="display: flex; gap: 0.45rem; justify-content: center; margin-top: 0.55rem; flex-wrap: wrap;">
+              <a id="telegramAuthReopenLink" href="#" target="_blank" rel="noopener" class="btn-action" style="padding: 0.35rem 0.75rem; min-height: auto; font-size: 0.8rem; text-decoration: none;">✈️ Відкрити бота</a>
+              <button type="button" class="btn-action" style="padding: 0.35rem 0.75rem; min-height: auto; font-size: 0.8rem; color: #f87171;" onclick="cancelTelegramLoginFlow()">Скасувати</button>
+            </div>
+          </div>
+        </div>
+
         <div style="margin-top: 1.15rem; font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; text-align: center;">
           Входячи до системи, ви погоджуєтесь з <a href="javascript:void(0)" onclick="openModal('modalTermsOfService')" style="color: #38bdf8; text-decoration: underline;">Умовами використання</a> та <a href="javascript:void(0)" onclick="openModal('modalPrivacyPolicy')" style="color: #38bdf8; text-decoration: underline;">Політикою конфіденційності</a>
         </div>
@@ -103,6 +122,21 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Variant B: Waiting Overlay for newly self-registered Viewer awaiting facility assignment -->
+  <div id="pendingAccessOverlay" class="modal-overlay" style="display: none; z-index: 1050;">
+    <div class="modal-content" style="max-width: 440px; text-align: center;">
+      <div style="font-size: 2.6rem; margin-bottom: 0.45rem;">⏳</div>
+      <h3 style="margin: 0 0 0.5rem;">Очікування прив'язки до об'єкта</h3>
+      <p id="pendingAccessUserInfo" style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.55; margin-bottom: 1.15rem;">
+        Ваш обліковий запис створено з роллю <b>Спостерігач</b>. Очікуйте, поки адміністратор прив'яже вас до об'єкта або до вашого робочого профілю.
+      </p>
+      <div style="display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap;">
+        <button type="button" class="btn-primary" style="width: auto; padding: 0.6rem 1.15rem; margin: 0;" onclick="checkPendingAccessStatus(this)">🔄 Перевірити статус</button>
+        <button type="button" class="btn-secondary" style="width: auto; padding: 0.6rem 1.15rem; margin: 0;" onclick="logout()">🚪 Вийти</button>
+      </div>
     </div>
   </div>
 

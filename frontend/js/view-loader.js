@@ -60,6 +60,7 @@
     modalUserResetPassword:  { view: 'modals-admin.html', scripts: ['admin.js'] },
     modalUserDelete:         { view: 'modals-admin.html', scripts: ['admin.js'] },
     modalUserAnalytics:      { view: 'modals-admin.html', scripts: ['admin.js'] },
+    modalLinkExternalUser:   { view: 'modals-admin.html', scripts: ['admin.js'] },
     modalCreateFacility:     { view: 'modals-admin.html', scripts: ['admin.js'] },
     modalCreateGenerator:    { view: 'modals-admin.html', scripts: ['admin.js'] },
     modalDeleteGenerator:    { view: 'modals-admin.html', scripts: ['admin.js'] },

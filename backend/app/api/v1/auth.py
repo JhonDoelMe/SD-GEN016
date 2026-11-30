@@ -102,6 +102,9 @@ def _build_user_summary(user: User) -> UserSummary:
         is_superadmin=user.is_superadmin,
         email_notifications_enabled=bool(getattr(user, "email_notifications_enabled", True)),
         quiet_mode_outside_work_hours=bool(getattr(user, "quiet_mode_outside_work_hours", False)),
+        telegram_id=getattr(user, "telegram_id", None),
+        telegram_username=getattr(user, "telegram_username", None),
+        auth_provider=getattr(user, "auth_provider", None),
         roles=role_names,
         permissions=sorted(permissions_set),
     )
@@ -614,3 +617,246 @@ async def reset_password(
             logger.warning(f"Failed to dispatch password changed notice to {user.email}: {mail_err}")
 
     return {"message": "Пароль успішно змінено. Тепер ви можете увійти з новим паролем."}
+
+
+# ---------------------------------------------------------------------------
+# ✈️ Telegram Deep-Link Auth & Linking (Web / PWA / Android APK)
+# ---------------------------------------------------------------------------
+
+@router.get("/providers")
+async def get_auth_providers(db: AsyncSession = Depends(get_db)):
+    """Публічний перелік доступних методів входу (Telegram / Google)."""
+    from backend.app.services.settings_service import load_system_settings
+    from backend.app.services.telegram_service import (
+        get_telegram_bot_username,
+        is_telegram_auth_enabled,
+    )
+    await load_system_settings(db)
+    return {
+        "telegram_enabled": is_telegram_auth_enabled(),
+        "telegram_bot_username": get_telegram_bot_username() if is_telegram_auth_enabled() else "",
+        "google_enabled": False,
+    }
+
+
+@router.post("/telegram/start")
+async def start_telegram_login(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Створює одноразову сесію входу/реєстрації через Telegram-бота (діє 5 хв)."""
+    from backend.app.services.settings_service import load_system_settings
+    from backend.app.services.telegram_service import (
+        create_telegram_auth_session,
+        is_telegram_auth_enabled,
+    )
+    await load_system_settings(db)
+    if not is_telegram_auth_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Вхід через Telegram вимкнено або бот не налаштований адміністратором",
+        )
+    try:
+        raw_token, bot_url, expires_in = await create_telegram_auth_session(
+            db=db,
+            purpose="login",
+            client_device=parse_device_label(request.headers.get("user-agent")),
+            client_ip=get_client_ip(request),
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    return {"session_token": raw_token, "bot_url": bot_url, "expires_in": expires_in}
+
+
+@router.get("/telegram/poll")
+async def poll_telegram_login(
+    token: str,
+    request: Request,
+    response: Response,
+    remember_me: bool = True,
+    db: AsyncSession = Depends(get_db),
+):
+    """Перевіряє статус підтвердження входу в Telegram-боті та видає JWT при підтвердженні."""
+    from sqlalchemy.orm import selectinload
+    from backend.app.models.user import TelegramAuthSession
+    from backend.app.services.telegram_service import hash_auth_token
+
+    if not token or len(token) < 16:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Некоректний токен сесії")
+
+    tok_hash = hash_auth_token(token)
+    sess = (
+        await db.execute(
+            select(TelegramAuthSession).where(
+                TelegramAuthSession.token_hash == tok_hash,
+                TelegramAuthSession.purpose == "login",
+            )
+        )
+    ).scalars().first()
+    if not sess:
+        return {"status": "expired"}
+
+    now = now_utc(naive=True)
+    if sess.status == "pending" and sess.expires_at < now:
+        sess.status = "expired"
+        await db.commit()
+        return {"status": "expired"}
+
+    if sess.status in ("pending", "cancelled", "expired", "consumed"):
+        return {"status": sess.status}
+
+    if sess.status == "confirmed" and sess.resolved_user_id:
+        user_res = await db.execute(
+            select(User)
+            .options(selectinload(User.roles))
+            .where(User.id == sess.resolved_user_id)
+        )
+        user = user_res.scalars().first()
+        if not user or not user.is_active:
+            sess.status = "cancelled"
+            await db.commit()
+            return {"status": "cancelled"}
+
+        sess.status = "consumed"
+        if remember_me:
+            token_delta = datetime.timedelta(days=60)
+            cookie_max_age = 60 * 24 * 60 * 60
+        else:
+            expire_min = int(get_runtime_setting("access_token_expire_minutes", settings.ACCESS_TOKEN_EXPIRE_MINUTES) or settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+            token_delta = datetime.timedelta(minutes=max(5, expire_min))
+            cookie_max_age = None
+
+        jwt_token = create_access_token(
+            {"sub": str(user.id), "login": user.login, "rem": bool(remember_me)},
+            expires_delta=token_delta,
+            password_hash=user.password_hash,
+        )
+        is_https = (
+            request.url.scheme == "https"
+            or request.headers.get("x-forwarded-proto", "").lower() == "https"
+        )
+        cookie_kwargs = {
+            "key": "access_token",
+            "value": jwt_token,
+            "httponly": True,
+            "samesite": "lax",
+            "secure": is_https,
+            "path": "/",
+        }
+        if cookie_max_age is not None:
+            cookie_kwargs["max_age"] = cookie_max_age
+        response.set_cookie(**cookie_kwargs)
+
+        await log_audit(
+            db=db,
+            action="AUTH_LOGIN_SUCCESS",
+            entity_type="User",
+            entity_id=str(user.id),
+            user_id=user.id,
+            details={
+                "device": parse_device_label(request.headers.get("user-agent")),
+                "method": "telegram",
+                "telegram_username": user.telegram_username,
+                "remember_me": bool(remember_me),
+            },
+            ip_address=get_client_ip(request),
+        )
+        await db.commit()
+
+        return {
+            "status": "confirmed",
+            "access_token": jwt_token,
+            "token_type": "bearer",
+            "user": _build_user_summary(user),
+        }
+
+    return {"status": "expired"}
+
+
+@router.post("/me/telegram/link-start")
+async def start_link_my_telegram(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Створює одноразову сесію прив'язки Telegram до поточного акаунта."""
+    from backend.app.services.settings_service import load_system_settings
+    from backend.app.services.telegram_service import (
+        create_telegram_auth_session,
+        is_telegram_auth_enabled,
+    )
+    await load_system_settings(db)
+    if not is_telegram_auth_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Telegram-бот не налаштований адміністратором",
+        )
+    try:
+        raw_token, bot_url, expires_in = await create_telegram_auth_session(
+            db=db,
+            purpose="link",
+            initiator_user_id=current_user.id,
+            client_device=parse_device_label(request.headers.get("user-agent")),
+            client_ip=get_client_ip(request),
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    return {"session_token": raw_token, "bot_url": bot_url, "expires_in": expires_in}
+
+
+@router.get("/me/telegram/link-poll")
+async def poll_link_my_telegram(
+    token: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from backend.app.models.user import TelegramAuthSession
+    from backend.app.services.telegram_service import hash_auth_token
+
+    if not token or len(token) < 16:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Некоректний токен")
+    sess = (
+        await db.execute(
+            select(TelegramAuthSession).where(
+                TelegramAuthSession.token_hash == hash_auth_token(token),
+                TelegramAuthSession.purpose == "link",
+                TelegramAuthSession.initiator_user_id == current_user.id,
+            )
+        )
+    ).scalars().first()
+    if not sess:
+        return {"status": "expired"}
+    if sess.status == "pending" and sess.expires_at < now_utc(naive=True):
+        sess.status = "expired"
+        await db.commit()
+        return {"status": "expired"}
+    if sess.status == "confirmed":
+        sess.status = "consumed"
+        await db.commit()
+        await db.refresh(current_user)
+        return {"status": "confirmed", "user": _build_user_summary(current_user)}
+    return {"status": sess.status}
+
+
+@router.delete("/me/telegram", response_model=UserSummary)
+async def unlink_my_telegram(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Відв'язує Telegram від власного облікового запису."""
+    old_uname = current_user.telegram_username
+    current_user.telegram_id = None
+    current_user.telegram_username = None
+    await db.flush()
+    await log_audit(
+        db=db,
+        action="TELEGRAM_UNLINKED",
+        entity_type="User",
+        entity_id=str(current_user.id),
+        user_id=current_user.id,
+        details={"previous_telegram_username": old_uname},
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    return _build_user_summary(current_user)

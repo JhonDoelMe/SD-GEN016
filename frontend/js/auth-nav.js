@@ -2,8 +2,13 @@ function showAuthScreen() {
   document.body.classList.add('not-authenticated');
   const overlay = document.getElementById('authOverlay');
   if (overlay) overlay.style.display = 'flex';
+  const pend = document.getElementById('pendingAccessOverlay');
+  if (pend) pend.style.display = 'none';
   window._navHistory = [];
   window._lastNativeBackPressAt = 0;
+  if (typeof window.loadAuthProviders === 'function') {
+    window.loadAuthProviders();
+  }
 }
 
 function hideAuthScreen() {
@@ -54,6 +59,9 @@ window.updateAccountHeaderUI = function () {
     quietBtn.title = isQuiet
       ? 'Тихий режим увімкнено: push-сповіщення у неробочий час вимкнено'
       : 'Тихий режим вимкнено: push-сповіщення надходять цілодобово';
+  }
+  if (typeof window.checkAndRenderPendingAccessOverlay === 'function') {
+    window.checkAndRenderPendingAccessOverlay(currentUser);
   }
 };
 
@@ -341,6 +349,25 @@ window.syncProfileModalUI = function (userObj) {
   if (emailIn) emailIn.value = userObj.email || '';
   if (emailNotifyIn) emailNotifyIn.checked = userObj.email_notifications_enabled !== false;
   if (quietModeIn) quietModeIn.checked = Boolean(userObj.quiet_mode_outside_work_hours);
+
+  const tgBadge = document.getElementById('profileTelegramBadge');
+  const tgText = document.getElementById('profileTelegramText');
+  const btnLinkTg = document.getElementById('btnLinkMyTelegram');
+  const btnUnlinkTg = document.getElementById('btnUnlinkMyTelegram');
+  const hasTg = Boolean(userObj.telegram_id);
+  if (tgBadge) {
+    tgBadge.textContent = hasTg
+      ? (userObj.telegram_username ? `@${userObj.telegram_username}` : 'Прив\'язано')
+      : 'Не прив\'язано';
+    tgBadge.className = `badge ${hasTg ? 'badge-running' : 'badge-stopped'}`;
+  }
+  if (tgText) {
+    tgText.textContent = hasTg
+      ? 'Ваш Telegram прив\'язано. Ви можете входити в 1 клік без пароля та переглядати стан генераторів у боті.'
+      : 'Прив\'яжіть свій Telegram для швидкого входу в 1 клік без пароля та перегляду статусу генераторів у боті.';
+  }
+  if (btnLinkTg) btnLinkTg.style.display = hasTg ? 'none' : 'inline-flex';
+  if (btnUnlinkTg) btnUnlinkTg.style.display = hasTg ? 'inline-flex' : 'none';
 };
 
 window.uploadMyAvatar = async function (input) {
@@ -1301,4 +1328,236 @@ window.__handleNativeBack = function () {
     showToast('Натисніть «Назад» ще раз, щоб вийти з додатка', 'info');
   }
   return true;
+};
+
+// ---------------------------------------------------------------------------
+// ✈️ Telegram Deep-Link Auth, Variant B Waiting Gate & Profile Linking
+// ---------------------------------------------------------------------------
+let _tgLoginPollTimer = null;
+let _tgLinkPollTimer = null;
+
+window.loadAuthProviders = async function () {
+  const wrap = document.getElementById('telegramAuthWrap');
+  if (!wrap) return;
+  try {
+    const res = await fetch('/api/v1/auth/providers');
+    if (!res.ok) return;
+    const data = await res.json();
+    wrap.style.display = data?.telegram_enabled ? 'block' : 'none';
+  } catch (_) {}
+};
+
+window.cancelTelegramLoginFlow = function () {
+  if (_tgLoginPollTimer) {
+    clearInterval(_tgLoginPollTimer);
+    _tgLoginPollTimer = null;
+  }
+  const waitBox = document.getElementById('telegramAuthWaiting');
+  const btn = document.getElementById('btnTelegramLogin');
+  if (waitBox) waitBox.style.display = 'none';
+  if (btn) btn.disabled = false;
+};
+
+window.startTelegramLoginFlow = async function () {
+  const btn = document.getElementById('btnTelegramLogin');
+  const waitBox = document.getElementById('telegramAuthWaiting');
+  const waitText = document.getElementById('telegramAuthWaitingText');
+  const reopenLink = document.getElementById('telegramAuthReopenLink');
+  const errorBox = document.getElementById('loginError');
+  const rememberMe = document.getElementById('loginRememberMe')?.checked ?? true;
+
+  window.cancelTelegramLoginFlow();
+  if (errorBox) errorBox.style.display = 'none';
+  if (btn) btn.disabled = true;
+
+  try {
+    const startRes = await fetch('/api/v1/auth/telegram/start', { method: 'POST' });
+    const startData = await startRes.json().catch(() => ({}));
+    if (!startRes.ok || !startData.session_token || !startData.bot_url) {
+      throw new Error(startData.detail || 'Не вдалося розпочати вхід через Telegram');
+    }
+
+    if (reopenLink) reopenLink.href = startData.bot_url;
+    if (waitText) waitText.textContent = '⏳ Натисніть «✅ Підтвердити вхід» у Telegram-боті...';
+    if (waitBox) waitBox.style.display = 'block';
+
+    // Open Telegram bot (works on Web, PWA and Android APK)
+    window.open(startData.bot_url, '_blank', 'noopener');
+
+    const sessionToken = startData.session_token;
+    const startedAt = Date.now();
+    _tgLoginPollTimer = setInterval(async () => {
+      if (Date.now() - startedAt > 310000) {
+        window.cancelTelegramLoginFlow();
+        showToast('Час очікування підтвердження в Telegram вичерпано', 'warning');
+        return;
+      }
+      try {
+        const pollResp = await fetch(
+          `/api/v1/auth/telegram/poll?token=${encodeURIComponent(sessionToken)}&remember_me=${rememberMe ? 'true' : 'false'}`
+        );
+        if (!pollResp.ok) return;
+        const pollData = await pollResp.json();
+        if (pollData.status === 'pending') return;
+        window.cancelTelegramLoginFlow();
+
+        if (pollData.status === 'cancelled') {
+          showToast('Вхід через Telegram скасовано', 'info');
+          return;
+        }
+        if (pollData.status === 'expired') {
+          showToast('Запит на вхід у Telegram застарів. Спробуйте ще раз.', 'warning');
+          return;
+        }
+        if (pollData.status === 'confirmed' && pollData.access_token) {
+          token = pollData.access_token;
+          if (rememberMe) {
+            localStorage.setItem('sd_token', token);
+            localStorage.setItem('sd_remember_me', 'true');
+          } else {
+            sessionStorage.setItem('sd_token', token);
+            localStorage.removeItem('sd_token');
+            localStorage.setItem('sd_remember_me', 'false');
+          }
+          currentUser = pollData.user;
+          window.updateAccountHeaderUI();
+          hideAuthScreen();
+          applyRolePermissionsUI();
+          showToast(`Вітаємо, ${currentUser.full_name}!`, 'success');
+
+          if (typeof window.OfflineQueue === 'object') {
+            await window.OfflineQueue.ensureUserScope?.(currentUser?.login || currentUser?.id);
+            await window.OfflineQueue.cachePut('/auth/me', currentUser);
+            await window.OfflineQueue.syncNativeSession?.(token, currentUser?.login || currentUser?.id);
+            window.OfflineQueue.updateOfflineUIStatus();
+          }
+          const isPending = window.checkAndRenderPendingAccessOverlay(currentUser);
+          if (!isPending) {
+            if (window.ViewLoader?.ensureTab) {
+              await window.ViewLoader.ensureTab('tab-dashboard').catch(() => {});
+            }
+            await Promise.allSettled([
+              typeof refreshServerStatus === 'function' ? refreshServerStatus() : Promise.resolve(),
+              loadFacilitiesList(true),
+              typeof window.loadBellFeed === 'function' ? window.loadBellFeed(false) : Promise.resolve(),
+            ]);
+            await loadAllData();
+          }
+        }
+      } catch (_) {}
+    }, 2000);
+  } catch (err) {
+    window.cancelTelegramLoginFlow();
+    if (errorBox) {
+      errorBox.innerText = err.message || 'Помилка входу через Telegram';
+      errorBox.style.display = 'block';
+    }
+  }
+};
+
+window.checkAndRenderPendingAccessOverlay = function (userObj) {
+  const overlay = document.getElementById('pendingAccessOverlay');
+  if (!overlay) return false;
+  if (!userObj) {
+    overlay.style.display = 'none';
+    return false;
+  }
+  const roles = (userObj.roles || []).map((r) => String(typeof r === 'string' ? r : r?.name || '').toLowerCase());
+  const isAdminOrSuper = Boolean(userObj.is_superadmin) || roles.includes('admin') || roles.includes('superadmin');
+  const needsFacility = !isAdminOrSuper && (userObj.facility_id === null || userObj.facility_id === undefined);
+  overlay.style.display = needsFacility ? 'flex' : 'none';
+  if (needsFacility) {
+    const infoEl = document.getElementById('pendingAccessUserInfo');
+    if (infoEl) {
+      const tgPart = userObj.telegram_username ? ` (@${userObj.telegram_username})` : '';
+      infoEl.innerHTML =
+        `Вітаємо, <b>${escapeHtml(userObj.full_name || userObj.login)}</b>${escapeHtml(tgPart)}!<br>` +
+        `Ваш обліковий запис створено з роллю <b>Спостерігач</b>. Очікуйте, поки адміністратор прив'яже вас до об'єкта або до вашого робочого профілю.`;
+    }
+  }
+  return needsFacility;
+};
+
+window.checkPendingAccessStatus = async function (btnEl = null) {
+  const orig = btnEl?.textContent || '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '⏳ Перевірка...';
+  }
+  try {
+    const freshUser = await api('/auth/me');
+    currentUser = freshUser;
+    window.updateAccountHeaderUI();
+    applyRolePermissionsUI();
+    const stillPending = window.checkAndRenderPendingAccessOverlay(currentUser);
+    if (stillPending) {
+      showToast('Доступ ще очікує підтвердження адміністратором', 'info');
+    } else {
+      showToast('Доступ активовано! Завантажуємо дані...', 'success');
+      if (window.ViewLoader?.ensureTab) {
+        await window.ViewLoader.ensureTab('tab-dashboard').catch(() => {});
+      }
+      await Promise.allSettled([loadFacilitiesList(true), loadAllData()]);
+    }
+  } catch (err) {
+    showToast(`Не вдалося перевірити статус: ${err.message}`, 'error');
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = orig;
+    }
+  }
+};
+
+window.startLinkMyTelegram = async function () {
+  if (_tgLinkPollTimer) {
+    clearInterval(_tgLinkPollTimer);
+    _tgLinkPollTimer = null;
+  }
+  try {
+    const res = await api('/auth/me/telegram/link-start', { method: 'POST' });
+    if (!res?.bot_url || !res?.session_token) {
+      showToast('Telegram-бот не налаштований', 'warning');
+      return;
+    }
+    window.open(res.bot_url, '_blank', 'noopener');
+    showToast('Підтвердіть прив\'язку в Telegram-боті...', 'info');
+    const startedAt = Date.now();
+    _tgLinkPollTimer = setInterval(async () => {
+      if (Date.now() - startedAt > 310000) {
+        clearInterval(_tgLinkPollTimer);
+        _tgLinkPollTimer = null;
+        return;
+      }
+      try {
+        const poll = await api(`/auth/me/telegram/link-poll?token=${encodeURIComponent(res.session_token)}`, { suppressToast: true });
+        if (poll?.status === 'pending') return;
+        clearInterval(_tgLinkPollTimer);
+        _tgLinkPollTimer = null;
+        if (poll?.status === 'confirmed' && poll.user) {
+          currentUser = poll.user;
+          window.updateAccountHeaderUI();
+          window.syncProfileModalUI(currentUser);
+          showToast('✈️ Telegram успішно прив\'язано до вашого профілю!', 'success');
+        } else if (poll?.status === 'cancelled') {
+          showToast('Прив\'язку Telegram скасовано', 'info');
+        }
+      } catch (_) {}
+    }, 2000);
+  } catch (err) {
+    showToast(`Помилка прив'язки Telegram: ${err.message}`, 'error');
+  }
+};
+
+window.unlinkMyTelegram = async function () {
+  if (!confirm('Відв\'язати Telegram від вашого облікового запису?')) return;
+  try {
+    const updated = await api('/auth/me/telegram', { method: 'DELETE' });
+    currentUser = updated;
+    window.updateAccountHeaderUI();
+    window.syncProfileModalUI(currentUser);
+    showToast('Telegram відв\'язано', 'success');
+  } catch (err) {
+    showToast(`Помилка: ${err.message}`, 'error');
+  }
 };

@@ -530,3 +530,189 @@ async def admin_delete_user_avatar(
     if old_path:
         delete_avatar_file(old_path)
     return target_user
+
+
+@router.post("/{source_user_id}/link-to/{target_user_id}", response_model=UserOut)
+async def link_external_user_to_existing(
+    source_user_id: int,
+    target_user_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("users:manage")),
+):
+    """
+    Прив'язує стороннього користувача (Telegram/Google) до існуючого облікового запису співробітника:
+    - переносить telegram_id/telegram_username/google_sub на target_user;
+    - переносить аудит-логи на target_user та видаляє тимчасовий viewer-акаунт source_user;
+    - надсилає підтвердження користувачу в Telegram.
+    RBAC: SuperAdmin може об'єднувати будь-які акаунти; Admin — лише нерозподіленого стороннього
+    користувача (facility_id is None) зі співробітником свого об'єкта (без SuperAdmin).
+    """
+    from sqlalchemy import update as sa_update
+
+    if source_user_id == target_user_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Оберіть інший цільовий обліковий запис")
+
+    source_user = (
+        await db.execute(select(User).options(selectinload(User.roles)).where(User.id == source_user_id))
+    ).scalars().first()
+    target_user = (
+        await db.execute(select(User).options(selectinload(User.roles)).where(User.id == target_user_id))
+    ).scalars().first()
+    if not source_user or not target_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Користувача не знайдено")
+    if source_user.is_superadmin:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Неможливо об'єднати головного суперадміністратора")
+    if not source_user.telegram_id and not source_user.google_sub:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Вихідний акаунт не має прив'язки Telegram або Google")
+
+    if not current_user.is_superadmin:
+        if target_user.is_superadmin:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Прив'язка до суперадміністратора заборонена")
+        if source_user.facility_id is not None and source_user.facility_id != current_user.facility_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Користувач належить іншому об'єкту")
+        if current_user.facility_id is None or target_user.facility_id != current_user.facility_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Можна прив'язувати лише до користувачів вашого об'єкта")
+
+    tg_id = source_user.telegram_id
+    tg_uname = source_user.telegram_username
+    g_sub = source_user.google_sub
+    src_login = source_user.login
+
+    # Clear unique columns on source_user first to avoid unique constraint collision
+    source_user.telegram_id = None
+    source_user.telegram_username = None
+    source_user.google_sub = None
+    await db.flush()
+
+    if tg_id:
+        target_user.telegram_id = tg_id
+        target_user.telegram_username = tg_uname
+    if g_sub:
+        target_user.google_sub = g_sub
+
+    # Re-assign any audit logs from temporary source_user to target_user, then remove temp user
+    await db.execute(
+        sa_update(AuditLog).where(AuditLog.user_id == source_user.id).values(user_id=target_user.id)
+    )
+    await db.delete(source_user)
+    await db.flush()
+
+    await log_audit(
+        db=db,
+        action="USER_EXTERNAL_LINKED",
+        entity_type="User",
+        entity_id=str(target_user.id),
+        user_id=current_user.id,
+        details={
+            "merged_from_login": src_login,
+            "target_login": target_user.login,
+            "telegram_username": tg_uname,
+        },
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    await db.refresh(target_user)
+
+    if tg_id:
+        try:
+            from backend.app.services.telegram_service import send_telegram_dm, _public_app_url
+            await send_telegram_dm(
+                int(tg_id),
+                f"✅ <b>Ваш Telegram прив'язано до робочого профілю!</b>\n"
+                f"Акаунт: <b>{target_user.full_name}</b> (@{target_user.login})\n\n"
+                f"Оновіть сторінку або відкрийте SD-GEN016 — доступ уже активний.",
+                reply_markup={"inline_keyboard": [[{"text": "⚡ Відкрити SD-GEN016", "url": _public_app_url()}]]},
+            )
+        except Exception:
+            pass
+
+    return target_user
+
+
+@router.post("/{user_id}/assign-external", response_model=UserOut)
+async def assign_external_user_access(
+    user_id: int,
+    payload: Dict[str, Any],
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("users:manage")),
+):
+    """
+    Призначає об'єкт та роль новому користувачу, який самостійно зареєструвався через Telegram/Google.
+    RBAC: SuperAdmin — будь-який об'єкт і роль; Admin — свій об'єкт та роль `viewer` або `operator`.
+    """
+    target_user = (
+        await db.execute(select(User).options(selectinload(User.roles)).where(User.id == user_id))
+    ).scalars().first()
+    if not target_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Користувача не знайдено")
+    if target_user.is_superadmin:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Редагування суперадміністратора заборонено")
+
+    raw_fac_id = payload.get("facility_id")
+    role_name = str(payload.get("role_name") or "viewer").strip().lower()
+    full_name = str(payload.get("full_name") or "").strip()
+
+    if not current_user.is_superadmin:
+        if current_user.facility_id is None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Адміністратор не прив'язаний до об'єкта")
+        if target_user.facility_id is not None and target_user.facility_id != current_user.facility_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Користувач належить іншому об'єкту")
+        eff_facility_id = current_user.facility_id
+        if role_name not in ("viewer", "operator"):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Адміністратор може призначати лише роль Спостерігача або Оператора")
+    else:
+        eff_facility_id = int(raw_fac_id) if raw_fac_id not in (None, "") else None
+
+    if eff_facility_id is not None:
+        fac_obj = await db.get(Facility, eff_facility_id)
+        if not fac_obj:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Об'єкт не знайдено")
+    else:
+        fac_obj = None
+
+    role_obj = (await db.execute(select(Role).where(func.lower(Role.name) == role_name))).scalars().first()
+    if not role_obj:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Роль '{role_name}' не знайдено")
+
+    target_user.facility_id = eff_facility_id
+    target_user.roles = [role_obj]
+    if full_name:
+        target_user.full_name = full_name[:150]
+    target_user.is_active = True
+    await db.flush()
+
+    await log_audit(
+        db=db,
+        action="USER_EXTERNAL_APPROVED",
+        entity_type="User",
+        entity_id=str(target_user.id),
+        user_id=current_user.id,
+        details={
+            "login": target_user.login,
+            "facility_id": eff_facility_id,
+            "role": role_obj.name,
+        },
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    await db.refresh(target_user)
+
+    if target_user.telegram_id:
+        try:
+            from backend.app.services.telegram_service import send_telegram_dm, _public_app_url
+            role_ua = {"viewer": "Спостерігач", "operator": "Оператор", "admin": "Адміністратор"}.get(role_obj.name.lower(), role_obj.name)
+            fac_label = fac_obj.name if fac_obj else "Усі об'єкти"
+            await send_telegram_dm(
+                int(target_user.telegram_id),
+                f"✅ <b>Доступ до SD-GEN016 надано!</b>\n"
+                f"🏢 Об'єкт: <b>{fac_label}</b>\n"
+                f"👤 Роль: <b>{role_ua}</b>\n\n"
+                f"Натисніть кнопку нижче, щоб відкрити систему.",
+                reply_markup={"inline_keyboard": [[{"text": "⚡ Відкрити SD-GEN016", "url": _public_app_url()}]]},
+            )
+        except Exception:
+            pass
+
+    return target_user

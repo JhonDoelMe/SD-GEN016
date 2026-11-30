@@ -637,11 +637,14 @@ class ServerConfigUpdateRequest(BaseModel):
     alerts_cache_seconds: Optional[int] = Field(None, ge=5, le=3600)
     ukraine_alarm_cache_seconds: Optional[int] = Field(None, ge=15, le=3600)
     firebase_service_account_json: Optional[str] = Field(None, max_length=65536)
+    telegram_bot_token: Optional[str] = Field(None, max_length=256)
+    telegram_bot_username: Optional[str] = Field(None, max_length=100)
+    telegram_auth_enabled: Optional[bool] = None
     clear_keys: List[str] = Field(default_factory=list)
 
 
 class IntegrationTestRequest(BaseModel):
-    provider: Literal["openweather", "open_meteo", "met_no", "weather_auto", "alerts_in_ua", "ukraine_alarm", "firebase"]
+    provider: Literal["openweather", "open_meteo", "met_no", "weather_auto", "alerts_in_ua", "ukraine_alarm", "firebase", "telegram"]
     value: Optional[str] = Field(None, max_length=65536)
 
 
@@ -663,6 +666,8 @@ def _build_server_config_payload() -> Dict[str, Any]:
     owm_val = get_effective_str_setting("openweather_api_key", "OPENWEATHER_API_KEY", "")
     aiu_val = get_effective_str_setting("alerts_in_ua_token", "ALERTS_IN_UA_TOKEN", "")
     ua_val = get_effective_str_setting("ukraine_alarm_api_key", "UKRAINE_ALARM_API_KEY", "")
+    tg_token_val = get_effective_str_setting("telegram_bot_token", "TELEGRAM_BOT_TOKEN", "")
+    tg_user_val = get_effective_str_setting("telegram_bot_username", "TELEGRAM_BOT_USERNAME", "")
 
     config = {
         "primary_domain": get_effective_primary_domain(),
@@ -694,6 +699,10 @@ def _build_server_config_payload() -> Dict[str, Any]:
         "firebase_configured": is_fcm_configured(),
         "firebase_project_id": sa.get("project_id", "") if isinstance(sa, dict) else "",
         "firebase_client_email": sa.get("client_email", "") if isinstance(sa, dict) else "",
+        "telegram_bot_token": SECRET_MASK if tg_token_val else "",
+        "telegram_bot_username": tg_user_val,
+        "telegram_auth_enabled": bool(get_runtime_setting("telegram_auth_enabled", True)),
+        "telegram_configured": bool(tg_token_val),
     }
 
     sources = {
@@ -711,6 +720,7 @@ def _build_server_config_payload() -> Dict[str, Any]:
         "alerts_cache_seconds": get_setting_source("alerts_cache_seconds"),
         "ukraine_alarm_cache_seconds": get_setting_source("ukraine_alarm_cache_seconds"),
         "firebase_service_account_json": fb_source,
+        "telegram_bot_token": get_setting_source("telegram_bot_token"),
     }
 
     from backend.app.core.bootstrap import has_env_file, instance_config_exists, is_setup_completed
@@ -855,6 +865,17 @@ async def test_server_integration(
     raw_val = (payload.value or "").strip()
     if raw_val == SECRET_MASK:
         raw_val = ""
+
+    if payload.provider == "telegram":
+        from backend.app.services.telegram_service import setup_telegram_bot_webhook
+        res = await setup_telegram_bot_webhook(db, bot_token_override=raw_val or None)
+        ms = int(round((time.time() - start_t) * 1000))
+        return {
+            "status": "ok" if res.get("ok") else "error",
+            "message": res.get("message") or ("OK" if res.get("ok") else "Помилка Telegram"),
+            "bot_username": res.get("bot_username"),
+            "duration_ms": ms,
+        }
 
     if payload.provider in ("open_meteo", "met_no", "weather_auto"):
         from backend.app.services.weather_service import (

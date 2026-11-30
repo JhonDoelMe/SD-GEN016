@@ -105,6 +105,16 @@ async function loadUsersData() {
         ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; border-color: rgba(56,189,248,0.45);" onclick="openUserAnalyticsModal(${Number(u.id)})" title="Аналітика активності користувача (входи, IP, пристрої, дії)">📊</button>`
         : '';
 
+      const isExternal = Boolean(u.telegram_id || u.auth_provider);
+      const isPendingExt = !isSuper && isExternal && (u.facility_id === null || u.facility_id === undefined);
+      const canLinkExternal = !isSuper && isExternal && (
+        canManage ||
+        (hasPermission('users:manage') && (u.facility_id === null || u.facility_id === undefined || Number(u.facility_id) === Number(currentUser?.facility_id)))
+      );
+      const linkBtn = canLinkExternal
+        ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; border-color: rgba(34,197,94,0.5); color: #4ade80;" onclick="openLinkExternalUserModal(${Number(u.id)})" title="Прив'язати до існуючого акаунта або призначити об'єкт і роль">🔗</button>`
+        : '';
+
       let actionsHtml = '';
       if (isSuper) {
         actionsHtml = `
@@ -115,19 +125,26 @@ async function loadUsersData() {
         `;
       } else if (canManage) {
         actionsHtml = `
-          <div style="display: flex; gap: 0.35rem; align-items: center;">
+          <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
             ${analyticsBtn}
+            ${linkBtn}
             <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem;" onclick="openEditUserModal(${Number(u.id)})" title="Редагувати користувача (ПІБ, логін, email, роль, статус)">✏️</button>
             <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem;" onclick="openResetPasswordModal(${Number(u.id)})" title="Встановити новий пароль">🔑</button>
             <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; color: #ef4444;" onclick="openDeleteUserModal(${Number(u.id)})" title="Видалити користувача">🗑️</button>
           </div>
         `;
-      } else if (analyticsBtn) {
-        actionsHtml = `<div style="display: flex; gap: 0.35rem; align-items: center;">${analyticsBtn}</div>`;
+      } else if (analyticsBtn || linkBtn) {
+        actionsHtml = `<div style="display: flex; gap: 0.35rem; align-items: center;">${analyticsBtn}${linkBtn}</div>`;
       } else {
         actionsHtml = `<span style="color: var(--text-muted); font-size: 0.75rem;">Тільки Суперадмін 🔒</span>`;
       }
 
+      const tgChip = u.telegram_id
+        ? `<span class="badge" style="background: rgba(34,158,217,0.18); color: #38bdf8; border: 1px solid rgba(34,158,217,0.4); font-size: 0.68rem; margin-left: 0.3rem;">✈️ ${escapeHtml(u.telegram_username ? '@' + u.telegram_username : 'TG')}</span>`
+        : '';
+      const pendingChip = isPendingExt
+        ? `<span class="badge" style="background: rgba(245,158,11,0.18); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); font-size: 0.68rem; display: inline-block; margin-top: 0.15rem;">⏳ Очікує об'єкта</span>`
+        : '';
       const lastLoginHint = u.last_login_at
         ? `<small style="display:block;color:var(--text-muted);font-size:0.71rem;font-weight:400;">Вхід: ${escapeHtml(formatDateTime(u.last_login_at))}</small>`
         : '';
@@ -135,7 +152,7 @@ async function loadUsersData() {
       return `
         <tr>
           <td>#${Number(u.id)}</td>
-          <td><div style="display:flex;align-items:center;gap:0.5rem;">${avatarChip}<div><b>${escapeHtml(u.login)}</b>${lastLoginHint}</div></div></td>
+          <td><div style="display:flex;align-items:center;gap:0.5rem;">${avatarChip}<div><b>${escapeHtml(u.login)}</b>${tgChip}${lastLoginHint}${pendingChip}</div></div></td>
           <td>${escapeHtml(u.full_name)}</td>
           <td>${escapeHtml(u.email || '-')}</td>
           <td><span class="badge ${u.is_active ? 'badge-running' : 'badge-faulty'}">${u.is_active ? 'Активний' : 'Заблокований'}</span></td>
@@ -2130,7 +2147,8 @@ function _renderServerConfigUI(res) {
   const secretFields = [
     ['srvOpenWeatherKey', cfg.openweather_api_key, 'API ключ OpenWeatherMap'],
     ['srvAlertsInUaToken', cfg.alerts_in_ua_token, 'Токен Bearer alerts.in.ua'],
-    ['srvUkraineAlarmKey', cfg.ukraine_alarm_api_key, 'API ключ api.ukrainealarm.com']
+    ['srvUkraineAlarmKey', cfg.ukraine_alarm_api_key, 'API ключ api.ukrainealarm.com'],
+    ['srvTelegramBotToken', cfg.telegram_bot_token, 'Токен Telegram-бота з @BotFather']
   ];
   secretFields.forEach(([id, maskedVal, defaultPh]) => {
     const inp = document.getElementById(id);
@@ -2171,6 +2189,19 @@ function _renderServerConfigUI(res) {
     } else {
       fbBadge.textContent = 'Не налаштовано';
       fbBadge.className = 'admin-spoiler-badge badge-muted';
+    }
+  }
+
+  const tgEnabledEl = document.getElementById('srvTelegramAuthEnabled');
+  if (tgEnabledEl) tgEnabledEl.checked = cfg.telegram_auth_enabled !== false;
+  const tgBadge = document.getElementById('badgeTelegramStatus');
+  if (tgBadge) {
+    if (cfg.telegram_configured) {
+      tgBadge.textContent = cfg.telegram_bot_username ? `@${cfg.telegram_bot_username}` : 'Підключено';
+      tgBadge.className = 'admin-spoiler-badge badge-ok';
+    } else {
+      tgBadge.textContent = 'Не налаштовано';
+      tgBadge.className = 'admin-spoiler-badge badge-muted';
     }
   }
 
@@ -2267,6 +2298,10 @@ window.saveAdminServerConfig = async function (btnEl = null) {
   if (ual) payload.ukraine_alarm_api_key = ual;
   const fbJson = document.getElementById('srvFirebaseJsonText')?.value.trim();
   if (fbJson) payload.firebase_service_account_json = fbJson;
+  const tgTok = document.getElementById('srvTelegramBotToken')?.value.trim();
+  if (tgTok) payload.telegram_bot_token = tgTok;
+  const tgEnEl = document.getElementById('srvTelegramAuthEnabled');
+  if (tgEnEl) payload.telegram_auth_enabled = Boolean(tgEnEl.checked);
 
   try {
     const res = await api('/system/server-config', {
@@ -2324,7 +2359,8 @@ window.testServerIntegration = async function (provider, btnEl = null, resBoxIdO
     openweather: 'srvOpenWeatherKey',
     alerts_in_ua: 'srvAlertsInUaToken',
     ukraine_alarm: 'srvUkraineAlarmKey',
-    firebase: 'srvFirebaseJsonText'
+    firebase: 'srvFirebaseJsonText',
+    telegram: 'srvTelegramBotToken'
   };
   const inputId = inputMap[provider];
   const candidateVal = inputId ? (document.getElementById(inputId)?.value.trim() || '') : '';
@@ -2759,6 +2795,124 @@ window.loadUserAnalyticsData = async function (reset = true) {
   } catch (err) {
     if (timelineEl) {
       timelineEl.innerHTML = `<div style="color:#f87171;padding:0.75rem;font-size:0.84rem;">Помилка завантаження аналітики: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+};
+
+// ---------------------------------------------------------------------------
+// 🔗 Admin / SuperAdmin External Account Linking & Approval Modal
+// ---------------------------------------------------------------------------
+window.openLinkExternalUserModal = async function (sourceUserId) {
+  const srcUser = allUsersCache.find((u) => Number(u.id) === Number(sourceUserId));
+  if (!srcUser) {
+    showToast('Користувача не знайдено', 'error');
+    return;
+  }
+  await openModal('modalLinkExternalUser');
+
+  const idInput = document.getElementById('extLinkSourceUserId');
+  const infoEl = document.getElementById('extLinkSourceInfo');
+  const targetSel = document.getElementById('extLinkTargetUserSelect');
+  const nameIn = document.getElementById('extAssignFullName');
+  const facSel = document.getElementById('extAssignFacility');
+  const roleSel = document.getElementById('extAssignRole');
+  const adminRoleOpt = document.getElementById('extAssignRoleAdminOpt');
+
+  if (idInput) idInput.value = String(srcUser.id);
+  if (infoEl) {
+    const tgMeta = srcUser.telegram_username ? ` · Telegram: @${srcUser.telegram_username}` : '';
+    infoEl.innerHTML = `<b>${escapeHtml(srcUser.full_name || srcUser.login)}</b> (@${escapeHtml(srcUser.login)}${escapeHtml(tgMeta)})`;
+  }
+  if (nameIn) nameIn.value = srcUser.full_name || '';
+
+  const superMode = isSuperAdmin();
+  if (adminRoleOpt) adminRoleOpt.style.display = superMode ? '' : 'none';
+  if (roleSel) roleSel.value = 'viewer';
+
+  if (targetSel) {
+    const candidates = allUsersCache.filter((u) => {
+      if (Number(u.id) === Number(srcUser.id)) return false;
+      if (!superMode) {
+        if (u.is_superadmin) return false;
+        if (currentUser?.facility_id == null || Number(u.facility_id) !== Number(currentUser.facility_id)) return false;
+      }
+      return true;
+    });
+    targetSel.innerHTML = candidates.length
+      ? candidates.map((u) => `<option value="${Number(u.id)}">${escapeHtml(u.full_name)} (@${escapeHtml(u.login)})</option>`).join('')
+      : '<option value="">Немає доступних акаунтів для прив\'язки</option>';
+  }
+
+  if (facSel) {
+    const facs = await (typeof window.getFacilitiesCached === 'function' ? window.getFacilitiesCached() : api('/facilities'));
+    const allowedFacs = superMode
+      ? (facs || [])
+      : (facs || []).filter((f) => Number(f.id) === Number(currentUser?.facility_id));
+    facSel.innerHTML = allowedFacs.map((f) => `<option value="${Number(f.id)}">${escapeHtml(f.name)}</option>`).join('');
+    if (srcUser.facility_id) facSel.value = String(srcUser.facility_id);
+  }
+};
+
+window.submitLinkExternalToExisting = async function (btnEl = null) {
+  const srcId = parseInt(document.getElementById('extLinkSourceUserId')?.value || '0', 10);
+  const tgtId = parseInt(document.getElementById('extLinkTargetUserSelect')?.value || '0', 10);
+  if (!srcId || !tgtId) {
+    showToast('Оберіть цільового співробітника для прив\'язки', 'warning');
+    return;
+  }
+  if (!confirm('Прив\'язати Telegram до обраного співробітника? Тимчасовий акаунт спостерігача буде об\'єднано.')) return;
+  const orig = btnEl?.textContent || '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '⏳ Прив\'язка...';
+  }
+  try {
+    await api(`/users/${encodeURIComponent(srcId)}/link-to/${encodeURIComponent(tgtId)}`, { method: 'POST' });
+    showToast('Telegram успішно прив\'язано до робочого акаунта!', 'success');
+    closeModal('modalLinkExternalUser');
+    await loadUsers();
+  } catch (err) {
+    showToast(`Помилка прив'язки: ${err.message}`, 'error');
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = orig;
+    }
+  }
+};
+
+window.submitAssignExternalUser = async function (btnEl = null) {
+  const srcId = parseInt(document.getElementById('extLinkSourceUserId')?.value || '0', 10);
+  const facId = document.getElementById('extAssignFacility')?.value;
+  const roleName = document.getElementById('extAssignRole')?.value || 'viewer';
+  const fullName = document.getElementById('extAssignFullName')?.value?.trim() || '';
+  if (!srcId || !facId) {
+    showToast('Оберіть об\'єкт для користувача', 'warning');
+    return;
+  }
+  const orig = btnEl?.textContent || '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '⏳ Збереження...';
+  }
+  try {
+    await api(`/users/${encodeURIComponent(srcId)}/assign-external`, {
+      method: 'POST',
+      body: JSON.stringify({
+        facility_id: parseInt(facId, 10),
+        role_name: roleName,
+        full_name: fullName,
+      }),
+    });
+    showToast('Користувачу надано доступ до об\'єкта!', 'success');
+    closeModal('modalLinkExternalUser');
+    await loadUsers();
+  } catch (err) {
+    showToast(`Помилка надання доступу: ${err.message}`, 'error');
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = orig;
     }
   }
 };

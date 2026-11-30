@@ -1,0 +1,29 @@
+# -*- coding: utf-8 -*-
+"""Telegram Bot Webhook router (Zero-Command modern button bot)."""
+
+from typing import Any, Dict, Optional
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.app.database import get_db
+from backend.app.services.settings_service import load_system_settings
+from backend.app.services.telegram_service import handle_telegram_update, verify_webhook_secret
+
+router = APIRouter(prefix="/telegram", tags=["Telegram Bot"])
+
+
+@router.post("/webhook")
+async def telegram_webhook(
+    request: Request,
+    x_telegram_bot_api_secret_token: Optional[str] = Header(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Приймає оновлення від Telegram Bot API з перевіркою криптографічного secret_token."""
+    await load_system_settings(db)
+    if not verify_webhook_secret(x_telegram_bot_api_secret_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid Telegram webhook secret")
+    try:
+        update = await request.json()
+    except Exception:
+        return {"ok": True}
+    return await handle_telegram_update(db, update)

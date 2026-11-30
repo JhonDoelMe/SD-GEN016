@@ -84,6 +84,9 @@ class UserSummary(BaseModel):
     is_superadmin: bool
     email_notifications_enabled: bool = True
     quiet_mode_outside_work_hours: bool = False
+    telegram_id: Optional[int] = None
+    telegram_username: Optional[str] = None
+    auth_provider: Optional[str] = None
     roles: List[str] = []
     permissions: List[str] = []
 
@@ -208,6 +211,9 @@ class UserOut(BaseModel):
     is_active: bool
     is_superadmin: bool
     email_notifications_enabled: bool = True
+    telegram_id: Optional[int] = None
+    telegram_username: Optional[str] = None
+    auth_provider: Optional[str] = None
     last_login_at: Optional[datetime.datetime] = None
     created_at: datetime.datetime
     roles: List["RoleOut"] = []

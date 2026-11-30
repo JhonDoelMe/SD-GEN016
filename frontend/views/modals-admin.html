@@ -366,6 +366,54 @@
       </div>
     </div>
   </div>
+
+  <!-- Modal: Link External (Telegram/Google) User to Existing Account OR Assign Facility & Role -->
+  <div id="modalLinkExternalUser" class="modal-overlay" onclick="if (event.target === this) closeModal('modalLinkExternalUser')">
+    <div class="modal-content" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3 style="margin: 0;">🔗 Керування зовнішнім акаунтом</h3>
+        <button type="button" class="close-btn" onclick="closeModal('modalLinkExternalUser')">&times;</button>
+      </div>
+      <input type="hidden" id="extLinkSourceUserId">
+      <div id="extLinkSourceInfo" style="padding: 0.65rem 0.8rem; border-radius: 8px; border: 1px solid rgba(56,189,248,0.35); background: rgba(56,189,248,0.08); font-size: 0.84rem; margin-bottom: 0.9rem;"></div>
+
+      <div style="border: 1px solid var(--border-color); border-radius: 10px; padding: 0.8rem; margin-bottom: 0.85rem; background: var(--bg-subtle);">
+        <div style="font-weight: 700; font-size: 0.88rem; margin-bottom: 0.45rem;">1️⃣ Прив'язати до існуючого співробітника</div>
+        <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0 0 0.55rem;">Telegram-ID буде перенесено на обраний робочий обліковий запис, а тимчасовий акаунт спостерігача об'єднається.</p>
+        <div class="form-group" style="margin-bottom: 0.55rem;">
+          <select id="extLinkTargetUserSelect"></select>
+        </div>
+        <button type="button" id="btnConfirmExtLink" class="btn-primary" style="width: 100%; margin: 0;" onclick="submitLinkExternalToExisting(this)">🔗 Прив'язати до обраного акаунта</button>
+      </div>
+
+      <div style="border: 1px solid var(--border-color); border-radius: 10px; padding: 0.8rem; background: var(--bg-subtle);">
+        <div style="font-weight: 700; font-size: 0.88rem; margin-bottom: 0.45rem;">2️⃣ Або активувати як нового користувача</div>
+        <div class="form-group" style="margin-bottom: 0.55rem;">
+          <label for="extAssignFullName">ПІБ користувача</label>
+          <input type="text" id="extAssignFullName" maxlength="150" placeholder="ПІБ співробітника">
+        </div>
+        <div class="form-row-2">
+          <div class="form-group" style="margin-bottom: 0.55rem;">
+            <label for="extAssignFacility">Об'єкт</label>
+            <select id="extAssignFacility"></select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0.55rem;">
+            <label for="extAssignRole">Роль</label>
+            <select id="extAssignRole">
+              <option value="viewer">Спостерігач</option>
+              <option value="operator">Оператор</option>
+              <option value="admin" id="extAssignRoleAdminOpt">Адміністратор</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" id="btnConfirmExtAssign" class="btn-action" style="width: 100%; justify-content: center; border-color: rgba(34,197,94,0.5); color: #4ade80;" onclick="submitAssignExternalUser(this)">✅ Надати доступ як новому користувачу</button>
+      </div>
+
+      <div class="modal-actions" style="margin-top: 0.85rem;">
+        <button type="button" class="btn-secondary" onclick="closeModal('modalLinkExternalUser')">Закрити</button>
+      </div>
+    </div>
+  </div>
   <!-- Modal: Edit User -->
   <div id="modalUserEdit" class="modal-overlay">
     <div class="modal-content">

@@ -1004,6 +1004,43 @@
           </div>
         </details>
 
+        <!-- Collapsible Card 3.5: Telegram Bot Auth & Modern Button Bot -->
+        <details class="admin-spoiler" id="spoilerTelegramConfig" style="margin-bottom: 1.25rem;">
+          <summary class="admin-spoiler-summary">
+            <div class="admin-spoiler-heading">
+              <span class="admin-spoiler-title settings-title-cyan">✈️ Telegram Bot (Вхід / Реєстрація та Кнопковий Бот)</span>
+              <span class="admin-spoiler-sub">Швидкий вхід через бота без команд (Webhook + інлайн-кнопки), автоматична роль «Спостерігач» для нових користувачів</span>
+            </div>
+            <div class="admin-spoiler-meta">
+              <span class="admin-spoiler-badge badge-muted" id="badgeTelegramStatus">Не налаштовано</span>
+              <span class="admin-spoiler-chevron" aria-hidden="true">▾</span>
+            </div>
+          </summary>
+          <div class="admin-spoiler-body">
+            <div class="form-group" style="margin-bottom: 0.65rem;">
+              <label class="smtp-field-label" for="srvTelegramBotToken">Telegram Bot API Token (шифрується у БД)</label>
+              <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                <input type="password" id="srvTelegramBotToken" autocomplete="new-password" placeholder="Введіть токен бота з @BotFather" style="flex: 1; min-width: 220px;">
+                <button type="button" class="btn-action" style="padding: 0.45rem 0.85rem; min-height: auto; flex-direction: row;" onclick="testServerIntegration('telegram', this)" title="Перевірити токен, очистити /команди та встановити Webhook">🧪 Тест і Webhook</button>
+                <button type="button" class="btn-action" style="padding: 0.45rem 0.7rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearServerSecretKey('telegram_bot_token', 'Telegram Bot Token')" title="Очистити токен із БД">🗑️</button>
+              </div>
+            </div>
+            <label class="settings-toggle-item" style="margin-bottom: 0.65rem;">
+              <input type="checkbox" id="srvTelegramAuthEnabled" checked>
+              <div class="settings-toggle-content">
+                <span class="settings-toggle-title">✈️ Показувати кнопку «Увійти / Реєстрація через Telegram» на екрані входу</span>
+                <span class="settings-toggle-desc">Нові користувачі створюються з роллю Спостерігач без доступу до об'єктів до прив'язки адміністратором.</span>
+              </div>
+            </label>
+            <div id="srvTestRes-telegram" style="display: none; margin-bottom: 0.6rem; font-size: 0.82rem;"></div>
+            <div class="settings-card-actions" style="margin-top: 0.5rem;">
+              <button type="button" class="btn-primary" style="width: auto;" onclick="saveAdminServerConfig(this)">
+                💾 Зберегти параметри Telegram
+              </button>
+            </div>
+          </div>
+        </details>
+
         <!-- Collapsible Card 4: Read-only Runtime / Storage Status -->
         <details class="admin-spoiler" id="spoilerRuntimeInfra" style="margin-bottom: 1.25rem;">
           <summary class="admin-spoiler-summary">
