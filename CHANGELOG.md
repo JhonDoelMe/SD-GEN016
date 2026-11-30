@@ -5,6 +5,22 @@
 
 ---
 
+## [v6.3.0] — 2026-11-30
+### 🚀 Вхід / Реєстрація через Telegram (`@sdgen_bot`) і Google (OAuth 2.0 / OIDC), прив'язка профілів та аналітика активності користувачів
+- **Сучасний кнопковий Telegram-бот (`@sdgen_bot`) та вхід без пароля ([`017_telegram_auth.py`](backend/alembic/versions/017_telegram_auth.py), [`telegram_service.py`](backend/app/services/telegram_service.py), [`telegram.py`](backend/app/api/v1/telegram.py), [`auth.py`](backend/app/api/v1/auth.py), [`auth-nav.js`](frontend/js/auth-nav.js))**:
+  - Авторизація та самореєстрація через Telegram Deep-Link + Webhook із інлайн-кнопками (без `/команд`, кнопка WebApp «⚡ SD-GEN016» у меню бота) — працює однаково на **Web, PWA та Android APK**.
+  - **Варіант Б (Безпечна самореєстрація):** нові користувачі автоматично створюються з роллю **Спостерігач (`viewer`)** без прив'язки до об'єкта (`facility_id = None`) і бачать екран очікування до підтвердження адміністратором, який отримує миттєве push-сповіщення.
+- **Вхід / Реєстрація через Google OAuth 2.0 / OIDC ([`google_auth_service.py`](backend/app/services/google_auth_service.py), [`auth.py`](backend/app/api/v1/auth.py), [`system.py`](backend/app/api/v1/system.py), [`main.py`](backend/app/main.py))**:
+  - Авторизація через системний браузер + опитування одноразової сесії (повна сумісність із Web, PWA та Android APK без блокування WebView).
+  - Автоматична підв'язка до існуючого активного співробітника за підтвердженим email (`email_verified: true`) або створення нового Спостерігача за Варіантом Б.
+  - Публічні сторінки `https://sdgen.pp.ua/privacy` та `https://sdgen.pp.ua/terms` із прозорим описом Google OAuth 2.0 / Telegram.
+  - Керування ключами Telegram і Google OAuth (шифрування `Fernet enc:v1:` у БД, тест з'єднання, Redirect URI) у розділі `🖥️ Сервер та Інтеграції` (`admin.html`), а також самостійна прив'язка/відв'язка у `👤 Мій обліковий запис`.
+- **Об'єднання та призначення зовнішніх акаунтів адмінами ([`users.py`](backend/app/api/v1/users.py), [`modals-admin.html`](frontend/views/modals-admin.html), [`admin.js`](frontend/js/admin.js))**:
+  - Кнопка `🔗` у списку користувачів дозволяє Адміну / Суперадміну прив'язати зовнішній акаунт (Telegram / Google) до існуючого робочого профілю співробітника або призначити об'єкт і роль новому користувачу.
+- **Персональна аналітика активності користувачів ([`users.py`](backend/app/api/v1/users.py), [`modals-admin.html`](frontend/views/modals-admin.html), [`admin.js`](frontend/js/admin.js))**:
+  - Новий ендпоінт `GET /api/v1/users/{id}/analytics` та модальне вікно `📊` в адмінці: входи/виходи, останні IP-адреси, активні пристрої, KPI по діях (генератор, паливо, ТО/несправності) та фільтрований таймлайн подій без витоку токенів чи секретів.
+  - Суворий RBAC: Суперадмін бачить усіх, Адмін — лише співробітників свого об'єкта (без експорту).
+
 ## [v6.2.2] — 2026-11-29
 ### ⚡ Камера в Android APK (`FileProvider` Pictures) та миттєве відкриття модалки «Прийняти паливо»
 - **Android APK — виправлено `FileProvider` для камери ([`file_paths.xml`](android/app/src/main/res/xml/file_paths.xml))**:
