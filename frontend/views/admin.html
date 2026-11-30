@@ -1077,7 +1077,14 @@
               <input type="checkbox" id="srvGoogleAuthEnabled" checked>
               <div class="settings-toggle-content">
                 <span class="settings-toggle-title">🔵 Показувати кнопку «Увійти / Реєстрація через Google» на екрані входу</span>
-                <span class="settings-toggle-desc">Співробітники з підтвердженим email у системі підв'язуються автоматично; нові користувачі отримують роль Спостерігач до підтвердження адміністратором.</span>
+                <span class="settings-toggle-desc">Співробітники з підтвердженим email у системі підв'язуються автоматично (крім SuperAdmin); нові користувачі отримують роль Спостерігач до підтвердження адміністратором.</span>
+              </div>
+            </label>
+            <label class="settings-toggle-item" style="margin-bottom: 0.65rem;">
+              <input type="checkbox" id="srvAllowExternalSelfReg" checked>
+              <div class="settings-toggle-content">
+                <span class="settings-toggle-title">🛡️ Дозволити самореєстрацію нових користувачів (Telegram / Google)</span>
+                <span class="settings-toggle-desc">Якщо вимкнути — сторонні люди не зможуть створювати нові акаунти Спостерігача; вхід через Telegram / Google працюватиме лише для вже прив'язаних співробітників.</span>
               </div>
             </label>
             <div id="srvTestRes-google" style="display: none; margin-bottom: 0.6rem; font-size: 0.82rem;"></div>

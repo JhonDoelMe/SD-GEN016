@@ -698,6 +698,28 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
                 if sess.telegram_username and user.telegram_username != sess.telegram_username:
                     user.telegram_username = sess.telegram_username
             else:
+                if not bool(get_runtime_setting("allow_external_self_registration", True)):
+                    sess.status = "cancelled"
+                    await log_audit(
+                        db=db,
+                        action="AUTH_SELF_REGISTRATION_BLOCKED",
+                        entity_type="User",
+                        entity_id="telegram",
+                        user_id=None,
+                        details={"provider": "telegram", "telegram_id": int(tg_id), "telegram_username": sess.telegram_username},
+                        ip_address=sess.client_ip,
+                    )
+                    await db.commit()
+                    if chat_id and msg_id:
+                        await telegram_api_call(
+                            "editMessageText",
+                            {
+                                "chat_id": chat_id,
+                                "message_id": msg_id,
+                                "text": "🔒 Самореєстрацію нових користувачів вимкнено адміністратором. Зверніться до адміністратора для прив'язки вашого Telegram до робочого профілю.",
+                            },
+                        )
+                    return {"ok": True}
                 user = await _auto_register_telegram_viewer(db, int(tg_id), sess.telegram_username, tg_full_name)
                 is_new_user = True
 

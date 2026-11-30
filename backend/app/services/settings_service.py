@@ -211,6 +211,7 @@ DEFAULT_SYSTEM_SETTINGS: Dict[str, Any] = {
     "google_client_id": "",
     "google_client_secret": "",
     "google_auth_enabled": True,
+    "allow_external_self_registration": True,
 }
 
 # Settings strictly restricted to SuperAdmin server-config endpoints/UI
@@ -234,6 +235,7 @@ SERVER_ONLY_SETTING_KEYS: frozenset[str] = frozenset({
     "google_client_id",
     "google_client_secret",
     "google_auth_enabled",
+    "allow_external_self_registration",
 })
 
 # Secret values encrypted at rest inside `system_settings` using Fernet (`enc:v1:`)

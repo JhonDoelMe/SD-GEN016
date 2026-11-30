@@ -51,6 +51,31 @@ from backend.app.services.audit_service import log_audit
 logger = logging.getLogger("auth")
 router = APIRouter(prefix="/auth", tags=["Автентифікація"])
 
+# Lightweight sliding-window IP rate limiter for OAuth / Telegram public start & poll endpoints
+_OAUTH_RATE_BUCKETS: dict[tuple[str, str], list[float]] = {}
+
+
+def _check_oauth_rate_limit(request: Request, bucket: str, max_requests: int, window_sec: int = 60) -> None:
+    import time as _time
+    ip = get_client_ip(request) or "unknown"
+    now_ts = _time.monotonic()
+    key = (bucket, ip)
+    hits = _OAUTH_RATE_BUCKETS.get(key, [])
+    cutoff = now_ts - window_sec
+    hits = [t for t in hits if t > cutoff]
+    if len(hits) >= max_requests:
+        _OAUTH_RATE_BUCKETS[key] = hits
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Занадто багато запитів авторизації. Спробуйте через хвилину.",
+        )
+    hits.append(now_ts)
+    _OAUTH_RATE_BUCKETS[key] = hits
+    if len(_OAUTH_RATE_BUCKETS) > 5000:
+        stale_keys = [k for k, v in _OAUTH_RATE_BUCKETS.items() if not v or v[-1] < cutoff]
+        for k in stale_keys:
+            _OAUTH_RATE_BUCKETS.pop(k, None)
+
 
 def parse_device_label(user_agent: Optional[str]) -> str:
     """Extracts a privacy-friendly platform/browser summary from User-Agent (no fingerprinting)."""
@@ -652,6 +677,7 @@ async def start_telegram_login(
     db: AsyncSession = Depends(get_db),
 ):
     """Створює одноразову сесію входу/реєстрації через Telegram-бота (діє 5 хв)."""
+    _check_oauth_rate_limit(request, "oauth_start", max_requests=15, window_sec=60)
     from backend.app.services.settings_service import load_system_settings
     from backend.app.services.telegram_service import (
         create_telegram_auth_session,
@@ -689,6 +715,7 @@ async def poll_telegram_login(
     db: AsyncSession = Depends(get_db),
 ):
     """Перевіряє статус підтвердження входу в Telegram-боті та видає JWT при підтвердженні."""
+    _check_oauth_rate_limit(request, "oauth_poll", max_requests=120, window_sec=60)
     from sqlalchemy.orm import selectinload
     from backend.app.models.user import TelegramAuthSession
     from backend.app.services.telegram_service import hash_auth_token
@@ -976,6 +1003,7 @@ async def start_google_login(
     db: AsyncSession = Depends(get_db),
 ):
     """Створює одноразову OAuth 2.0 сесію входу/реєстрації через Google (діє 5 хв)."""
+    _check_oauth_rate_limit(request, "oauth_start", max_requests=15, window_sec=60)
     from backend.app.services.google_auth_service import (
         create_google_auth_session,
         is_google_auth_enabled,
@@ -1040,6 +1068,7 @@ async def poll_google_login(
     db: AsyncSession = Depends(get_db),
 ):
     """Перевіряє статус підтвердження Google OAuth та видає JWT при підтвердженні."""
+    _check_oauth_rate_limit(request, "oauth_poll", max_requests=120, window_sec=60)
     from sqlalchemy.orm import selectinload
     from backend.app.models.user import TelegramAuthSession
     from backend.app.services.telegram_service import hash_auth_token

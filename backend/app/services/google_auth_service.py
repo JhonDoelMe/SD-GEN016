@@ -7,7 +7,9 @@ avoiding Android WebView OAuth blocks).
 
 from __future__ import annotations
 
+import base64
 import datetime
+import hashlib
 import logging
 import re
 import secrets
@@ -36,6 +38,26 @@ GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 GOOGLE_SESSION_TTL_SECONDS = 300  # 5 minutes
+
+# Short-lived PKCE code_verifier store keyed by token_hash (auto-pruned on access)
+_GOOGLE_PKCE_VERIFIERS: Dict[str, Tuple[str, datetime.datetime]] = {}
+
+
+def _generate_pkce_pair() -> Tuple[str, str]:
+    """Generates OAuth 2.1 PKCE (code_verifier, S256 code_challenge)."""
+    verifier = secrets.token_urlsafe(48)
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+    return verifier, challenge
+
+
+def _pop_pkce_verifier(token_hash: str) -> Optional[str]:
+    now = now_utc(naive=True)
+    expired = [k for k, (_, exp) in _GOOGLE_PKCE_VERIFIERS.items() if exp < now]
+    for k in expired:
+        _GOOGLE_PKCE_VERIFIERS.pop(k, None)
+    entry = _GOOGLE_PKCE_VERIFIERS.pop(token_hash, None)
+    return entry[0] if entry else None
 
 
 def get_google_client_id() -> str:
@@ -81,14 +103,19 @@ async def create_google_auth_session(
         pass
 
     raw_token = secrets.token_urlsafe(24)
+    tok_hash = hash_auth_token(raw_token)
+    expires_at = now + datetime.timedelta(seconds=GOOGLE_SESSION_TTL_SECONDS)
+    code_verifier, code_challenge = _generate_pkce_pair()
+    _GOOGLE_PKCE_VERIFIERS[tok_hash] = (code_verifier, expires_at)
+
     sess = TelegramAuthSession(
-        token_hash=hash_auth_token(raw_token),
+        token_hash=tok_hash,
         purpose=purpose,
         initiator_user_id=initiator_user_id,
         status="pending",
         client_device=(client_device or "")[:120] or None,
         client_ip=(client_ip or "")[:45] or None,
-        expires_at=now + datetime.timedelta(seconds=GOOGLE_SESSION_TTL_SECONDS),
+        expires_at=expires_at,
         created_at=now,
     )
     db.add(sess)
@@ -100,6 +127,8 @@ async def create_google_auth_session(
         "response_type": "code",
         "scope": "openid email profile",
         "state": raw_token,
+        "code_challenge": code_challenge,
+        "code_challenge_method": "S256",
         "prompt": "select_account",
         "access_type": "online",
     }
@@ -107,23 +136,27 @@ async def create_google_auth_session(
     return raw_token, auth_url, GOOGLE_SESSION_TTL_SECONDS
 
 
-async def exchange_google_code_for_profile(code: str) -> Dict[str, Any]:
-    """Exchanges Google OAuth authorization code for verified OIDC userinfo profile."""
+async def exchange_google_code_for_profile(code: str, code_verifier: Optional[str] = None) -> Dict[str, Any]:
+    """Exchanges Google OAuth authorization code (with PKCE S256) for verified OIDC userinfo profile."""
     client_id = get_google_client_id()
     client_secret = get_google_client_secret()
     if not client_id or not client_secret:
         raise ValueError("Google OAuth не налаштовано")
 
+    token_payload: Dict[str, str] = {
+        "code": code,
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "redirect_uri": get_google_redirect_uri(),
+        "grant_type": "authorization_code",
+    }
+    if code_verifier:
+        token_payload["code_verifier"] = code_verifier
+
     async with httpx.AsyncClient(timeout=10.0) as client:
         tok_resp = await client.post(
             GOOGLE_TOKEN_URL,
-            data={
-                "code": code,
-                "client_id": client_id,
-                "client_secret": client_secret,
-                "redirect_uri": get_google_redirect_uri(),
-                "grant_type": "authorization_code",
-            },
+            data=token_payload,
             headers={"Accept": "application/json"},
         )
         if tok_resp.status_code != 200:
@@ -225,9 +258,15 @@ async def complete_google_oauth_callback(
         return False, "Термін дії запиту Google вичерпано. Спробуйте ще раз у SD-GEN016.", False
 
     is_apk = "android apk" in str(sess.client_device or "").lower()
+    pkce_verifier = _pop_pkce_verifier(sess.token_hash)
 
     try:
-        profile = await exchange_google_code_for_profile(code)
+        import inspect
+        sig = inspect.signature(exchange_google_code_for_profile)
+        if "code_verifier" in sig.parameters:
+            profile = await exchange_google_code_for_profile(code, code_verifier=pkce_verifier)
+        else:
+            profile = await exchange_google_code_for_profile(code)
     except Exception as exc:
         sess.status = "cancelled"
         await db.commit()
@@ -277,7 +316,8 @@ async def complete_google_oauth_callback(
 
     is_new_user = False
     if not user and g_email and g_email_verified:
-        # Seamless match with existing active employee by verified email (if not linked to another Google sub)
+        # Seamless match with existing active non-superadmin employee by verified email
+        # Security: SuperAdmin MUST link Google explicitly from their authenticated profile (never auto-link by email)
         email_match = (
             await db.execute(
                 select(User)
@@ -285,7 +325,7 @@ async def complete_google_oauth_callback(
                 .where(func.lower(User.email) == g_email)
             )
         ).scalars().first()
-        if email_match and not email_match.google_sub:
+        if email_match and not email_match.google_sub and not email_match.is_superadmin:
             email_match.google_sub = g_sub
             user = email_match
 
@@ -295,6 +335,23 @@ async def complete_google_oauth_callback(
             await db.commit()
             return False, "Ваш обліковий запис деактивовано адміністратором.", is_apk
     else:
+        if not bool(get_runtime_setting("allow_external_self_registration", True)):
+            sess.status = "cancelled"
+            await log_audit(
+                db=db,
+                action="AUTH_SELF_REGISTRATION_BLOCKED",
+                entity_type="User",
+                entity_id="google",
+                user_id=None,
+                details={"provider": "google", "email": g_email},
+                ip_address=sess.client_ip,
+            )
+            await db.commit()
+            return (
+                False,
+                "Самореєстрацію нових користувачів вимкнено адміністратором. Зверніться до адміністратора для прив'язки вашого профілю.",
+                is_apk,
+            )
         user = await _auto_register_google_viewer(db, g_sub, g_email, g_name)
         is_new_user = True
 

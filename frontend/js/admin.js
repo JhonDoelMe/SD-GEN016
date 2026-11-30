@@ -2215,6 +2215,8 @@ function _renderServerConfigUI(res) {
 
   const gEnabledEl = document.getElementById('srvGoogleAuthEnabled');
   if (gEnabledEl) gEnabledEl.checked = cfg.google_auth_enabled !== false;
+  const selfRegEl = document.getElementById('srvAllowExternalSelfReg');
+  if (selfRegEl) selfRegEl.checked = cfg.allow_external_self_registration !== false;
   const gBadge = document.getElementById('badgeGoogleStatus');
   if (gBadge) {
     if (cfg.google_configured) {
@@ -2329,6 +2331,8 @@ window.saveAdminServerConfig = async function (btnEl = null) {
   if (gSec) payload.google_client_secret = gSec;
   const gEnEl = document.getElementById('srvGoogleAuthEnabled');
   if (gEnEl) payload.google_auth_enabled = Boolean(gEnEl.checked);
+  const selfRegEl = document.getElementById('srvAllowExternalSelfReg');
+  if (selfRegEl) payload.allow_external_self_registration = Boolean(selfRegEl.checked);
 
   try {
     const res = await api('/system/server-config', {
