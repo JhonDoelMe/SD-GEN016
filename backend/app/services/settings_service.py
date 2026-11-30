@@ -208,6 +208,9 @@ DEFAULT_SYSTEM_SETTINGS: Dict[str, Any] = {
     "telegram_bot_username": "",
     "telegram_webhook_secret": "",
     "telegram_auth_enabled": True,
+    "google_client_id": "",
+    "google_client_secret": "",
+    "google_auth_enabled": True,
 }
 
 # Settings strictly restricted to SuperAdmin server-config endpoints/UI
@@ -228,6 +231,9 @@ SERVER_ONLY_SETTING_KEYS: frozenset[str] = frozenset({
     "telegram_bot_username",
     "telegram_webhook_secret",
     "telegram_auth_enabled",
+    "google_client_id",
+    "google_client_secret",
+    "google_auth_enabled",
 })
 
 # Secret values encrypted at rest inside `system_settings` using Fernet (`enc:v1:`)
@@ -240,6 +246,7 @@ SECRET_SETTING_KEYS: frozenset[str] = frozenset({
     "firebase_service_account_json",
     "telegram_bot_token",
     "telegram_webhook_secret",
+    "google_client_secret",
 })
 
 # Mapping from DB key -> .env attribute name for seamless migration / fallback
@@ -259,6 +266,8 @@ SERVER_ENV_ATTR_MAP: Dict[str, str] = {
     "telegram_bot_token": "TELEGRAM_BOT_TOKEN",
     "telegram_bot_username": "TELEGRAM_BOT_USERNAME",
     "telegram_webhook_secret": "TELEGRAM_WEBHOOK_SECRET",
+    "google_client_id": "GOOGLE_CLIENT_ID",
+    "google_client_secret": "GOOGLE_CLIENT_SECRET",
 }
 
 # In-memory cache of runtime settings for fast synchronous reads (e.g. timezone.py)

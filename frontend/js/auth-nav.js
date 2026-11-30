@@ -368,6 +368,23 @@ window.syncProfileModalUI = function (userObj) {
   }
   if (btnLinkTg) btnLinkTg.style.display = hasTg ? 'none' : 'inline-flex';
   if (btnUnlinkTg) btnUnlinkTg.style.display = hasTg ? 'inline-flex' : 'none';
+
+  const gBadge = document.getElementById('profileGoogleBadge');
+  const gText = document.getElementById('profileGoogleText');
+  const btnLinkG = document.getElementById('btnLinkMyGoogle');
+  const btnUnlinkG = document.getElementById('btnUnlinkMyGoogle');
+  const hasGoogle = Boolean(userObj.google_linked);
+  if (gBadge) {
+    gBadge.textContent = hasGoogle ? 'Прив\'язано' : 'Не прив\'язано';
+    gBadge.className = `badge ${hasGoogle ? 'badge-running' : 'badge-stopped'}`;
+  }
+  if (gText) {
+    gText.textContent = hasGoogle
+      ? 'Ваш Google-акаунт прив\'язано. Ви можете входити в 1 клік без пароля.'
+      : 'Прив\'яжіть свій Google-акаунт для швидкого входу в 1 клік без пароля (Web, PWA та Android).';
+  }
+  if (btnLinkG) btnLinkG.style.display = hasGoogle ? 'none' : 'inline-flex';
+  if (btnUnlinkG) btnUnlinkG.style.display = hasGoogle ? 'inline-flex' : 'none';
 };
 
 window.uploadMyAvatar = async function (input) {
@@ -1335,15 +1352,23 @@ window.__handleNativeBack = function () {
 // ---------------------------------------------------------------------------
 let _tgLoginPollTimer = null;
 let _tgLinkPollTimer = null;
+let _googleLoginPollTimer = null;
+let _googleLinkPollTimer = null;
 
 window.loadAuthProviders = async function () {
   const wrap = document.getElementById('telegramAuthWrap');
+  const btnTg = document.getElementById('btnTelegramLogin');
+  const btnG = document.getElementById('btnGoogleLogin');
   if (!wrap) return;
   try {
     const res = await fetch('/api/v1/auth/providers');
     if (!res.ok) return;
     const data = await res.json();
-    wrap.style.display = data?.telegram_enabled ? 'block' : 'none';
+    const hasTg = Boolean(data?.telegram_enabled);
+    const hasG = Boolean(data?.google_enabled);
+    if (btnTg) btnTg.style.display = hasTg ? 'inline-flex' : 'none';
+    if (btnG) btnG.style.display = hasG ? 'inline-flex' : 'none';
+    wrap.style.display = (hasTg || hasG) ? 'block' : 'none';
   } catch (_) {}
 };
 
@@ -1557,6 +1582,170 @@ window.unlinkMyTelegram = async function () {
     window.updateAccountHeaderUI();
     window.syncProfileModalUI(currentUser);
     showToast('Telegram відв\'язано', 'success');
+  } catch (err) {
+    showToast(`Помилка: ${err.message}`, 'error');
+  }
+};
+
+// ---------------------------------------------------------------------------
+// 🔵 Google OAuth 2.0 / OIDC Login & Profile Linking (Web / PWA / Android APK)
+// ---------------------------------------------------------------------------
+window.cancelGoogleLoginFlow = function () {
+  if (_googleLoginPollTimer) {
+    clearInterval(_googleLoginPollTimer);
+    _googleLoginPollTimer = null;
+  }
+  const waitBox = document.getElementById('googleAuthWaiting');
+  const btn = document.getElementById('btnGoogleLogin');
+  if (waitBox) waitBox.style.display = 'none';
+  if (btn) btn.disabled = false;
+};
+
+window.startGoogleLoginFlow = async function () {
+  const btn = document.getElementById('btnGoogleLogin');
+  const waitBox = document.getElementById('googleAuthWaiting');
+  const waitText = document.getElementById('googleAuthWaitingText');
+  const reopenLink = document.getElementById('googleAuthReopenLink');
+  const errorBox = document.getElementById('loginError');
+  const rememberMe = document.getElementById('loginRememberMe')?.checked ?? true;
+
+  window.cancelGoogleLoginFlow();
+  if (errorBox) errorBox.style.display = 'none';
+  if (btn) btn.disabled = true;
+
+  try {
+    const startRes = await fetch('/api/v1/auth/google/start', { method: 'POST' });
+    const startData = await startRes.json().catch(() => ({}));
+    if (!startRes.ok || !startData.session_token || !startData.auth_url) {
+      throw new Error(startData.detail || 'Не вдалося розпочати вхід через Google');
+    }
+
+    if (reopenLink) reopenLink.href = startData.auth_url;
+    if (waitText) waitText.textContent = '⏳ Оберіть Google-акаунт у відкритому вікні браузера...';
+    if (waitBox) waitBox.style.display = 'block';
+
+    // System browser / popup (works on Web, PWA, and Android APK without WebView OAuth block)
+    window.open(startData.auth_url, '_blank', 'noopener');
+
+    const sessionToken = startData.session_token;
+    const startedAt = Date.now();
+    _googleLoginPollTimer = setInterval(async () => {
+      if (Date.now() - startedAt > 310000) {
+        window.cancelGoogleLoginFlow();
+        showToast('Час очікування підтвердження Google вичерпано', 'warning');
+        return;
+      }
+      try {
+        const pollResp = await fetch(
+          `/api/v1/auth/google/poll?token=${encodeURIComponent(sessionToken)}&remember_me=${rememberMe ? 'true' : 'false'}`
+        );
+        if (!pollResp.ok) return;
+        const pollData = await pollResp.json();
+        if (pollData.status === 'pending') return;
+        window.cancelGoogleLoginFlow();
+
+        if (pollData.status === 'cancelled') {
+          showToast('Вхід через Google скасовано', 'info');
+          return;
+        }
+        if (pollData.status === 'expired') {
+          showToast('Запит на вхід через Google застарів. Спробуйте ще раз.', 'warning');
+          return;
+        }
+        if (pollData.status === 'confirmed' && pollData.access_token) {
+          token = pollData.access_token;
+          if (rememberMe) {
+            localStorage.setItem('sd_token', token);
+            localStorage.setItem('sd_remember_me', 'true');
+          } else {
+            sessionStorage.setItem('sd_token', token);
+            localStorage.removeItem('sd_token');
+            localStorage.setItem('sd_remember_me', 'false');
+          }
+          currentUser = pollData.user;
+          window.updateAccountHeaderUI();
+          hideAuthScreen();
+          applyRolePermissionsUI();
+          showToast(`Вітаємо, ${currentUser.full_name}!`, 'success');
+
+          if (typeof window.OfflineQueue === 'object') {
+            await window.OfflineQueue.ensureUserScope?.(currentUser?.login || currentUser?.id);
+            await window.OfflineQueue.cachePut('/auth/me', currentUser);
+            await window.OfflineQueue.syncNativeSession?.(token, currentUser?.login || currentUser?.id);
+            window.OfflineQueue.updateOfflineUIStatus();
+          }
+          const isPending = window.checkAndRenderPendingAccessOverlay(currentUser);
+          if (!isPending) {
+            if (window.ViewLoader?.ensureTab) {
+              await window.ViewLoader.ensureTab('tab-dashboard').catch(() => {});
+            }
+            await Promise.allSettled([
+              typeof refreshServerStatus === 'function' ? refreshServerStatus() : Promise.resolve(),
+              loadFacilitiesList(true),
+              typeof window.loadBellFeed === 'function' ? window.loadBellFeed(false) : Promise.resolve(),
+            ]);
+            await loadAllData();
+          }
+        }
+      } catch (_) {}
+    }, 2000);
+  } catch (err) {
+    window.cancelGoogleLoginFlow();
+    if (errorBox) {
+      errorBox.innerText = err.message || 'Помилка входу через Google';
+      errorBox.style.display = 'block';
+    }
+  }
+};
+
+window.startLinkMyGoogle = async function () {
+  if (_googleLinkPollTimer) {
+    clearInterval(_googleLinkPollTimer);
+    _googleLinkPollTimer = null;
+  }
+  try {
+    const res = await api('/auth/me/google/link-start', { method: 'POST' });
+    if (!res?.auth_url || !res?.session_token) {
+      showToast('Google OAuth не налаштований адміністратором', 'warning');
+      return;
+    }
+    window.open(res.auth_url, '_blank', 'noopener');
+    showToast('Підтвердіть прив\'язку Google у відкритому вікні...', 'info');
+    const startedAt = Date.now();
+    _googleLinkPollTimer = setInterval(async () => {
+      if (Date.now() - startedAt > 310000) {
+        clearInterval(_googleLinkPollTimer);
+        _googleLinkPollTimer = null;
+        return;
+      }
+      try {
+        const poll = await api(`/auth/me/google/link-poll?token=${encodeURIComponent(res.session_token)}`, { suppressToast: true });
+        if (poll?.status === 'pending') return;
+        clearInterval(_googleLinkPollTimer);
+        _googleLinkPollTimer = null;
+        if (poll?.status === 'confirmed' && poll.user) {
+          currentUser = poll.user;
+          window.updateAccountHeaderUI();
+          window.syncProfileModalUI(currentUser);
+          showToast('🔵 Google-акаунт успішно прив\'язано до вашого профілю!', 'success');
+        } else if (poll?.status === 'cancelled') {
+          showToast('Прив\'язку Google скасовано', 'info');
+        }
+      } catch (_) {}
+    }, 2000);
+  } catch (err) {
+    showToast(`Помилка прив'язки Google: ${err.message}`, 'error');
+  }
+};
+
+window.unlinkMyGoogle = async function () {
+  if (!confirm('Відв\'язати Google-акаунт від вашого облікового запису?')) return;
+  try {
+    const updated = await api('/auth/me/google', { method: 'DELETE' });
+    currentUser = updated;
+    window.updateAccountHeaderUI();
+    window.syncProfileModalUI(currentUser);
+    showToast('Google-акаунт відв\'язано', 'success');
   } catch (err) {
     showToast(`Помилка: ${err.message}`, 'error');
   }

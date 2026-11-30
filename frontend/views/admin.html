@@ -1041,6 +1041,54 @@
           </div>
         </details>
 
+        <!-- Collapsible Card 3.6: Google OAuth 2.0 / OIDC Auth -->
+        <details class="admin-spoiler" id="spoilerGoogleOAuthConfig" style="margin-bottom: 1.25rem;">
+          <summary class="admin-spoiler-summary">
+            <div class="admin-spoiler-heading">
+              <span class="admin-spoiler-title settings-title-cyan">🔵 Google OAuth 2.0 (Вхід / Реєстрація через Google)</span>
+              <span class="admin-spoiler-sub">Авторизація через Google Cloud OAuth (Web, PWA та Android APK), автоматична роль «Спостерігач» для нових користувачів</span>
+            </div>
+            <div class="admin-spoiler-meta">
+              <span class="admin-spoiler-badge badge-muted" id="badgeGoogleStatus">Не налаштовано</span>
+              <span class="admin-spoiler-chevron" aria-hidden="true">▾</span>
+            </div>
+          </summary>
+          <div class="admin-spoiler-body">
+            <div class="form-group" style="margin-bottom: 0.65rem;">
+              <label class="smtp-field-label" for="srvGoogleClientId">Google OAuth Client ID</label>
+              <input type="text" id="srvGoogleClientId" placeholder="1234567890-xxxx.apps.googleusercontent.com" style="width: 100%; font-family: monospace; font-size: 0.85rem;">
+            </div>
+            <div class="form-group" style="margin-bottom: 0.65rem;">
+              <label class="smtp-field-label" for="srvGoogleClientSecret">Google OAuth Client Secret (шифрується у БД)</label>
+              <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                <input type="password" id="srvGoogleClientSecret" autocomplete="new-password" placeholder="GOCSPX-..." style="flex: 1; min-width: 220px;">
+                <button type="button" class="btn-action" style="padding: 0.45rem 0.85rem; min-height: auto; flex-direction: row;" onclick="testServerIntegration('google', this)" title="Перевірити доступність Google OIDC та параметри">🧪 Тест</button>
+                <button type="button" class="btn-action" style="padding: 0.45rem 0.7rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearServerSecretKey('google_client_secret', 'Google Client Secret')" title="Очистити Client Secret із БД">🗑️</button>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 0.65rem;">
+              <label class="smtp-field-label" for="srvGoogleRedirectUri">Authorized Redirect URI (додайте цю адресу у Google Cloud Console)</label>
+              <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                <input type="text" id="srvGoogleRedirectUri" readonly value="https://sdgen.pp.ua/api/v1/auth/google/callback" style="flex: 1; min-width: 220px; font-family: monospace; font-size: 0.82rem; opacity: 0.88;">
+                <button type="button" class="btn-action" style="padding: 0.45rem 0.85rem; min-height: auto; flex-direction: row;" onclick="navigator.clipboard?.writeText(document.getElementById('srvGoogleRedirectUri')?.value || '').then(() => showToast('Redirect URI скопійовано!', 'success'))">📋 Копіювати</button>
+              </div>
+            </div>
+            <label class="settings-toggle-item" style="margin-bottom: 0.65rem;">
+              <input type="checkbox" id="srvGoogleAuthEnabled" checked>
+              <div class="settings-toggle-content">
+                <span class="settings-toggle-title">🔵 Показувати кнопку «Увійти / Реєстрація через Google» на екрані входу</span>
+                <span class="settings-toggle-desc">Співробітники з підтвердженим email у системі підв'язуються автоматично; нові користувачі отримують роль Спостерігач до підтвердження адміністратором.</span>
+              </div>
+            </label>
+            <div id="srvTestRes-google" style="display: none; margin-bottom: 0.6rem; font-size: 0.82rem;"></div>
+            <div class="settings-card-actions" style="margin-top: 0.5rem;">
+              <button type="button" class="btn-primary" style="width: auto;" onclick="saveAdminServerConfig(this)">
+                💾 Зберегти параметри Google
+              </button>
+            </div>
+          </div>
+        </details>
+
         <!-- Collapsible Card 4: Read-only Runtime / Storage Status -->
         <details class="admin-spoiler" id="spoilerRuntimeInfra" style="margin-bottom: 1.25rem;">
           <summary class="admin-spoiler-summary">

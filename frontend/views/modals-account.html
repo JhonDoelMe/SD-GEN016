@@ -130,6 +130,25 @@
           </button>
         </div>
       </div>
+
+      <!-- 6. Google Account Linking -->
+      <div class="profile-section-card" id="profileGoogleSection" style="margin-top: 0.85rem; margin-bottom: 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem; flex-wrap: wrap;">
+          <h4 class="profile-section-title" style="margin: 0;">🔵 Прив'язка Google</h4>
+          <span id="profileGoogleBadge" class="badge badge-stopped">Не прив'язано</span>
+        </div>
+        <p id="profileGoogleText" style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.7rem; line-height: 1.45;">
+          Прив'яжіть свій Google-акаунт для швидкого входу в 1 клік без пароля (Web, PWA та Android).
+        </p>
+        <div style="display: flex; gap: 0.55rem; flex-wrap: wrap;">
+          <button type="button" id="btnLinkMyGoogle" class="btn-primary" style="width: auto; margin: 0; padding: 0.48rem 0.95rem; background: #2563eb;" onclick="startLinkMyGoogle()">
+            🔵 Прив'язати Google
+          </button>
+          <button type="button" id="btnUnlinkMyGoogle" class="btn-action" style="display: none; min-height: auto; flex-direction: row; padding: 0.48rem 0.95rem; border-color: #ef4444; color: #f87171;" onclick="unlinkMyGoogle()">
+            🔓 Відв'язати Google
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 

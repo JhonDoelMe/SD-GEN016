@@ -104,6 +104,7 @@ def _build_user_summary(user: User) -> UserSummary:
         quiet_mode_outside_work_hours=bool(getattr(user, "quiet_mode_outside_work_hours", False)),
         telegram_id=getattr(user, "telegram_id", None),
         telegram_username=getattr(user, "telegram_username", None),
+        google_linked=bool(getattr(user, "google_sub", None)),
         auth_provider=getattr(user, "auth_provider", None),
         roles=role_names,
         permissions=sorted(permissions_set),
@@ -626,6 +627,7 @@ async def reset_password(
 @router.get("/providers")
 async def get_auth_providers(db: AsyncSession = Depends(get_db)):
     """Публічний перелік доступних методів входу (Telegram / Google)."""
+    from backend.app.services.google_auth_service import is_google_auth_enabled
     from backend.app.services.settings_service import load_system_settings
     from backend.app.services.telegram_service import (
         get_telegram_bot_username,
@@ -635,7 +637,7 @@ async def get_auth_providers(db: AsyncSession = Depends(get_db)):
     return {
         "telegram_enabled": is_telegram_auth_enabled(),
         "telegram_bot_username": get_telegram_bot_username() if is_telegram_auth_enabled() else "",
-        "google_enabled": False,
+        "google_enabled": is_google_auth_enabled(),
     }
 
 
@@ -856,6 +858,306 @@ async def unlink_my_telegram(
         entity_id=str(current_user.id),
         user_id=current_user.id,
         details={"previous_telegram_username": old_uname},
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    return _build_user_summary(current_user)
+
+
+# ---------------------------------------------------------------------------
+# 🔵 Google OAuth 2.0 / OIDC Auth & Linking (Web / PWA / Android APK)
+# ---------------------------------------------------------------------------
+
+def _render_google_callback_html(ok: bool, message: str) -> str:
+    import html as _html
+    safe_msg = _html.escape(message or "")
+    icon = "✅" if ok else "⚠️"
+    title = "Авторизацію підтверджено" if ok else "Помилка авторизації"
+    accent = "#10b981" if ok else "#ef4444"
+    auto_close_js = "<script>setTimeout(function(){try{window.close();}catch(e){}}, 1800);</script>" if ok else ""
+    return f"""<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SD-GEN016 — {title}</title>
+  <style>
+    :root {{ color-scheme: dark light; }}
+    body {{
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a; color: #f8fafc; padding: 20px; box-sizing: border-box;
+    }}
+    .card {{
+      max-width: 420px; width: 100%; background: #1e293b; border: 1px solid rgba(148,163,184,0.22);
+      border-radius: 16px; padding: 28px 24px; text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    }}
+    .icon {{ font-size: 46px; line-height: 1; margin-bottom: 14px; }}
+    h1 {{ margin: 0 0 10px; font-size: 20px; color: {accent}; }}
+    p {{ margin: 0 0 22px; font-size: 14px; line-height: 1.5; color: #cbd5e1; }}
+    a.btn {{
+      display: inline-block; padding: 11px 22px; border-radius: 10px; text-decoration: none;
+      font-weight: 600; font-size: 14px; background: #2563eb; color: #fff;
+    }}
+    a.btn:hover {{ background: #1d4ed8; }}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">{icon}</div>
+    <h1>{title}</h1>
+    <p>{safe_msg}</p>
+    <a class="btn" href="/">⚡ Повернутися в SD-GEN016</a>
+  </div>
+  {auto_close_js}
+</body>
+</html>"""
+
+
+@router.post("/google/start")
+async def start_google_login(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Створює одноразову OAuth 2.0 сесію входу/реєстрації через Google (діє 5 хв)."""
+    from backend.app.services.google_auth_service import (
+        create_google_auth_session,
+        is_google_auth_enabled,
+    )
+    from backend.app.services.settings_service import load_system_settings
+
+    await load_system_settings(db)
+    if not is_google_auth_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Вхід через Google вимкнено або ще не налаштовано адміністратором",
+        )
+    try:
+        raw_token, auth_url, expires_in = await create_google_auth_session(
+            db=db,
+            purpose="google_login",
+            client_device=parse_device_label(request.headers.get("user-agent")),
+            client_ip=get_client_ip(request),
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    return {"session_token": raw_token, "auth_url": auth_url, "expires_in": expires_in}
+
+
+@router.get("/google/callback")
+async def google_oauth_callback(
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """OAuth 2.0 Redirect URI від Google: перевіряє код і підтверджує сесію входу або прив'язки."""
+    from fastapi.responses import HTMLResponse
+    from backend.app.services.google_auth_service import complete_google_oauth_callback
+    from backend.app.services.settings_service import load_system_settings
+
+    await load_system_settings(db)
+    if error:
+        msg = "Авторизацію через Google скасовано користувачем." if error == "access_denied" else f"Google повернув помилку: {error}"
+        return HTMLResponse(_render_google_callback_html(False, msg), status_code=200)
+    if not code or not state:
+        return HTMLResponse(
+            _render_google_callback_html(False, "Неповні параметри відповіді Google. Спробуйте увійти ще раз."),
+            status_code=400,
+        )
+
+    ok, msg = await complete_google_oauth_callback(db=db, state_token=state, code=code)
+    return HTMLResponse(_render_google_callback_html(ok, msg), status_code=200)
+
+
+@router.get("/google/poll")
+async def poll_google_login(
+    token: str,
+    request: Request,
+    response: Response,
+    remember_me: bool = True,
+    db: AsyncSession = Depends(get_db),
+):
+    """Перевіряє статус підтвердження Google OAuth та видає JWT при підтвердженні."""
+    from sqlalchemy.orm import selectinload
+    from backend.app.models.user import TelegramAuthSession
+    from backend.app.services.telegram_service import hash_auth_token
+
+    if not token or len(token) < 16:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Некоректний токен сесії")
+
+    tok_hash = hash_auth_token(token)
+    sess = (
+        await db.execute(
+            select(TelegramAuthSession).where(
+                TelegramAuthSession.token_hash == tok_hash,
+                TelegramAuthSession.purpose == "google_login",
+            )
+        )
+    ).scalars().first()
+    if not sess:
+        return {"status": "expired"}
+
+    now = now_utc(naive=True)
+    if sess.status == "pending" and sess.expires_at < now:
+        sess.status = "expired"
+        await db.commit()
+        return {"status": "expired"}
+
+    if sess.status in ("pending", "cancelled", "expired", "consumed"):
+        return {"status": sess.status}
+
+    if sess.status == "confirmed" and sess.resolved_user_id:
+        user_res = await db.execute(
+            select(User)
+            .options(selectinload(User.roles))
+            .where(User.id == sess.resolved_user_id)
+        )
+        user = user_res.scalars().first()
+        if not user or not user.is_active:
+            sess.status = "cancelled"
+            await db.commit()
+            return {"status": "cancelled"}
+
+        sess.status = "consumed"
+        if remember_me:
+            token_delta = datetime.timedelta(days=60)
+            cookie_max_age = 60 * 24 * 60 * 60
+        else:
+            expire_min = int(get_runtime_setting("access_token_expire_minutes", settings.ACCESS_TOKEN_EXPIRE_MINUTES) or settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+            token_delta = datetime.timedelta(minutes=max(5, expire_min))
+            cookie_max_age = None
+
+        jwt_token = create_access_token(
+            {"sub": str(user.id), "login": user.login, "rem": bool(remember_me)},
+            expires_delta=token_delta,
+            password_hash=user.password_hash,
+        )
+        is_https = (
+            request.url.scheme == "https"
+            or request.headers.get("x-forwarded-proto", "").lower() == "https"
+        )
+        cookie_kwargs = {
+            "key": "access_token",
+            "value": jwt_token,
+            "httponly": True,
+            "samesite": "lax",
+            "secure": is_https,
+            "path": "/",
+        }
+        if cookie_max_age is not None:
+            cookie_kwargs["max_age"] = cookie_max_age
+        response.set_cookie(**cookie_kwargs)
+
+        await log_audit(
+            db=db,
+            action="AUTH_LOGIN_SUCCESS",
+            entity_type="User",
+            entity_id=str(user.id),
+            user_id=user.id,
+            details={
+                "device": parse_device_label(request.headers.get("user-agent")),
+                "method": "google",
+                "email": user.email,
+                "remember_me": bool(remember_me),
+            },
+            ip_address=get_client_ip(request),
+        )
+        await db.commit()
+
+        return {
+            "status": "confirmed",
+            "access_token": jwt_token,
+            "token_type": "bearer",
+            "user": _build_user_summary(user),
+        }
+
+    return {"status": "expired"}
+
+
+@router.post("/me/google/link-start")
+async def start_link_my_google(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Створює одноразову OAuth 2.0 сесію прив'язки Google до поточного акаунта."""
+    from backend.app.services.google_auth_service import (
+        create_google_auth_session,
+        is_google_auth_enabled,
+    )
+    from backend.app.services.settings_service import load_system_settings
+
+    await load_system_settings(db)
+    if not is_google_auth_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Google OAuth не налаштований адміністратором",
+        )
+    try:
+        raw_token, auth_url, expires_in = await create_google_auth_session(
+            db=db,
+            purpose="google_link",
+            initiator_user_id=current_user.id,
+            client_device=parse_device_label(request.headers.get("user-agent")),
+            client_ip=get_client_ip(request),
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+    return {"session_token": raw_token, "auth_url": auth_url, "expires_in": expires_in}
+
+
+@router.get("/me/google/link-poll")
+async def poll_link_my_google(
+    token: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from backend.app.models.user import TelegramAuthSession
+    from backend.app.services.telegram_service import hash_auth_token
+
+    if not token or len(token) < 16:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Некоректний токен")
+    sess = (
+        await db.execute(
+            select(TelegramAuthSession).where(
+                TelegramAuthSession.token_hash == hash_auth_token(token),
+                TelegramAuthSession.purpose == "google_link",
+                TelegramAuthSession.initiator_user_id == current_user.id,
+            )
+        )
+    ).scalars().first()
+    if not sess:
+        return {"status": "expired"}
+    if sess.status == "pending" and sess.expires_at < now_utc(naive=True):
+        sess.status = "expired"
+        await db.commit()
+        return {"status": "expired"}
+    if sess.status == "confirmed":
+        sess.status = "consumed"
+        await db.commit()
+        await db.refresh(current_user)
+        return {"status": "confirmed", "user": _build_user_summary(current_user)}
+    return {"status": sess.status}
+
+
+@router.delete("/me/google", response_model=UserSummary)
+async def unlink_my_google(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Відв'язує Google-акаунт від власного облікового запису."""
+    current_user.google_sub = None
+    await db.flush()
+    await log_audit(
+        db=db,
+        action="GOOGLE_UNLINKED",
+        entity_type="User",
+        entity_id=str(current_user.id),
+        user_id=current_user.id,
+        details={"email": current_user.email},
         ip_address=get_client_ip(request),
     )
     await db.commit()

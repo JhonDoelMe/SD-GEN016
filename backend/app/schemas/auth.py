@@ -86,6 +86,7 @@ class UserSummary(BaseModel):
     quiet_mode_outside_work_hours: bool = False
     telegram_id: Optional[int] = None
     telegram_username: Optional[str] = None
+    google_linked: bool = False
     auth_provider: Optional[str] = None
     roles: List[str] = []
     permissions: List[str] = []
@@ -213,6 +214,7 @@ class UserOut(BaseModel):
     email_notifications_enabled: bool = True
     telegram_id: Optional[int] = None
     telegram_username: Optional[str] = None
+    google_sub: Optional[str] = None
     auth_provider: Optional[str] = None
     last_login_at: Optional[datetime.datetime] = None
     created_at: datetime.datetime

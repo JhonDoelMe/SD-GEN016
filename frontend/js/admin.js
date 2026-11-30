@@ -105,7 +105,7 @@ async function loadUsersData() {
         ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; border-color: rgba(56,189,248,0.45);" onclick="openUserAnalyticsModal(${Number(u.id)})" title="Аналітика активності користувача (входи, IP, пристрої, дії)">📊</button>`
         : '';
 
-      const isExternal = Boolean(u.telegram_id || u.auth_provider);
+      const isExternal = Boolean(u.telegram_id || u.google_sub || u.auth_provider);
       const isPendingExt = !isSuper && isExternal && (u.facility_id === null || u.facility_id === undefined);
       const canLinkExternal = !isSuper && isExternal && (
         canManage ||
@@ -142,6 +142,9 @@ async function loadUsersData() {
       const tgChip = u.telegram_id
         ? `<span class="badge" style="background: rgba(34,158,217,0.18); color: #38bdf8; border: 1px solid rgba(34,158,217,0.4); font-size: 0.68rem; margin-left: 0.3rem;">✈️ ${escapeHtml(u.telegram_username ? '@' + u.telegram_username : 'TG')}</span>`
         : '';
+      const googleChip = u.google_sub
+        ? `<span class="badge" style="background: rgba(59,130,246,0.18); color: #60a5fa; border: 1px solid rgba(59,130,246,0.4); font-size: 0.68rem; margin-left: 0.3rem;">🔵 Google</span>`
+        : '';
       const pendingChip = isPendingExt
         ? `<span class="badge" style="background: rgba(245,158,11,0.18); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); font-size: 0.68rem; display: inline-block; margin-top: 0.15rem;">⏳ Очікує об'єкта</span>`
         : '';
@@ -152,7 +155,7 @@ async function loadUsersData() {
       return `
         <tr>
           <td>#${Number(u.id)}</td>
-          <td><div style="display:flex;align-items:center;gap:0.5rem;">${avatarChip}<div><b>${escapeHtml(u.login)}</b>${tgChip}${lastLoginHint}${pendingChip}</div></div></td>
+          <td><div style="display:flex;align-items:center;gap:0.5rem;">${avatarChip}<div><b>${escapeHtml(u.login)}</b>${tgChip}${googleChip}${lastLoginHint}${pendingChip}</div></div></td>
           <td>${escapeHtml(u.full_name)}</td>
           <td>${escapeHtml(u.email || '-')}</td>
           <td><span class="badge ${u.is_active ? 'badge-running' : 'badge-faulty'}">${u.is_active ? 'Активний' : 'Заблокований'}</span></td>
@@ -2142,13 +2145,16 @@ function _renderServerConfigUI(res) {
   setVal('srvWeatherCacheMin', cfg.weather_cache_minutes ?? 20);
   setVal('srvAlertsCacheSec', cfg.alerts_cache_seconds ?? 15);
   setVal('srvUkraineAlarmCacheSec', cfg.ukraine_alarm_cache_seconds ?? 60);
+  setVal('srvGoogleClientId', cfg.google_client_id || '');
+  setVal('srvGoogleRedirectUri', cfg.google_redirect_uri || 'https://sdgen.pp.ua/api/v1/auth/google/callback');
 
   // Secret password fields: never reveal existing secrets, show hint placeholder when active
   const secretFields = [
     ['srvOpenWeatherKey', cfg.openweather_api_key, 'API ключ OpenWeatherMap'],
     ['srvAlertsInUaToken', cfg.alerts_in_ua_token, 'Токен Bearer alerts.in.ua'],
     ['srvUkraineAlarmKey', cfg.ukraine_alarm_api_key, 'API ключ api.ukrainealarm.com'],
-    ['srvTelegramBotToken', cfg.telegram_bot_token, 'Токен Telegram-бота з @BotFather']
+    ['srvTelegramBotToken', cfg.telegram_bot_token, 'Токен Telegram-бота з @BotFather'],
+    ['srvGoogleClientSecret', cfg.google_client_secret, 'GOCSPX-... (Google OAuth Client Secret)']
   ];
   secretFields.forEach(([id, maskedVal, defaultPh]) => {
     const inp = document.getElementById(id);
@@ -2202,6 +2208,19 @@ function _renderServerConfigUI(res) {
     } else {
       tgBadge.textContent = 'Не налаштовано';
       tgBadge.className = 'admin-spoiler-badge badge-muted';
+    }
+  }
+
+  const gEnabledEl = document.getElementById('srvGoogleAuthEnabled');
+  if (gEnabledEl) gEnabledEl.checked = cfg.google_auth_enabled !== false;
+  const gBadge = document.getElementById('badgeGoogleStatus');
+  if (gBadge) {
+    if (cfg.google_configured) {
+      gBadge.textContent = cfg.google_auth_enabled !== false ? 'Підключено' : 'Вимкнено';
+      gBadge.className = `admin-spoiler-badge ${cfg.google_auth_enabled !== false ? 'badge-ok' : 'badge-warn'}`;
+    } else {
+      gBadge.textContent = 'Не налаштовано';
+      gBadge.className = 'admin-spoiler-badge badge-muted';
     }
   }
 
@@ -2302,6 +2321,12 @@ window.saveAdminServerConfig = async function (btnEl = null) {
   if (tgTok) payload.telegram_bot_token = tgTok;
   const tgEnEl = document.getElementById('srvTelegramAuthEnabled');
   if (tgEnEl) payload.telegram_auth_enabled = Boolean(tgEnEl.checked);
+  const gCidEl = document.getElementById('srvGoogleClientId');
+  if (gCidEl) payload.google_client_id = gCidEl.value.trim();
+  const gSec = document.getElementById('srvGoogleClientSecret')?.value.trim();
+  if (gSec) payload.google_client_secret = gSec;
+  const gEnEl = document.getElementById('srvGoogleAuthEnabled');
+  if (gEnEl) payload.google_auth_enabled = Boolean(gEnEl.checked);
 
   try {
     const res = await api('/system/server-config', {
@@ -2360,7 +2385,8 @@ window.testServerIntegration = async function (provider, btnEl = null, resBoxIdO
     alerts_in_ua: 'srvAlertsInUaToken',
     ukraine_alarm: 'srvUkraineAlarmKey',
     firebase: 'srvFirebaseJsonText',
-    telegram: 'srvTelegramBotToken'
+    telegram: 'srvTelegramBotToken',
+    google: 'srvGoogleClientSecret'
   };
   const inputId = inputMap[provider];
   const candidateVal = inputId ? (document.getElementById(inputId)?.value.trim() || '') : '';
@@ -2821,7 +2847,8 @@ window.openLinkExternalUserModal = async function (sourceUserId) {
   if (idInput) idInput.value = String(srcUser.id);
   if (infoEl) {
     const tgMeta = srcUser.telegram_username ? ` · Telegram: @${srcUser.telegram_username}` : '';
-    infoEl.innerHTML = `<b>${escapeHtml(srcUser.full_name || srcUser.login)}</b> (@${escapeHtml(srcUser.login)}${escapeHtml(tgMeta)})`;
+    const gMeta = srcUser.google_sub ? ` · Google${srcUser.email ? ': ' + srcUser.email : ''}` : '';
+    infoEl.innerHTML = `<b>${escapeHtml(srcUser.full_name || srcUser.login)}</b> (@${escapeHtml(srcUser.login)}${escapeHtml(tgMeta)}${escapeHtml(gMeta)})`;
   }
   if (nameIn) nameIn.value = srcUser.full_name || '';
 
@@ -2860,7 +2887,7 @@ window.submitLinkExternalToExisting = async function (btnEl = null) {
     showToast('Оберіть цільового співробітника для прив\'язки', 'warning');
     return;
   }
-  if (!confirm('Прив\'язати Telegram до обраного співробітника? Тимчасовий акаунт спостерігача буде об\'єднано.')) return;
+  if (!confirm('Прив\'язати зовнішній акаунт (Telegram / Google) до обраного співробітника? Тимчасовий акаунт спостерігача буде об\'єднано.')) return;
   const orig = btnEl?.textContent || '';
   if (btnEl) {
     btnEl.disabled = true;
@@ -2868,9 +2895,9 @@ window.submitLinkExternalToExisting = async function (btnEl = null) {
   }
   try {
     await api(`/users/${encodeURIComponent(srcId)}/link-to/${encodeURIComponent(tgtId)}`, { method: 'POST' });
-    showToast('Telegram успішно прив\'язано до робочого акаунта!', 'success');
+    showToast('Акаунт успішно прив\'язано до робочого профілю!', 'success');
     closeModal('modalLinkExternalUser');
-    await loadUsers();
+    await loadUsersData();
   } catch (err) {
     showToast(`Помилка прив'язки: ${err.message}`, 'error');
   } finally {
@@ -2906,7 +2933,7 @@ window.submitAssignExternalUser = async function (btnEl = null) {
     });
     showToast('Користувачу надано доступ до об\'єкта!', 'success');
     closeModal('modalLinkExternalUser');
-    await loadUsers();
+    await loadUsersData();
   } catch (err) {
     showToast(`Помилка надання доступу: ${err.message}`, 'error');
   } finally {

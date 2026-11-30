@@ -640,16 +640,20 @@ class ServerConfigUpdateRequest(BaseModel):
     telegram_bot_token: Optional[str] = Field(None, max_length=256)
     telegram_bot_username: Optional[str] = Field(None, max_length=100)
     telegram_auth_enabled: Optional[bool] = None
+    google_client_id: Optional[str] = Field(None, max_length=256)
+    google_client_secret: Optional[str] = Field(None, max_length=256)
+    google_auth_enabled: Optional[bool] = None
     clear_keys: List[str] = Field(default_factory=list)
 
 
 class IntegrationTestRequest(BaseModel):
-    provider: Literal["openweather", "open_meteo", "met_no", "weather_auto", "alerts_in_ua", "ukraine_alarm", "firebase", "telegram"]
+    provider: Literal["openweather", "open_meteo", "met_no", "weather_auto", "alerts_in_ua", "ukraine_alarm", "firebase", "telegram", "google"]
     value: Optional[str] = Field(None, max_length=65536)
 
 
 def _build_server_config_payload() -> Dict[str, Any]:
     from backend.app.services.fcm_service import _load_service_account, is_fcm_configured
+    from backend.app.services.google_auth_service import get_google_redirect_uri
 
     sa = _load_service_account()
     db_fb_raw = str(get_runtime_setting("firebase_service_account_json", "") or "").strip()
@@ -668,6 +672,8 @@ def _build_server_config_payload() -> Dict[str, Any]:
     ua_val = get_effective_str_setting("ukraine_alarm_api_key", "UKRAINE_ALARM_API_KEY", "")
     tg_token_val = get_effective_str_setting("telegram_bot_token", "TELEGRAM_BOT_TOKEN", "")
     tg_user_val = get_effective_str_setting("telegram_bot_username", "TELEGRAM_BOT_USERNAME", "")
+    g_cid_val = get_effective_str_setting("google_client_id", "GOOGLE_CLIENT_ID", "")
+    g_csec_val = get_effective_str_setting("google_client_secret", "GOOGLE_CLIENT_SECRET", "")
 
     config = {
         "primary_domain": get_effective_primary_domain(),
@@ -703,6 +709,11 @@ def _build_server_config_payload() -> Dict[str, Any]:
         "telegram_bot_username": tg_user_val,
         "telegram_auth_enabled": bool(get_runtime_setting("telegram_auth_enabled", True)),
         "telegram_configured": bool(tg_token_val),
+        "google_client_id": g_cid_val,
+        "google_client_secret": SECRET_MASK if g_csec_val else "",
+        "google_auth_enabled": bool(get_runtime_setting("google_auth_enabled", True)),
+        "google_configured": bool(g_cid_val and g_csec_val),
+        "google_redirect_uri": get_google_redirect_uri(),
     }
 
     sources = {
@@ -721,6 +732,7 @@ def _build_server_config_payload() -> Dict[str, Any]:
         "ukraine_alarm_cache_seconds": get_setting_source("ukraine_alarm_cache_seconds"),
         "firebase_service_account_json": fb_source,
         "telegram_bot_token": get_setting_source("telegram_bot_token"),
+        "google_client_secret": get_setting_source("google_client_secret"),
     }
 
     from backend.app.core.bootstrap import has_env_file, instance_config_exists, is_setup_completed
@@ -876,6 +888,37 @@ async def test_server_integration(
             "bot_username": res.get("bot_username"),
             "duration_ms": ms,
         }
+
+    if payload.provider == "google":
+        from backend.app.services.google_auth_service import (
+            get_google_client_id,
+            get_google_client_secret,
+            get_google_redirect_uri,
+        )
+        cid = get_google_client_id()
+        csec = raw_val or get_google_client_secret()
+        if not cid or not csec:
+            return {
+                "status": "error",
+                "message": "Вкажіть та збережіть Google Client ID і Client Secret",
+            }
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                r = await client.get("https://accounts.google.com/.well-known/openid-configuration")
+            ms = int(round((time.time() - start_t) * 1000))
+            if r.status_code == 200:
+                return {
+                    "status": "ok",
+                    "message": f"Google OIDC доступний (HTTP 200). Redirect URI: {get_google_redirect_uri()}",
+                    "duration_ms": ms,
+                }
+            return {
+                "status": "error",
+                "message": f"Google OIDC повернув HTTP {r.status_code}",
+                "duration_ms": ms,
+            }
+        except Exception as exc:
+            return {"status": "error", "message": f"Помилка з'єднання з Google: {exc}"}
 
     if payload.provider in ("open_meteo", "met_no", "weather_auto"):
         from backend.app.services.weather_service import (
