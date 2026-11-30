@@ -94,9 +94,10 @@ async function loadUsersData() {
       const facName = u.facility ? u.facility.name : (u.facility_id ? `Об'єкт #${u.facility_id}` : 'Всі об\'єкти');
       const initials = typeof window.getUserInitials === 'function' ? window.getUserInitials(u.full_name || u.login) : String(u.login || '--').slice(0, 2).toUpperCase();
       const grad = typeof window.getAvatarGradient === 'function' ? window.getAvatarGradient(u.login || u.full_name) : 'linear-gradient(135deg,#3b82f6,#1d4ed8)';
+      const avatarFallback = `<span style="width:28px;height:28px;border-radius:50%;background:${grad};color:#fff;font-size:0.72rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</span>`;
       const avatarChip = u.avatar_url
-        ? `<img src="${escapeHtml(u.avatar_url)}" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1px solid rgba(255,255,255,0.2);">`
-        : `<span style="width:28px;height:28px;border-radius:50%;background:${grad};color:#fff;font-size:0.72rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</span>`;
+        ? `<span style="position:relative;display:inline-flex;width:28px;height:28px;flex-shrink:0;"><img src="${escapeHtml(u.avatar_url)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex';" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,0.2);"><span style="display:none;width:28px;height:28px;border-radius:50%;background:${grad};color:#fff;font-size:0.72rem;font-weight:700;align-items:center;justify-content:center;">${escapeHtml(initials)}</span></span>`
+        : avatarFallback;
 
       const canViewAnalytics =
         canManage ||
@@ -139,11 +140,12 @@ async function loadUsersData() {
         actionsHtml = `<span style="color: var(--text-muted); font-size: 0.75rem;">Тільки Суперадмін 🔒</span>`;
       }
 
+      const tgTitle = u.telegram_username ? `Telegram: @${u.telegram_username}` : 'Telegram прив\'язано';
       const tgChip = u.telegram_id
-        ? `<span class="badge" style="background: rgba(34,158,217,0.18); color: #38bdf8; border: 1px solid rgba(34,158,217,0.4); font-size: 0.68rem; margin-left: 0.3rem;">✈️ ${escapeHtml(u.telegram_username ? '@' + u.telegram_username : 'TG')}</span>`
+        ? `<span title="${escapeHtml(tgTitle)}" aria-label="${escapeHtml(tgTitle)}" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#229ED9;color:#fff;vertical-align:middle;flex-shrink:0;"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg></span>`
         : '';
       const googleChip = u.google_sub
-        ? `<span class="badge" style="background: rgba(59,130,246,0.18); color: #60a5fa; border: 1px solid rgba(59,130,246,0.4); font-size: 0.68rem; margin-left: 0.3rem;">🔵 Google</span>`
+        ? `<span title="Google прив'язано" aria-label="Google прив'язано" style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#fff;border:1px solid rgba(148,163,184,0.45);vertical-align:middle;flex-shrink:0;"><svg width="11" height="11" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span>`
         : '';
       const pendingChip = isPendingExt
         ? `<span class="badge" style="background: rgba(245,158,11,0.18); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); font-size: 0.68rem; display: inline-block; margin-top: 0.15rem;">⏳ Очікує об'єкта</span>`
@@ -155,7 +157,7 @@ async function loadUsersData() {
       return `
         <tr>
           <td>#${Number(u.id)}</td>
-          <td><div style="display:flex;align-items:center;gap:0.5rem;">${avatarChip}<div><b>${escapeHtml(u.login)}</b>${tgChip}${googleChip}${lastLoginHint}${pendingChip}</div></div></td>
+          <td><div style="display:flex;align-items:center;gap:0.5rem;">${avatarChip}<div><div style="display:inline-flex;align-items:center;gap:0.32rem;flex-wrap:wrap;"><b>${escapeHtml(u.login)}</b>${tgChip}${googleChip}</div>${lastLoginHint}${pendingChip}</div></div></td>
           <td>${escapeHtml(u.full_name)}</td>
           <td>${escapeHtml(u.email || '-')}</td>
           <td><span class="badge ${u.is_active ? 'badge-running' : 'badge-faulty'}">${u.is_active ? 'Активний' : 'Заблокований'}</span></td>
