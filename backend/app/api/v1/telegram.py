@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Telegram Bot Webhook router (Zero-Command modern button bot)."""
 
+import logging
 from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +10,7 @@ from backend.app.database import get_db
 from backend.app.services.settings_service import load_system_settings
 from backend.app.services.telegram_service import handle_telegram_update, verify_webhook_secret
 
+logger = logging.getLogger("sd_gen016.telegram_webhook")
 router = APIRouter(prefix="/telegram", tags=["Telegram Bot"])
 
 
@@ -26,4 +28,8 @@ async def telegram_webhook(
         update = await request.json()
     except Exception:
         return {"ok": True}
-    return await handle_telegram_update(db, update)
+    try:
+        return await handle_telegram_update(db, update)
+    except Exception:
+        logger.exception("Unhandled error while processing Telegram webhook update")
+        return {"ok": True}

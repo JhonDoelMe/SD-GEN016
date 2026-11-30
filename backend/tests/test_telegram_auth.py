@@ -119,3 +119,20 @@ async def test_telegram_login_variant_b_and_admin_linking(
     # Temporary viewer user was cleanly removed
     gone = await db_session.get(User, new_user["id"])
     assert gone is None
+
+    # 8. Test bot inline menu callbacks (gen_status, fuel_status, menu) for linked operator
+    for cb_key in ("gen_status", "fuel_status", "menu"):
+        cb_res = await client.post(
+            "/api/v1/telegram/webhook",
+            json={
+                "callback_query": {
+                    "id": f"cb-{cb_key}",
+                    "data": cb_key,
+                    "from": {"id": 555001, "username": "new_tg_user", "first_name": "Олег"},
+                    "message": {"message_id": 102, "chat": {"id": 555001, "type": "private"}},
+                }
+            },
+            headers={"X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret-xyz"},
+        )
+        assert cb_res.status_code == 200
+        assert cb_res.json().get("ok") is True

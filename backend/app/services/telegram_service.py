@@ -375,15 +375,24 @@ async def _render_generators_status_text(db: AsyncSession, user: User) -> str:
     lines = ["📊 <b>Стан генераторів:</b>\n"]
     for g in gens:
         st = str(g.status or "STOPPED").upper()
-        icon = "🟢 ПРАЦЮЄ" if st == "RUNNING" else ("🔧 ТО" if st == "MAINTENANCE" else "⚪ ЗУПИНЕНО")
+        if st == "RUNNING":
+            icon = "🟢 ПРАЦЮЄ"
+        elif st in ("MAINTENANCE", "MAINTENANCE_REQUIRED"):
+            icon = "🔧 ПОТРІБНЕ ТО"
+        elif st in ("FAULTY", "BLOCKED"):
+            icon = "🔴 НЕСПРАВНИЙ"
+        else:
+            icon = "⚪ ЗУПИНЕНО"
         fac = g.facility.name if g.facility else ""
-        fuel_l = float(g.current_fuel_l or 0)
-        cap_l = float(g.tank_capacity_l or 0)
-        hrs = float(g.total_hours or 0)
+        fuel_l = float(getattr(g, "fuel_tank_level_l", 0) or 0)
+        cap_l = float(getattr(g, "tank_capacity_l", 0) or 0)
+        hrs = float(getattr(g, "current_operating_hours", 0) or 0)
         lines.append(
             f"• <b>{_esc_html(g.name)}</b>" + (f" ({_esc_html(fac)})" if fac else "") + "\n"
             f"  {icon} · ⛽ {fuel_l:.1f}/{cap_l:.0f} л · ⏱ {hrs:.1f} год"
         )
+    from backend.app.core.timezone import now_facility
+    lines.append(f"\n<i>🕒 Оновлено: {now_facility().strftime('%H:%M:%S')}</i>")
     return "\n".join(lines)
 
 
@@ -407,6 +416,8 @@ async def _render_fuel_status_text(db: AsyncSession, user: User) -> str:
             f"• <b>{_esc_html(st.name)}</b>" + (f" ({_esc_html(fac)})" if fac else "") +
             f": <b>{bal:.1f} л</b> ({_esc_html(st.fuel_type)})"
         )
+    from backend.app.core.timezone import now_facility
+    lines.append(f"\n<i>🕒 Оновлено: {now_facility().strftime('%H:%M:%S')}</i>")
     return "\n".join(lines)
 
 
