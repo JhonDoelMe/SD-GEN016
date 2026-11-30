@@ -486,6 +486,59 @@ if FRONTEND_DIR.exists():
     async def get_robots():
         return PlainTextResponse("User-agent: *\nDisallow: /api/\n")
 
+    def _render_public_legal_page(page_title: str, modal_id: str) -> HTMLResponse:
+        import re as _re
+        legal_path = FRONTEND_DIR / "views" / "modals-legal.html"
+        body_html = ""
+        if legal_path.exists():
+            raw = legal_path.read_text(encoding="utf-8")
+            m = _re.search(
+                rf'id="{_re.escape(modal_id)}"[\s\S]*?<div style="font-size: 0\.92rem;[\s\S]*?">([\s\S]*?)</div>\s*<div class="modal-actions">',
+                raw,
+            )
+            if m:
+                body_html = m.group(1)
+        if not body_html:
+            body_html = "<p>Документ доступний у системі SD-GEN016 (MAXI-UA LLC, maxiuallc@gmail.com).</p>"
+        safe_title = html.escape(page_title)
+        doc = f"""<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{safe_title} — SD-GEN016</title>
+  <style>
+    :root {{ --bg: #0f172a; --card: #1e293b; --text-primary: #f1f5f9; --text-muted: #94a3b8; --border-color: rgba(148,163,184,0.22); --bg-subtle: rgba(15,23,42,0.5); }}
+    body {{ margin: 0; background: var(--bg); color: var(--text-primary); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; padding: 24px 16px; }}
+    .wrap {{ max-width: 820px; margin: 0 auto; background: var(--card); border: 1px solid var(--border-color); border-radius: 16px; padding: 28px 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.35); }}
+    header {{ display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border-color); padding-bottom: 14px; margin-bottom: 18px; }}
+    header h1 {{ margin: 0; font-size: 1.35rem; }}
+    a.back {{ display: inline-block; padding: 8px 14px; border-radius: 8px; background: #2563eb; color: #fff; text-decoration: none; font-weight: 600; font-size: 0.88rem; }}
+    a.back:hover {{ background: #1d4ed8; }}
+    code {{ background: rgba(148,163,184,0.16); padding: 1px 5px; border-radius: 4px; font-size: 0.88em; }}
+    a {{ color: #38bdf8; }}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>{safe_title}</h1>
+      <a class="back" href="/">⚡ Перейти в SD-GEN016</a>
+    </header>
+    {body_html}
+  </div>
+</body>
+</html>"""
+        return HTMLResponse(content=doc, headers={"Cache-Control": "public, max-age=3600"})
+
+    @app.get("/privacy", include_in_schema=False)
+    async def get_public_privacy_policy():
+        return _render_public_legal_page("🔒 Політика конфіденційності SD-GEN016", "modalPrivacyPolicy")
+
+    @app.get("/terms", include_in_schema=False)
+    async def get_public_terms_of_service():
+        return _render_public_legal_page("📄 Умови використання SD-GEN016", "modalTermsOfService")
+
     @app.get("/favicon.ico", include_in_schema=False)
     async def get_favicon():
         fav_path = FRONTEND_DIR / "favicon.ico"
