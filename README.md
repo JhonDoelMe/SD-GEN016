@@ -4,13 +4,14 @@
 
 # SERVICE DESK ДЛЯ ЕКСПЛУАТАЦІЇ БЕНЗИНОВИХ ТА ДИЗЕЛЬНИХ ГЕНЕРАТОРІВ (SD-GEN016)
 
-[![Release](https://img.shields.io/badge/Release-v6.0.0-blue.svg)](https://github.com/JhonDoelMe/SD-GEN016/releases)
+[![Release](https://img.shields.io/badge/Release-v6.4.0-blue.svg)](https://github.com/JhonDoelMe/SD-GEN016/releases)
 [![Python](https://img.shields.io/badge/Python-3.14-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
 [![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0+-red.svg)](https://www.sqlalchemy.org/)
-[![Tests](https://img.shields.io/badge/Tests-248%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-262%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
+[![Auth](https://img.shields.io/badge/Auth-Telegram%20Bot%20%2B%20Google%20OAuth%202.0%20PKCE-229ED9.svg)]()
 [![Email](https://img.shields.io/badge/Email-SMTP%20Failover%20%2B%20RFC%208058%20Unsubscribe-blue.svg)]()
-[![PWA](https://img.shields.io/badge/PWA-v6.0.0%20(Offline%20IndexedDB)-purple.svg)]()
+[![PWA](https://img.shields.io/badge/PWA-v6.4.0%20(Offline%20IndexedDB)-purple.svg)]()
 [![Android APK](https://img.shields.io/badge/Android%20APK-WorkManager%20%2B%20SQLite%20%2B%20Web--OTA%20%2B%20FCM-3DDC84.svg)]()
 [![Config](https://img.shields.io/badge/Setup-Zero--.env%20CMS%20Wizard%20%2B%20Fernet%20DB-orange.svg)]()
 [![Web Push](https://img.shields.io/badge/Push-VAPID%20Web%20%2B%20FCM%20v1-blue.svg)]()

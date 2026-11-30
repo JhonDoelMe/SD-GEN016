@@ -5,6 +5,24 @@
 
 ---
 
+## [v6.4.0] — 2026-11-30
+### 🛡️ Посилення безпеки OAuth / Telegram (PKCE S256, Rate-Limit), функціональний Telegram-бот, розумне повернення в APK, UI-поліровка та оновлення всіх політик і документації
+- **Повноцінний кнопковий Telegram-бот (`@sdgen_bot`, [`telegram_service.py`](backend/app/services/telegram_service.py), [`018_telegram_notifications.py`](backend/alembic/versions/018_telegram_notifications.py))**:
+  - Додано інтерактивні розділи без команд: **⚡ Старт / Стоп генератора** (з підтвердженням та серверним RBAC `generator:operate`), **⚠️ Поломка** (вибір генератора → критичність → опис повідомленням), **📊 Поточний стан**, **⛽ Залишки палива** та **👤 Мій профіль**.
+  - Додано добровільне дублювання системних сповіщень у Telegram-бот (`users.telegram_notifications_enabled`, вимкнено за замовчуванням; вмикається у `👤 Мій обліковий запис` або прямо в боті, поважає **🌙 Тихий режим**).
+- **Посилення безпеки OAuth 2.0 / Telegram ([`google_auth_service.py`](backend/app/services/google_auth_service.py), [`auth.py`](backend/app/api/v1/auth.py), [`system.py`](backend/app/api/v1/system.py))**:
+  - **OAuth 2.1 PKCE (`S256`)** для Google OAuth 2.0 (`code_challenge` / `code_verifier`).
+  - **Захист SuperAdmin**: заборонено автоматичну підв'язку Google за збігом email для `is_superadmin` (тільки явна прив'язка з авторизованого профілю).
+  - **Глобальний тумблер самореєстрації (`allow_external_self_registration`)** в адмінці `🖥️ Сервер та Інтеграції` з аудит-фіксацією `AUTH_SELF_REGISTRATION_BLOCKED`.
+  - **IP Rate-Limiting** на публічні OAuth-ендпоінти (`15/хв` на `/start`, `120/хв` на `/poll` → `HTTP 429`).
+- **Розумне повернення в Android APK (`сайт → сайт / додаток → додаток`)**:
+  - Після підтвердження Google або Telegram із Android APK браузер автоматично повертає користувача назад у запущений додаток (`ua.pp.sdgen.app`), а при вході з веб-версії — на сайт; додано `sdgen016://` deep-link у `AndroidManifest.xml`.
+- **UI-поліровка ([`admin.js`](frontend/js/admin.js), [`components.css`](frontend/css/components.css), [`layout.css`](frontend/css/layout.css))**:
+  - Компактні 18×18px SVG-іконки Telegram та Google без тексту у таблиці користувачів + `onerror`-fallback для аватарів.
+  - Єдині симетрично заокруглені 4 кути для всіх модалок на мобільних і ПК + фікс sticky `.modal-header`.
+- **Повне оновлення документації та правових політик ([`PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md), [`TERMS_OF_SERVICE.md`](docs/TERMS_OF_SERVICE.md), [`DATA_GOVERNANCE_AND_AUDIT.md`](docs/DATA_GOVERNANCE_AND_AUDIT.md), [`API_REFERENCE.md`](docs/API_REFERENCE.md), [`ENV_VARS.md`](docs/ENV_VARS.md), [`modals-legal.html`](frontend/views/modals-legal.html), [`README.md`](README.md))**:
+  - Додано детальні розділи про збір, обсяг, використання та захист даних при вході через **Google OAuth 2.0 / OIDC** (відповідність *Google API Services User Data Policy / Limited Use*), **Telegram Bot (`@sdgen_bot`)**, персональну аналітику активності, Тихий режим, безключову погоду та фото чеків; синхронізовано вбудовані модалки й публічні `/privacy` та `/terms`.
+
 ## [v6.3.0] — 2026-11-30
 ### 🚀 Вхід / Реєстрація через Telegram (`@sdgen_bot`) і Google (OAuth 2.0 / OIDC), прив'язка профілів та аналітика активності користувачів
 - **Сучасний кнопковий Telegram-бот (`@sdgen_bot`) та вхід без пароля ([`017_telegram_auth.py`](backend/alembic/versions/017_telegram_auth.py), [`telegram_service.py`](backend/app/services/telegram_service.py), [`telegram.py`](backend/app/api/v1/telegram.py), [`auth.py`](backend/app/api/v1/auth.py), [`auth-nav.js`](frontend/js/auth-nav.js))**:

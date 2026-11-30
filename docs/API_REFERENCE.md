@@ -1,7 +1,7 @@
 # Документація REST API (/api/v1 та /ota/)
 
-**Версія API:** 6.0.0 (Operational PDF Reports, Transparent Air Alerts & Discrepancies, Dynamic YASNO Options, Test Runs, Fuel Deficit Auto-Zero & Monthly Live Avg Consumption, WOG/OKKO Minfin Fallback)  
-**Дата набрання чинності:** 20 листопада 2026 року  
+**Версія API:** 6.4.0 (Google OAuth 2.0 PKCE S256, Telegram Bot Auth & Control, Per-User Activity Analytics, Quiet Mode, Open-Meteo/Yr.no Weather & Fuel Receipt Photos)  
+**Дата набрання чинності:** 30 листопада 2026 року  
 
 Усі маршрути API згруповані за доменними модулями та захищені за допомогою JWT Bearer токенів або HTTP-only Cookie.
 Інтерактивна документація OpenAPI/Swagger доступна за адресою: `http://localhost:8000/docs` (або `http://localhost:8000/redoc`) у режимах розробки/тестування; у бойовому оточенні (`APP_ENV=production`) `/docs`, `/redoc` та `/openapi.json` вимкнені з міркувань безпеки (`v5.7.5`).
@@ -88,6 +88,18 @@
 - **Безпека**: Генерується криптографічний 32-байтовий одноразовий токен (`secrets.token_urlsafe(32)`). У базі зберігається виключно його SHA-256 хеш. Термін дії токена — **20 хвилин**.
 
 ### `POST /api/v1/auth/reset-password`
+
+### Зовнішня авторизація (Telegram Bot та Google OAuth 2.0 / OIDC, v6.3–v6.4)
+- `GET /api/v1/auth/providers` — публічний статус доступних провайдерів (`telegram_enabled`, `telegram_bot_username`, `google_enabled`).
+- `POST /api/v1/auth/telegram/start` (`?client=apk`) та `GET /api/v1/auth/telegram/poll` — старт та опитування одноразової сесії Telegram Deep-Link (IP rate-limit: `15/хв` на `/start`, `120/хв` на `/poll`).
+- `POST /api/v1/auth/google/start` (`?client=apk`), `GET /api/v1/auth/google/callback`, `GET /api/v1/auth/google/poll` — Google OAuth 2.0 / OIDC з **PKCE (`S256`)** та розумним поверненням (сайт → сайт, APK → Android Intent `ua.pp.sdgen.app`).
+- `GET /api/v1/auth/return-app` — проміжна HTTPS-сторінка повернення з Telegram/браузера назад у запущений Android APK.
+- `POST /api/v1/auth/me/telegram/link-start`, `GET /api/v1/auth/me/telegram/link-poll`, `DELETE /api/v1/auth/me/telegram` — самостійна прив'язка/відв'язка Telegram у профілі.
+- `POST /api/v1/auth/me/google/link-start`, `GET /api/v1/auth/me/google/link-poll`, `DELETE /api/v1/auth/me/google` — самостійна прив'язка/відв'язка Google у профілі.
+- `POST /api/v1/telegram/webhook` — приймає оновлення від Telegram Bot API з перевіркою `X-Telegram-Bot-Api-Secret-Token` (`hmac.compare_digest`).
+- `GET /api/v1/users/{id}/analytics` — персональна аналітика активності користувача (входи/виходи, IP, пристрої, KPI дій, таймлайн; `SuperAdmin` — усі, `Admin` — лише свій об'єкт, без експорту).
+- `POST /api/v1/users/{source_id}/link-to/{target_id}` та `POST /api/v1/users/{id}/assign-external` — об'єднання зовнішнього `viewer` з існуючим співробітником або призначення об'єкта та ролі.
+- `GET /privacy` та `GET /terms` — публічні сторінки Політики конфіденційності та Умов використання (для Google OAuth Branding і Telegram BotFather).
 - **Опис**: Встановлення нового пароля за дійсним одноразовим токеном відновлення.
 - **Публічний доступ**: Так.
 - **Тіло запиту**:

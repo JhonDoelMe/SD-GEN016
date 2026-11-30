@@ -1,8 +1,8 @@
 # Політика управління даними, аудиту та інвентаризації
 **SD-GEN016: Data Governance, Audit Trail & Inventory Policy**
 
-**Версія документа:** 6.0.0 (Operational PDF Reports, Fuel Deficit Audit Isolation, Test Runs Exclusion, Cost per Operating Hour Analytics, Network Overview & Full Ukrainian Audit Trail)  
-**Дата набрання чинності:** 28 листопада 2026 року  
+**Версія документа:** 6.4.0 (Google OAuth 2.0 PKCE S256, Telegram Bot Auth & Control, Per-User Activity Analytics, Quiet Mode & Fuel Receipt Photos)  
+**Дата набрання чинності:** 30 листопада 2026 року  
 **Розробник та правовласник:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 **Цільова аудиторія:** головні бухгалтери, начальники СБ, фінансові директори, IT-адміністратори, інженери  
 
@@ -42,6 +42,11 @@
 - Перед записом у таблицю `audit_logs` будь-які чутливі поля (паролі поштових скриньок SMTP, паролі додатків, токени автентифікації, ключі шифрування, підпису та доступу — `password`, `passwd`, `pwd`, `secret`, `token`, `credential`, `api_key`, `private_key`, `encryption_key`, `access_key`, `auth_key`, `signing_key`, `master_key`, `session_key`, `client_secret`, `database_url`, `conn_str`, `connection_string`, `bearer`, `key`) проходять обов'язкову рекурсивну санітизацію функцією `sanitize_audit_details()` (включно з вкладеними об'єктами, списками та значеннями `old_value`/`new_value` для чутливих полів) і маскуються значенням `[REDACTED]`;
 - Ендпоінти перегляду журналу `GET /api/v1/audit` додатково очищують вихідний JSON (принцип ешелонованої оборони — Defense-in-Depth);
 - Під час старту застосунку ізольований етап `sanitize_historical_audit_logs()` знаходить та очищує старі незамасковані секрети у вже збережених записах бази даних за принципом **fail-closed**: якщо обов'язкова санітизація завершується помилкою, запуск сервера блокується (`RuntimeError`) для унеможливлення роботи з відкритими секретами в БД.
+
+2.4. **Керування зовнішніми провайдерами автентифікації (Telegram / Google OAuth 2.0) та персональна аналітика користувачів:**
+- Усі одноразові сесії входу та прив'язки (`telegram_auth_sessions`) захищено `SHA-256` хешем, коротким часом життя (5 хв), одноразовим споживанням (`consumed`), OAuth 2.1 **PKCE (`S256`)** для Google, криптографічним секретом Telegram Webhook (`X-Telegram-Bot-Api-Secret-Token`) та IP Rate-Limiting (`15/хв` на `/start`, `120/хв` на `/poll`);
+- Усі події зовнішньої автентифікації та безпеки (`USER_SELF_REGISTERED_TELEGRAM`, `USER_SELF_REGISTERED_GOOGLE`, `TELEGRAM_LINKED`, `GOOGLE_LINKED`, `AUTH_SELF_REGISTRATION_BLOCKED`, об'єднання акаунтів адміністратором) фіксуються в незмінному `audit_logs`;
+- Персональна аналітика активності користувачів (`GET /api/v1/users/{id}/analytics`) працює з жорстким RBAC (`SuperAdmin` — усі користувачі, `Admin` — лише співробітники свого об'єкта без доступу до `SuperAdmin`, без експорту даних) і ніколи не повертає паролі чи токени.
 
 ---
 

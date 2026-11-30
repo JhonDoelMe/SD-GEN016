@@ -71,6 +71,10 @@
 - **`fuel_receipt_max_liters_warning`, `fuel_receipt_min_price`, `fuel_receipt_max_price`**: Поріг контролю аномальних чеків (`1000.0 л`, `15.0–250.0 грн/л`).
 - **`notifications_enabled`, `notify_generator_start`, `notify_generator_stop`, `notify_low_fuel`, `low_fuel_threshold_l`, `notify_maintenance`, `max_maintenance_notifications_per_day`, `notify_critical_faults`, `notify_outside_schedule`, `notify_yasno_outages`, `notify_air_alerts`, `notify_air_alert_end`, `vapid_claims_sub`**: Правила Web Push / Android FCM / Центру сповіщень (включно з тривогами, відбоями, роботою поза графіком та відключеннями YASNO).
 - **`smtp_enabled`, `smtp_primary_*`, `smtp_fallback_*`, `email_notify_password_change`, `email_notify_safety_stop`, `email_notify_empty_tank`, `email_notify_low_fuel`, `email_notify_outside_schedule`, `email_notify_critical_fault`, `email_notify_maintenance_due`, `email_weekly_report_enabled`, `email_weekly_recipients`, `email_weekly_send_day`, `email_weekly_send_time`, `email_weekly_facility_id`, `email_weekly_generator_id`, `last_weekly_digest_date`**: Конфігурація SMTP Failover (Gmail / Ukr.net), тригерів оперативних листів та щотижневої розсилки 6-аркушевого Excel-дайджесту.
+- **`weather_provider`**: Провайдер погоди (`auto` | `open_meteo` | `met_no` | `openweather`), підтримує безключові Open-Meteo та Yr.no (Met.no) із тихою перехресною звіркою.
+- **`telegram_bot_token` (Fernet `enc:v1:`), `telegram_bot_username`, `telegram_webhook_secret` (Fernet `enc:v1:`), `telegram_auth_enabled`**: Параметри сучасного кнопкового Telegram-бота (`@sdgen_bot`) для входу, керування та добровільних сповіщень.
+- **`google_client_id`, `google_client_secret` (Fernet `enc:v1:`), `google_auth_enabled`**: Параметри Google OAuth 2.0 / OIDC (з PKCE S256) для входу на Web, PWA та Android APK.
+- **`allow_external_self_registration`**: Глобальний тумблер безпеки (`True/False`) — дозволяє або повністю блокує самореєстрацію нових користувачів через Telegram / Google (залишаючи вхід лише вже прив'язаним співробітникам).
 
 ---
 
