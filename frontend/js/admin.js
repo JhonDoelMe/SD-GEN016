@@ -2217,6 +2217,8 @@ function _renderServerConfigUI(res) {
   if (gEnabledEl) gEnabledEl.checked = cfg.google_auth_enabled !== false;
   const selfRegEl = document.getElementById('srvAllowExternalSelfReg');
   if (selfRegEl) selfRegEl.checked = cfg.allow_external_self_registration !== false;
+  const demoModeEl = document.getElementById('srvAllowDemoModeForPending');
+  if (demoModeEl) demoModeEl.checked = cfg.allow_demo_mode_for_pending !== false;
   const gBadge = document.getElementById('badgeGoogleStatus');
   if (gBadge) {
     if (cfg.google_configured) {
@@ -2333,6 +2335,8 @@ window.saveAdminServerConfig = async function (btnEl = null) {
   if (gEnEl) payload.google_auth_enabled = Boolean(gEnEl.checked);
   const selfRegEl = document.getElementById('srvAllowExternalSelfReg');
   if (selfRegEl) payload.allow_external_self_registration = Boolean(selfRegEl.checked);
+  const demoModeEl = document.getElementById('srvAllowDemoModeForPending');
+  if (demoModeEl) payload.allow_demo_mode_for_pending = Boolean(demoModeEl.checked);
 
   try {
     const res = await api('/system/server-config', {

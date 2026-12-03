@@ -1,0 +1,583 @@
+/* ==========================================================================
+   SD-GEN016 — Interactive Demo Sandbox Mode (Zero-Trust Isolated Preview)
+   Allows newly registered Viewers (facility_id == null) to explore the UI
+   and simulate Start/Stop, Fuel, Maintenance, and Faults entirely in memory
+   without touching or exposing any real PostgreSQL production data.
+   ========================================================================== */
+(function () {
+  const DEMO_REMINDER_MS = 60000; // 60 seconds
+  let _active = false;
+  let _reminderTimer = null;
+  let _state = null;
+
+  function _isoAgo(hoursAgo) {
+    return new Date(Date.now() - hoursAgo * 3600 * 1000).toISOString();
+  }
+
+  function _initState() {
+    const userName = (typeof currentUser !== 'undefined' && currentUser?.full_name) || 'Демо-користувач';
+    const userLogin = (typeof currentUser !== 'undefined' && currentUser?.login) || 'demo_viewer';
+    _state = {
+      nextId: 100,
+      facility: {
+        id: 999001,
+        name: "🧪 Демо-об'єкт (Приклад)",
+        address: 'вул. Демонстраційна, 1',
+        city: 'Київ',
+        region: 'Київська область',
+        fuel_provider: 'wog',
+        is_active: true,
+        timezone: 'Europe/Kyiv',
+      },
+      generator: {
+        id: 999001,
+        facility_id: 999001,
+        name: 'DemoGen Pro 15 кВт',
+        model: 'DG-15000D',
+        manufacturer: 'DemoPower',
+        serial_number: 'DEMO-2026-001',
+        rated_power_kw: 15.0,
+        tank_capacity_l: 60.0,
+        fuel_type: 'ДП',
+        nominal_consumption_l_per_h: 3.5,
+        current_operating_hours: 142.5,
+        fuel_tank_level_l: 42.0,
+        status: 'STOPPED',
+        is_configured: true,
+        is_active: true,
+        timezone: 'Europe/Kyiv',
+        schedules: [
+          { id: 1, weekday: -1, start_time: '08:00', end_time: '20:00', timezone: 'Europe/Kyiv', is_active: true }
+        ],
+      },
+      activeRun: null,
+      stock: {
+        id: 999001,
+        facility_id: 999001,
+        name: 'Демо-склад ПММ (ДП)',
+        fuel_type: 'ДП',
+        current_balance_l: 180.0,
+        is_active: true,
+      },
+      runs: [
+        {
+          id: 901,
+          generator_id: 999001,
+          user_id: 1,
+          user_name: userName,
+          start_time: _isoAgo(26),
+          end_time: _isoAgo(23.5),
+          start_hours: 138.0,
+          end_hours: 140.5,
+          duration_hours: 2.5,
+          duration_seconds: 9000,
+          start_fuel_level_l: 50.8,
+          end_fuel_level_l: 42.0,
+          calculated_consumption_l: 8.8,
+          status: 'COMPLETED',
+          is_test: false,
+          note: 'Планове відключення (Демо)',
+        },
+        {
+          id: 902,
+          generator_id: 999001,
+          user_id: 1,
+          user_name: userName,
+          start_time: _isoAgo(8),
+          end_time: _isoAgo(6),
+          start_hours: 140.5,
+          end_hours: 142.5,
+          duration_hours: 2.0,
+          duration_seconds: 7200,
+          start_fuel_level_l: 49.0,
+          end_fuel_level_l: 42.0,
+          calculated_consumption_l: 7.0,
+          status: 'COMPLETED',
+          is_test: false,
+          note: 'Тестовий цикл (Демо)',
+        },
+      ],
+      receipts: [
+        {
+          id: 801,
+          facility_id: 999001,
+          stock_id: 999001,
+          fuel_type: 'ДП',
+          fuel_provider: 'wog',
+          liters: 100.0,
+          cost_total: 5890.0,
+          price_per_liter: 58.9,
+          driver_name: 'Демо Водій',
+          receipt_number: 'DEMO-001',
+          comment: 'Демонстраційне надходження',
+          user_name: userName,
+          has_photo: false,
+          created_at: _isoAgo(48),
+        },
+      ],
+      transfers: [
+        {
+          id: 701,
+          facility_id: 999001,
+          stock_id: 999001,
+          generator_id: 999001,
+          liters: 25.0,
+          source_balance_before: 205.0,
+          source_balance_after: 180.0,
+          tank_balance_before: 17.0,
+          tank_balance_after: 42.0,
+          comment: 'Демо-заправка бака',
+          user_name: userName,
+          created_at: _isoAgo(12),
+        },
+      ],
+      maintSchedules: [
+        {
+          id: 601,
+          generator_id: 999001,
+          name: 'Планове ТО (олива + фільтри)',
+          interval_hours: 300.0,
+          last_performed_hours: 0.0,
+          next_due_hours: 300.0,
+          is_active: true,
+        },
+      ],
+      maintRecords: [
+        {
+          id: 651,
+          generator_id: 999001,
+          maintenance_type: 'SCHEDULED',
+          operating_hours: 100.0,
+          description: 'Перевірка рівня оливи та заміна повітряного фільтра (Демо)',
+          parts_used: 'Фільтр повітряний, олива 10W-40',
+          cost: 1450.0,
+          performed_by: userName,
+          created_at: _isoAgo(120),
+        },
+      ],
+      faults: [
+        {
+          id: 501,
+          generator_id: 999001,
+          user_id: 1,
+          user_name: userName,
+          title: 'Підвищена вібрація кожуха (Демо)',
+          description: 'Приклад зареєстрованої несправності для ознайомлення з інтерфейсом.',
+          operating_hours: 141.0,
+          priority: 'MEDIUM',
+          status: 'OPEN',
+          created_at: _isoAgo(10),
+          updated_at: _isoAgo(10),
+        },
+      ],
+      audit: [
+        {
+          id: 401,
+          action: 'DEMO_MODE_ENTERED',
+          ua_action: '🧪 Вхід у Демо-режим',
+          entity_type: 'System',
+          ua_entity: 'Демо-пісочниця',
+          entity_id: 'demo',
+          user_login: userLogin,
+          user_name: userName,
+          ip_address: 'demo-local',
+          details: { info: 'Локальна пісочниця без зміни реальної БД' },
+          ua_details: 'Локальна пісочниця без зміни реальної БД',
+          created_at: new Date().toISOString(),
+        },
+      ],
+    };
+  }
+
+  function _pushAudit(action, uaAction, detailsText) {
+    const userName = (typeof currentUser !== 'undefined' && currentUser?.full_name) || 'Демо-користувач';
+    const userLogin = (typeof currentUser !== 'undefined' && currentUser?.login) || 'demo_viewer';
+    _state.audit.unshift({
+      id: ++_state.nextId,
+      action,
+      ua_action: uaAction,
+      entity_type: 'Demo',
+      ua_entity: 'Демо-пісочниця',
+      entity_id: String(_state.generator.id),
+      user_login: userLogin,
+      user_name: userName,
+      ip_address: 'demo-local',
+      details: { info: detailsText },
+      ua_details: detailsText,
+      created_at: new Date().toISOString(),
+    });
+  }
+
+  function _parseJson(raw) {
+    if (!raw) return {};
+    if (typeof raw === 'string') {
+      try { return JSON.parse(raw); } catch (_) { return {}; }
+    }
+    return raw;
+  }
+
+  function _buildGeneratorStatus() {
+    const g = _state.generator;
+    const sched = _state.maintSchedules[0];
+    const remainingToMaint = Math.max(0, (sched?.next_due_hours || 300) - g.current_operating_hours);
+    const estHoursTank = g.nominal_consumption_l_per_h > 0 ? g.fuel_tank_level_l / g.nominal_consumption_l_per_h : 0;
+    const totalFuel = g.fuel_tank_level_l + _state.stock.current_balance_l;
+    return {
+      generator: { ...g },
+      active_run: _state.activeRun ? { ..._state.activeRun } : null,
+      fuel_stock: { ..._state.stock },
+      total_facility_fuel_l: totalFuel,
+      estimated_tank_runtime_hours: Number(estHoursTank.toFixed(2)),
+      estimated_total_runtime_hours: Number((totalFuel / g.nominal_consumption_l_per_h).toFixed(2)),
+      actual_avg_consumption_l_per_h: 3.4,
+      estimated_total_runtime_actual_hours: Number((totalFuel / 3.4).toFixed(2)),
+      next_maintenance_due_hours: sched?.next_due_hours || 300.0,
+      hours_until_maintenance: Number(remainingToMaint.toFixed(1)),
+      open_faults_count: _state.faults.filter((f) => f.status !== 'RESOLVED' && f.status !== 'CLOSED').length,
+      open_critical_faults_count: _state.faults.filter((f) => f.priority === 'CRITICAL' && f.status !== 'RESOLVED' && f.status !== 'CLOSED').length,
+      within_work_schedule: true,
+      work_schedule_start: '08:00',
+      work_schedule_end: '20:00',
+      cooldown_remaining_seconds: 0,
+      is_demo: true,
+    };
+  }
+
+  async function handleRequest(endpoint, method = 'GET', rawBody = null) {
+    if (!_state) _initState();
+    const path = String(endpoint || '').split('?')[0];
+    const body = _parseJson(rawBody);
+    const m = String(method || 'GET').toUpperCase();
+
+    // Facilities
+    if (path === '/facilities' || path === '/facilities/') {
+      return [{ ..._state.facility }];
+    }
+    if (path === '/facilities/overview') {
+      return {
+        facilities: [{
+          facility: { ..._state.facility },
+          generators_total: 1,
+          generators_running: _state.generator.status === 'RUNNING' ? 1 : 0,
+          total_fuel_l: _state.generator.fuel_tank_level_l + _state.stock.current_balance_l,
+          open_faults: _state.faults.filter((f) => f.status !== 'RESOLVED').length,
+        }],
+      };
+    }
+    if (path.includes('/outage-schedule')) {
+      return {
+        configured: false,
+        status: 'demo',
+        message: 'У Демо-режимі графік відключень YASNO вимкнено',
+        today: [],
+        tomorrow: [],
+      };
+    }
+
+    // System & Weather & Alerts
+    if (path === '/system/status') {
+      return {
+        status: 'online',
+        organization_name: '🧪 ДЕМО-РЕЖИМ (SD-GEN016)',
+        timezone: 'Europe/Kyiv',
+        server_time: new Date().toISOString(),
+        default_facility_id: 999001,
+        default_generator_id: 999001,
+        default_fuel_stock_id: 999001,
+      };
+    }
+    if (path === '/system/fuel-prices') {
+      return {
+        fuels: {
+          'ДП': { effective_price: 58.9, internet_price: 58.9 },
+          'А-95': { effective_price: 56.5, internet_price: 56.5 },
+          'А-92': { effective_price: 54.0, internet_price: 54.0 },
+        },
+        internet_prices_source: 'Демо-дані',
+      };
+    }
+    if (path.startsWith('/weather')) {
+      return {
+        configured: true,
+        city: 'Київ (Демо)',
+        temp_c: 4.5,
+        feels_like_c: 2.0,
+        humidity: 68,
+        wind_ms: 3.2,
+        description: 'мінлива хмарність (Демо)',
+        icon: '⛅',
+        provider_label: 'Демо-метео',
+        forecast: [],
+        warnings: [],
+      };
+    }
+    if (path.startsWith('/alerts')) {
+      return {
+        configured: true,
+        active: false,
+        level: 'green',
+        region_name: 'Київ (Демо)',
+        status_text: 'Відбій тривоги (Демо)',
+      };
+    }
+
+    // Generator
+    if (path === '/generator/list') {
+      return [{ ..._state.generator }];
+    }
+    if (path === '/generator/status') {
+      return _buildGeneratorStatus();
+    }
+    if (path === '/generator/runs') {
+      return _state.runs.map((r) => ({ ...r }));
+    }
+    if (path === '/generator/monthly-deficit') {
+      return { total_deficit_l: 0, entries: [] };
+    }
+    if (path === '/generator/start' && m === 'POST') {
+      if (_state.generator.status === 'RUNNING') {
+        throw new Error('Демо-генератор вже працює');
+      }
+      const run = {
+        id: ++_state.nextId,
+        generator_id: _state.generator.id,
+        user_id: currentUser?.id || 1,
+        user_name: currentUser?.full_name || 'Демо-користувач',
+        start_time: new Date().toISOString(),
+        end_time: null,
+        start_hours: _state.generator.current_operating_hours,
+        end_hours: null,
+        duration_hours: 0,
+        duration_seconds: 0,
+        start_fuel_level_l: _state.generator.fuel_tank_level_l,
+        end_fuel_level_l: null,
+        calculated_consumption_l: 0,
+        status: 'RUNNING',
+        is_test: false,
+        note: 'Запуск у Демо-режимі',
+      };
+      _state.generator.status = 'RUNNING';
+      _state.activeRun = run;
+      _state.runs.unshift(run);
+      _pushAudit('GENERATOR_START', '▶️ Запуск генератора (Демо)', `Запущено ${_state.generator.name}`);
+      if (typeof showToast === 'function') showToast('🧪 Демо: генератор запущено (без запису в реальну БД)', 'success');
+      return { ...run };
+    }
+    if (path === '/generator/stop' && m === 'POST') {
+      if (_state.generator.status !== 'RUNNING' || !_state.activeRun) {
+        throw new Error('Демо-генератор вже зупинено');
+      }
+      const elapsedSec = Math.max(15, Math.round((Date.now() - new Date(_state.activeRun.start_time).getTime()) / 1000));
+      const elapsedHrs = Number((elapsedSec / 3600).toFixed(3));
+      const fuelUsed = Number(Math.max(0.1, elapsedHrs * _state.generator.nominal_consumption_l_per_h).toFixed(2));
+      _state.generator.current_operating_hours = Number((_state.generator.current_operating_hours + elapsedHrs).toFixed(2));
+      _state.generator.fuel_tank_level_l = Number(Math.max(0, _state.generator.fuel_tank_level_l - fuelUsed).toFixed(2));
+      _state.generator.status = 'STOPPED';
+      _state.activeRun.end_time = new Date().toISOString();
+      _state.activeRun.end_hours = _state.generator.current_operating_hours;
+      _state.activeRun.duration_seconds = elapsedSec;
+      _state.activeRun.duration_hours = elapsedHrs;
+      _state.activeRun.end_fuel_level_l = _state.generator.fuel_tank_level_l;
+      _state.activeRun.calculated_consumption_l = fuelUsed;
+      _state.activeRun.status = 'COMPLETED';
+      const finished = { ..._state.activeRun };
+      _state.activeRun = null;
+      _pushAudit('GENERATOR_STOP', '⏹️ Зупинка генератора (Демо)', `Зупинено ${_state.generator.name} (${elapsedSec} с)`);
+      if (typeof showToast === 'function') showToast('🧪 Демо: генератор зупинено (без запису в реальну БД)', 'info');
+      return finished;
+    }
+
+    // Fuel
+    if (path === '/fuel/stocks') return [{ ..._state.stock }];
+    if (path === '/fuel/summary') {
+      return {
+        stocks: [{ ..._state.stock }],
+        total_balance_l: _state.stock.current_balance_l,
+        canister_pools: [],
+      };
+    }
+    if (path === '/fuel/canisters') return [];
+    if (path === '/fuel/receipts') return _state.receipts.map((r) => ({ ...r }));
+    if (path === '/fuel/transfers') return _state.transfers.map((t) => ({ ...t }));
+    if (path === '/fuel/receipt' && m === 'POST') {
+      const liters = Number(body.liters || 20);
+      const cost = Number(body.cost_total || liters * 58.9);
+      _state.stock.current_balance_l = Number((_state.stock.current_balance_l + liters).toFixed(2));
+      const rec = {
+        id: ++_state.nextId,
+        facility_id: 999001,
+        stock_id: _state.stock.id,
+        fuel_type: body.fuel_type || _state.stock.fuel_type,
+        fuel_provider: body.fuel_provider || 'wog',
+        liters,
+        cost_total: cost,
+        price_per_liter: Number((cost / Math.max(0.1, liters)).toFixed(2)),
+        driver_name: body.driver_name || 'Демо Водій',
+        receipt_number: body.receipt_number || `DEMO-${_state.nextId}`,
+        comment: body.comment || 'Демо-прийом',
+        user_name: currentUser?.full_name || 'Демо-користувач',
+        has_photo: false,
+        created_at: new Date().toISOString(),
+      };
+      _state.receipts.unshift(rec);
+      _pushAudit('FUEL_RECEIPT', '📥 Прийом палива (Демо)', `+${liters} л на демо-склад`);
+      if (typeof showToast === 'function') showToast(`🧪 Демо: прийнято +${liters} л на склад`, 'success');
+      return rec;
+    }
+    if (path === '/fuel/transfer' && m === 'POST') {
+      const liters = Number(body.liters || 10);
+      const freeSpace = Math.max(0, _state.generator.tank_capacity_l - _state.generator.fuel_tank_level_l);
+      const actual = Math.min(liters, _state.stock.current_balance_l, freeSpace);
+      if (actual <= 0) throw new Error('Бак повний або недостатньо палива на демо-складі');
+      const sBefore = _state.stock.current_balance_l;
+      const tBefore = _state.generator.fuel_tank_level_l;
+      _state.stock.current_balance_l = Number((sBefore - actual).toFixed(2));
+      _state.generator.fuel_tank_level_l = Number((tBefore + actual).toFixed(2));
+      const tr = {
+        id: ++_state.nextId,
+        facility_id: 999001,
+        stock_id: _state.stock.id,
+        generator_id: _state.generator.id,
+        liters: actual,
+        source_balance_before: sBefore,
+        source_balance_after: _state.stock.current_balance_l,
+        tank_balance_before: tBefore,
+        tank_balance_after: _state.generator.fuel_tank_level_l,
+        comment: body.comment || 'Демо-заправка',
+        user_name: currentUser?.full_name || 'Демо-користувач',
+        created_at: new Date().toISOString(),
+      };
+      _state.transfers.unshift(tr);
+      _pushAudit('FUEL_TRANSFER', '⛽ Заправка бака (Демо)', `+${actual} л у бак`);
+      if (typeof showToast === 'function') showToast(`🧪 Демо: заправлено +${actual} л у бак`, 'success');
+      return tr;
+    }
+
+    // Maintenance
+    if (path === '/maintenance/schedules') return _state.maintSchedules.map((s) => ({ ...s }));
+    if (path === '/maintenance/records') return _state.maintRecords.map((r) => ({ ...r }));
+    if (path === '/maintenance/record' && m === 'POST') {
+      const rec = {
+        id: ++_state.nextId,
+        generator_id: _state.generator.id,
+        maintenance_type: body.maintenance_type || 'INTERMEDIATE',
+        operating_hours: _state.generator.current_operating_hours,
+        description: body.description || 'Демонстраційне ТО',
+        parts_used: body.parts_used || '',
+        cost: Number(body.cost || 0),
+        performed_by: currentUser?.full_name || 'Демо-користувач',
+        created_at: new Date().toISOString(),
+      };
+      _state.maintRecords.unshift(rec);
+      _pushAudit('MAINTENANCE_PERFORMED', '🔧 Виконано ТО (Демо)', rec.description);
+      if (typeof showToast === 'function') showToast('🧪 Демо: запис ТО додано', 'success');
+      return rec;
+    }
+
+    // Faults
+    if (path === '/faults' && m === 'GET') return _state.faults.map((f) => ({ ...f }));
+    if (path === '/faults' && m === 'POST') {
+      const f = {
+        id: ++_state.nextId,
+        generator_id: _state.generator.id,
+        user_id: currentUser?.id || 1,
+        user_name: currentUser?.full_name || 'Демо-користувач',
+        title: body.title || 'Демо-несправність',
+        description: body.description || '',
+        operating_hours: _state.generator.current_operating_hours,
+        priority: body.priority || 'MEDIUM',
+        status: 'OPEN',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      _state.faults.unshift(f);
+      _pushAudit('FAULT_CREATED', '⚠️ Несправність (Демо)', f.title);
+      if (typeof showToast === 'function') showToast('🧪 Демо: несправність зареєстровано', 'warning');
+      return f;
+    }
+
+    // Audit & Notifications & Measurement
+    if (path.startsWith('/audit')) return _state.audit.map((a) => ({ ...a }));
+    if (path === '/notifications/feed') {
+      return {
+        unread_count: 1,
+        items: [{
+          id: 1,
+          event_type: 'SYSTEM_ALERT',
+          title: '🧪 Ви працюєте у Демо-режимі',
+          body: 'Усі дії виконуються локально без впливу на реальні об\'єкти. Очікуйте схвалення адміністратора.',
+          is_read: false,
+          created_at: new Date().toISOString(),
+        }],
+      };
+    }
+    if (path === '/notifications/settings') return { notifications_enabled: false };
+    if (path.startsWith('/measurement')) return { active: false, session: null };
+
+    // Fallback for any other demo write/read
+    if (m !== 'GET') {
+      if (typeof showToast === 'function') showToast('🧪 Демо-режим: дія доступна після прив\'язки до реального об\'єкта', 'info');
+      return { status: 'demo_ok' };
+    }
+    return [];
+  }
+
+  function _showReminderModal() {
+    if (!_active) return;
+    const overlay = document.getElementById('pendingAccessOverlay');
+    if (overlay && overlay.style.display !== 'flex') {
+      overlay.style.display = 'flex';
+    }
+  }
+
+  function _startReminderLoop() {
+    _stopReminderLoop();
+    _reminderTimer = setInterval(_showReminderModal, DEMO_REMINDER_MS);
+  }
+
+  function _stopReminderLoop() {
+    if (_reminderTimer) {
+      clearInterval(_reminderTimer);
+      _reminderTimer = null;
+    }
+  }
+
+  function _syncBanner(show) {
+    const banner = document.getElementById('demoModeBanner');
+    if (banner) banner.style.display = show ? 'flex' : 'none';
+    const pill = document.getElementById('headerDemoPill');
+    if (pill) pill.style.display = show ? 'inline-flex' : 'none';
+  }
+
+  window.DemoSandbox = {
+    isActive: () => _active,
+    handleRequest,
+    async enter() {
+      _active = true;
+      _initState();
+      _syncBanner(true);
+      const overlay = document.getElementById('pendingAccessOverlay');
+      if (overlay) overlay.style.display = 'none';
+      _startReminderLoop();
+
+      if (typeof applyRolePermissionsUI === 'function') applyRolePermissionsUI();
+      if (window.ViewLoader?.ensureTab) {
+        await window.ViewLoader.ensureTab('tab-dashboard').catch(() => {});
+      }
+      if (typeof loadFacilitiesList === 'function') await loadFacilitiesList(true).catch(() => {});
+      if (typeof loadAllData === 'function') await loadAllData().catch(() => {});
+      if (typeof showToast === 'function') {
+        showToast('🧪 Демо-режим активовано! Можете вільно тестувати інтерфейс (дані не зберігаються в БД).', 'info');
+      }
+    },
+    exit() {
+      _active = false;
+      _state = null;
+      _stopReminderLoop();
+      _syncBanner(false);
+    },
+    showReminderNow() {
+      _showReminderModal();
+    },
+  };
+})();

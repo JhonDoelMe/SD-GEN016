@@ -667,6 +667,7 @@ async def get_auth_providers(db: AsyncSession = Depends(get_db)):
         "telegram_enabled": is_telegram_auth_enabled(),
         "telegram_bot_username": get_telegram_bot_username() if is_telegram_auth_enabled() else "",
         "google_enabled": is_google_auth_enabled(),
+        "demo_mode_enabled": bool(get_runtime_setting("allow_demo_mode_for_pending", True)),
     }
 
 

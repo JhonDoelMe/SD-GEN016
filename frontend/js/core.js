@@ -286,6 +286,16 @@ function hasRole(roleName) {
 function hasPermission(permCode) {
   if (!currentUser) return false;
   if (currentUser.is_superadmin || hasRole('superadmin')) return true;
+  if (window.DemoSandbox?.isActive?.()) {
+    const demoPerms = [
+      'generator:view', 'generator:operate', 'generator:start', 'generator:stop',
+      'fuel:view', 'fuel:receipt', 'fuel:transfer',
+      'maintenance:view', 'maintenance:create', 'maintenance:perform',
+      'faults:view', 'faults:create',
+      'reports:view', 'audit:view',
+    ];
+    if (demoPerms.includes(permCode)) return true;
+  }
   return (currentUser.permissions || []).includes(permCode);
 }
 
@@ -592,6 +602,18 @@ function extractErrorMessage(data, fallback) {
 // API Helper (with Read Cache & Offline Mutation Queue: SQLite on Android / IndexedDB on Web)
 async function api(endpoint, options = {}) {
   const { offlineMeta, suppressToast, timeoutMs, headers: optHeaders, ...fetchOpts } = options;
+  const method = (fetchOpts.method || 'GET').toUpperCase();
+
+  // Zero-Trust Interactive Demo Sandbox: intercept all non-auth API calls locally
+  if (
+    window.DemoSandbox?.isActive?.() &&
+    !String(endpoint || '').startsWith('/auth/me') &&
+    !String(endpoint || '').startsWith('/auth/logout') &&
+    !String(endpoint || '').startsWith('/auth/providers')
+  ) {
+    return await window.DemoSandbox.handleRequest(endpoint, method, fetchOpts.body);
+  }
+
   const isFormData = typeof FormData !== 'undefined' && fetchOpts.body instanceof FormData;
   const headers = isFormData
     ? { ...(optHeaders || {}) }
@@ -600,7 +622,6 @@ async function api(endpoint, options = {}) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const method = (fetchOpts.method || 'GET').toUpperCase();
   const oqPre = typeof window.OfflineQueue === 'object' ? window.OfflineQueue : null;
 
   if (method === 'GET' && !navigator.onLine && oqPre && oqPre.shouldCacheEndpoint(endpoint)) {

@@ -39,10 +39,10 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/frontend/icons/apple-touch-icon.png">
 
   <!-- Modular Stylesheets (Loaded in Parallel) -->
-  <link rel="stylesheet" href="/frontend/css/base.css?v=6.4.0">
-  <link rel="stylesheet" href="/frontend/css/components.css?v=6.4.0">
-  <link rel="stylesheet" href="/frontend/css/views.css?v=6.4.0">
-  <link rel="stylesheet" href="/frontend/css/layout.css?v=6.4.0">
+  <link rel="stylesheet" href="/frontend/css/base.css?v=6.4.1">
+  <link rel="stylesheet" href="/frontend/css/components.css?v=6.4.1">
+  <link rel="stylesheet" href="/frontend/css/views.css?v=6.4.1">
+  <link rel="stylesheet" href="/frontend/css/layout.css?v=6.4.1">
 </head>
 <body>
 
@@ -136,17 +136,18 @@
     </div>
   </div>
 
-  <!-- Variant B: Waiting Overlay for newly self-registered Viewer awaiting facility assignment -->
+  <!-- Variant B: Waiting Overlay / Demo Reminder for newly self-registered Viewer awaiting facility assignment -->
   <div id="pendingAccessOverlay" class="modal-overlay" style="display: none; z-index: 1050;">
-    <div class="modal-content" style="max-width: 440px; text-align: center;">
+    <div class="modal-content" style="max-width: 450px; text-align: center;">
       <div style="font-size: 2.6rem; margin-bottom: 0.45rem;">⏳</div>
       <h3 style="margin: 0 0 0.5rem;">Очікування прив'язки до об'єкта</h3>
       <p id="pendingAccessUserInfo" style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.55; margin-bottom: 1.15rem;">
         Ваш обліковий запис створено з роллю <b>Спостерігач</b>. Очікуйте, поки адміністратор прив'яже вас до об'єкта або до вашого робочого профілю.
       </p>
-      <div style="display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap;">
-        <button type="button" class="btn-primary" style="width: auto; padding: 0.6rem 1.15rem; margin: 0;" onclick="checkPendingAccessStatus(this)">🔄 Перевірити статус</button>
-        <button type="button" class="btn-secondary" style="width: auto; padding: 0.6rem 1.15rem; margin: 0;" onclick="logout()">🚪 Вийти</button>
+      <div style="display: flex; gap: 0.55rem; justify-content: center; flex-wrap: wrap;">
+        <button type="button" id="btnEnterDemoMode" class="btn-action" style="width: auto; min-height: auto; padding: 0.6rem 1.05rem; border-color: #f59e0b; color: #fbbf24; font-weight: 700;" onclick="window.DemoSandbox?.enter()">🧪 Демо-режим</button>
+        <button type="button" class="btn-primary" style="width: auto; padding: 0.6rem 1.05rem; margin: 0;" onclick="checkPendingAccessStatus(this)">🔄 Перевірити статус</button>
+        <button type="button" class="btn-secondary" style="width: auto; padding: 0.6rem 1.05rem; margin: 0;" onclick="logout()">🚪 Вийти</button>
       </div>
     </div>
   </div>
@@ -180,7 +181,7 @@
       <button type="button" class="nav-item nav-item-install" id="navDrawerInstallApp" style="display: none;" onclick="toggleNavDrawer(false); openInstallAppModal();">📲 Встановити застосунок</button>
     </nav>
     <div class="nav-drawer-footer">
-      <span>SD-GEN016 • v6.4.0</span>
+      <span>SD-GEN016 • v6.4.1</span>
       <button type="button" class="footer-link-btn" style="padding: 0; font-size: 0.76rem;" onclick="toggleNavDrawer(false); openModal('modalOfflineQueue');">📡 Черга PWA</button>
     </div>
   </aside>
@@ -200,6 +201,10 @@
 
     <div class="header-right">
       <div class="header-indicators" id="headerStatusPills">
+        <button type="button" id="headerDemoPill" class="header-pill" style="display: none; background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.6); color: #fbbf24; font-weight: 700;" title="Демо-режим (натисніть для перевірки статусу або виходу)" onclick="window.DemoSandbox?.showReminderNow()">
+          <span class="pill-icon">🧪</span>
+          <span class="pill-text">ДЕМО</span>
+        </button>
         <button type="button" id="headerWeatherBadge" class="header-pill pill-weather" style="display: none;" title="Погода на об'єкті" onclick="openWeatherModal()">
           <span class="pill-icon" id="weatherPillIcon">⛅</span>
           <span class="pill-text" id="weatherPillTemp">--°</span>
@@ -319,6 +324,15 @@
     </div>
   </header>
 
+  <!-- Interactive Demo Sandbox Banner (shown only for unassigned pending viewers in Demo Mode) -->
+  <div id="demoModeBanner" style="display: none; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; padding: 0.5rem 1rem; background: linear-gradient(90deg, rgba(245, 158, 11, 0.22), rgba(234, 88, 12, 0.18)); border-bottom: 1px solid rgba(245, 158, 11, 0.55); font-size: 0.83rem; font-weight: 600;">
+    <span>🧪 <b>ДЕМО-РЕЖИМ</b> · Ознайомчий перегляд (дані тестові, не зберігаються в БД · очікування прив'язки адміністратором)</span>
+    <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+      <button type="button" class="btn-action" style="padding: 0.28rem 0.65rem; min-height: auto; font-size: 0.78rem; border-color: rgba(56,189,248,0.6);" onclick="checkPendingAccessStatus(this)">🔄 Перевірити статус</button>
+      <button type="button" class="btn-action" style="padding: 0.28rem 0.65rem; min-height: auto; font-size: 0.78rem; border-color: rgba(248,113,113,0.6); color: #f87171;" onclick="logout()">🚪 Вийти</button>
+    </div>
+  </div>
+
   <!-- Compact Facility & Generator Selector Bar (No CRUD Settings Buttons) -->
   <div class="facility-bar">
     <div class="facility-bar-content">
@@ -423,15 +437,16 @@
   <div id="toast" class="toast">Повідомлення</div>
 
   <!-- Core Application Scripts (Heavy Modules Lazy-Loaded via ViewLoader) -->
-  <script src="/frontend/js/core.js?v=6.4.0"></script>
-  <script src="/frontend/js/view-loader.js?v=6.4.0"></script>
-  <script src="/frontend/js/offline-queue.js?v=6.4.0"></script>
-  <script src="/frontend/js/theme-format.js?v=6.4.0"></script>
-  <script src="/frontend/js/auth-nav.js?v=6.4.0"></script>
-  <script src="/frontend/js/dashboard.js?v=6.4.0"></script>
-  <script src="/frontend/js/weather-alerts.js?v=6.4.0"></script>
-  <script src="/frontend/js/yasno.js?v=6.4.0"></script>
-  <script src="/frontend/js/notifications.js?v=6.4.0"></script>
+  <script src="/frontend/js/core.js?v=6.4.1"></script>
+  <script src="/frontend/js/demo-mode.js?v=6.4.1"></script>
+  <script src="/frontend/js/view-loader.js?v=6.4.1"></script>
+  <script src="/frontend/js/offline-queue.js?v=6.4.1"></script>
+  <script src="/frontend/js/theme-format.js?v=6.4.1"></script>
+  <script src="/frontend/js/auth-nav.js?v=6.4.1"></script>
+  <script src="/frontend/js/dashboard.js?v=6.4.1"></script>
+  <script src="/frontend/js/weather-alerts.js?v=6.4.1"></script>
+  <script src="/frontend/js/yasno.js?v=6.4.1"></script>
+  <script src="/frontend/js/notifications.js?v=6.4.1"></script>
 
   <!-- PWA Service Worker Registration -->
   <script>

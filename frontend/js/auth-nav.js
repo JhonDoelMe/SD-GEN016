@@ -489,6 +489,13 @@ async function checkAuth() {
     window.updateAccountHeaderUI();
     applyRolePermissionsUI();
 
+    if (typeof window.loadAuthProviders === 'function') {
+      await window.loadAuthProviders();
+    }
+    if (typeof window.checkAndRenderPendingAccessOverlay === 'function' && window.checkAndRenderPendingAccessOverlay(currentUser)) {
+      return;
+    }
+
     // Load server status, facilities list, and notification bell feed in parallel
     await Promise.allSettled([
       typeof refreshServerStatus === 'function' ? refreshServerStatus() : Promise.resolve(),
@@ -644,7 +651,7 @@ document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
   }
 });
 
-document.getElementById('logoutBtn')?.addEventListener('click', async () => {
+window.logout = async function () {
   if (typeof window.OfflineQueue === 'object' && typeof window.OfflineQueue.queueGetAll === 'function') {
     const qRows = await window.OfflineQueue.queueGetAll().catch(() => []);
     const unsynced = qRows.filter((r) => r.status === 'pending' || r.status === 'syncing' || r.status === 'conflict').length;
@@ -657,6 +664,9 @@ document.getElementById('logoutBtn')?.addEventListener('click', async () => {
     }
   }
   window.closeAccountMenu();
+  window.DemoSandbox?.exit?.();
+  const pendingOverlay = document.getElementById('pendingAccessOverlay');
+  if (pendingOverlay) pendingOverlay.style.display = 'none';
   try {
     await api('/auth/logout', { method: 'POST', suppressToast: true });
   } catch (_) {}
@@ -669,6 +679,10 @@ document.getElementById('logoutBtn')?.addEventListener('click', async () => {
   currentUser = null;
   window.invalidateFacilitiesCache?.();
   showAuthScreen();
+};
+
+document.getElementById('logoutBtn')?.addEventListener('click', () => {
+  window.logout();
 });
 
 // ---------------------------------------------------------------------------
@@ -1374,16 +1388,16 @@ window.loadAuthProviders = async function () {
   const wrap = document.getElementById('telegramAuthWrap');
   const btnTg = document.getElementById('btnTelegramLogin');
   const btnG = document.getElementById('btnGoogleLogin');
-  if (!wrap) return;
   try {
     const res = await fetch('/api/v1/auth/providers');
     if (!res.ok) return;
     const data = await res.json();
+    window.__DEMO_MODE_ENABLED__ = data?.demo_mode_enabled !== false;
     const hasTg = Boolean(data?.telegram_enabled);
     const hasG = Boolean(data?.google_enabled);
     if (btnTg) btnTg.style.display = hasTg ? 'inline-flex' : 'none';
     if (btnG) btnG.style.display = hasG ? 'inline-flex' : 'none';
-    wrap.style.display = (hasTg || hasG) ? 'block' : 'none';
+    if (wrap) wrap.style.display = (hasTg || hasG) ? 'block' : 'none';
   } catch (_) {}
 };
 
@@ -1501,22 +1515,36 @@ window.checkAndRenderPendingAccessOverlay = function (userObj) {
   if (!overlay) return false;
   if (!userObj) {
     overlay.style.display = 'none';
+    window.DemoSandbox?.exit?.();
     return false;
   }
   const roles = (userObj.roles || []).map((r) => String(typeof r === 'string' ? r : r?.name || '').toLowerCase());
   const isAdminOrSuper = Boolean(userObj.is_superadmin) || roles.includes('admin') || roles.includes('superadmin');
   const needsFacility = !isAdminOrSuper && (userObj.facility_id === null || userObj.facility_id === undefined);
-  overlay.style.display = needsFacility ? 'flex' : 'none';
-  if (needsFacility) {
-    const infoEl = document.getElementById('pendingAccessUserInfo');
-    if (infoEl) {
-      const tgPart = userObj.telegram_username ? ` (@${userObj.telegram_username})` : '';
-      infoEl.innerHTML =
-        `Вітаємо, <b>${escapeHtml(userObj.full_name || userObj.login)}</b>${escapeHtml(tgPart)}!<br>` +
-        `Ваш обліковий запис створено з роллю <b>Спостерігач</b>. Очікуйте, поки адміністратор прив'яже вас до об'єкта або до вашого робочого профілю.`;
-    }
+  if (!needsFacility) {
+    overlay.style.display = 'none';
+    window.DemoSandbox?.exit?.();
+    return false;
   }
-  return needsFacility;
+
+  overlay.style.display = 'flex';
+  const demoBtn = document.getElementById('btnEnterDemoMode');
+  const demoAllowed = window.__DEMO_MODE_ENABLED__ !== false;
+  if (demoBtn) {
+    demoBtn.style.display = demoAllowed ? 'inline-flex' : 'none';
+    demoBtn.textContent = window.DemoSandbox?.isActive?.() ? '🧪 Продовжити в Демо' : '🧪 Демо-режим';
+  }
+  const infoEl = document.getElementById('pendingAccessUserInfo');
+  if (infoEl) {
+    const tgPart = userObj.telegram_username ? ` (@${userObj.telegram_username})` : '';
+    const demoHint = demoAllowed
+      ? '<br><small style="color:var(--text-muted);">Поки чекаєте, можете ознайомитися з системою в ізольованому <b>Демо-режимі</b> (нагадування з\'являтиметься щохвилини).</small>'
+      : '';
+    infoEl.innerHTML =
+      `Вітаємо, <b>${escapeHtml(userObj.full_name || userObj.login)}</b>${escapeHtml(tgPart)}!<br>` +
+      `Ваш обліковий запис створено з роллю <b>Спостерігач</b>. Очікуйте, поки адміністратор прив'яже вас до об'єкта або до вашого робочого профілю.${demoHint}`;
+  }
+  return true;
 };
 
 window.checkPendingAccessStatus = async function (btnEl = null) {
@@ -1529,12 +1557,14 @@ window.checkPendingAccessStatus = async function (btnEl = null) {
     const freshUser = await api('/auth/me');
     currentUser = freshUser;
     window.updateAccountHeaderUI();
-    applyRolePermissionsUI();
     const stillPending = window.checkAndRenderPendingAccessOverlay(currentUser);
+    applyRolePermissionsUI();
     if (stillPending) {
       showToast('Доступ ще очікує підтвердження адміністратором', 'info');
     } else {
-      showToast('Доступ активовано! Завантажуємо дані...', 'success');
+      window.DemoSandbox?.exit?.();
+      window.invalidateFacilitiesCache?.();
+      showToast('Доступ активовано! Завантажуємо реальні дані...', 'success');
       if (window.ViewLoader?.ensureTab) {
         await window.ViewLoader.ensureTab('tab-dashboard').catch(() => {});
       }

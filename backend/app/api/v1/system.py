@@ -644,6 +644,7 @@ class ServerConfigUpdateRequest(BaseModel):
     google_client_secret: Optional[str] = Field(None, max_length=256)
     google_auth_enabled: Optional[bool] = None
     allow_external_self_registration: Optional[bool] = None
+    allow_demo_mode_for_pending: Optional[bool] = None
     clear_keys: List[str] = Field(default_factory=list)
 
 
@@ -716,6 +717,7 @@ def _build_server_config_payload() -> Dict[str, Any]:
         "google_configured": bool(g_cid_val and g_csec_val),
         "google_redirect_uri": get_google_redirect_uri(),
         "allow_external_self_registration": bool(get_runtime_setting("allow_external_self_registration", True)),
+        "allow_demo_mode_for_pending": bool(get_runtime_setting("allow_demo_mode_for_pending", True)),
     }
 
     sources = {
