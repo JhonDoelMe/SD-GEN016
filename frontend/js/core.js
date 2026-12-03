@@ -288,10 +288,10 @@ function hasPermission(permCode) {
   if (currentUser.is_superadmin || hasRole('superadmin')) return true;
   if (window.DemoSandbox?.isActive?.()) {
     const demoPerms = [
-      'generator:view', 'generator:operate', 'generator:start', 'generator:stop',
-      'fuel:view', 'fuel:receipt', 'fuel:transfer',
-      'maintenance:view', 'maintenance:create', 'maintenance:perform',
-      'faults:view', 'faults:create',
+      'generator:view', 'generator:operate', 'generator:start', 'generator:stop', 'generator:manual_run',
+      'fuel:view', 'fuel:receipt', 'fuel:transfer', 'fuel:manage_stocks', 'fuel:stocks',
+      'maintenance:view', 'maintenance:create', 'maintenance:perform', 'maintenance:perform_scheduled',
+      'faults:view', 'faults:create', 'faults:resolve', 'faults:update',
       'reports:view', 'audit:view',
     ];
     if (demoPerms.includes(permCode)) return true;

@@ -32,16 +32,16 @@
       generator: {
         id: 999001,
         facility_id: 999001,
-        name: 'DemoGen Pro 15 кВт',
+        name: 'DemoGen 15 кВт',
         model: 'DG-15000D',
         manufacturer: 'DemoPower',
         serial_number: 'DEMO-2026-001',
         rated_power_kw: 15.0,
-        tank_capacity_l: 60.0,
+        tank_capacity_l: 30.0,
         fuel_type: 'ДП',
-        nominal_consumption_l_per_h: 3.5,
-        current_operating_hours: 142.5,
-        fuel_tank_level_l: 42.0,
+        nominal_consumption_l_per_h: 3.0,
+        current_operating_hours: 50.0,
+        fuel_tank_level_l: 30.0,
         status: 'STOPPED',
         is_configured: true,
         is_active: true,
@@ -51,14 +51,16 @@
         ],
       },
       activeRun: null,
-      stock: {
-        id: 999001,
-        facility_id: 999001,
-        name: 'Демо-склад ПММ (ДП)',
-        fuel_type: 'ДП',
-        current_balance_l: 180.0,
-        is_active: true,
-      },
+      stocks: [
+        {
+          id: 999001,
+          facility_id: 999001,
+          name: 'Демо-склад ПММ (ДП)',
+          fuel_type: 'ДП',
+          current_balance_l: 20.0,
+          is_active: true,
+        },
+      ],
       runs: [
         {
           id: 901,
@@ -66,14 +68,14 @@
           user_id: 1,
           user_name: userName,
           start_time: _isoAgo(26),
-          end_time: _isoAgo(23.5),
-          start_hours: 138.0,
-          end_hours: 140.5,
-          duration_hours: 2.5,
-          duration_seconds: 9000,
-          start_fuel_level_l: 50.8,
-          end_fuel_level_l: 42.0,
-          calculated_consumption_l: 8.8,
+          end_time: _isoAgo(24),
+          start_hours: 46.0,
+          end_hours: 48.0,
+          duration_hours: 2.0,
+          duration_seconds: 7200,
+          start_fuel_level_l: 30.0,
+          end_fuel_level_l: 24.0,
+          calculated_consumption_l: 6.0,
           status: 'COMPLETED',
           is_test: false,
           note: 'Планове відключення (Демо)',
@@ -85,13 +87,13 @@
           user_name: userName,
           start_time: _isoAgo(8),
           end_time: _isoAgo(6),
-          start_hours: 140.5,
-          end_hours: 142.5,
+          start_hours: 48.0,
+          end_hours: 50.0,
           duration_hours: 2.0,
           duration_seconds: 7200,
-          start_fuel_level_l: 49.0,
-          end_fuel_level_l: 42.0,
-          calculated_consumption_l: 7.0,
+          start_fuel_level_l: 30.0,
+          end_fuel_level_l: 24.0,
+          calculated_consumption_l: 6.0,
           status: 'COMPLETED',
           is_test: false,
           note: 'Тестовий цикл (Демо)',
@@ -104,8 +106,8 @@
           stock_id: 999001,
           fuel_type: 'ДП',
           fuel_provider: 'wog',
-          liters: 100.0,
-          cost_total: 5890.0,
+          liters: 40.0,
+          cost_total: 2356.0,
           price_per_liter: 58.9,
           driver_name: 'Демо Водій',
           receipt_number: 'DEMO-001',
@@ -121,14 +123,14 @@
           facility_id: 999001,
           stock_id: 999001,
           generator_id: 999001,
-          liters: 25.0,
-          source_balance_before: 205.0,
-          source_balance_after: 180.0,
-          tank_balance_before: 17.0,
-          tank_balance_after: 42.0,
-          comment: 'Демо-заправка бака',
+          liters: 20.0,
+          source_balance_before: 40.0,
+          source_balance_after: 20.0,
+          tank_balance_before: 10.0,
+          tank_balance_after: 30.0,
+          comment: 'Демо-заправка бака до повного',
           user_name: userName,
-          created_at: _isoAgo(12),
+          created_at: _isoAgo(5),
         },
       ],
       maintSchedules: [
@@ -147,10 +149,10 @@
           id: 651,
           generator_id: 999001,
           maintenance_type: 'SCHEDULED',
-          operating_hours: 100.0,
-          description: 'Перевірка рівня оливи та заміна повітряного фільтра (Демо)',
-          parts_used: 'Фільтр повітряний, олива 10W-40',
-          cost: 1450.0,
+          operating_hours: 25.0,
+          description: 'Обкатка, заміна оливи та перевірка фільтра (Демо)',
+          parts_used: 'Олива 10W-40, фільтр',
+          cost: 1200.0,
           performed_by: userName,
           created_at: _isoAgo(120),
         },
@@ -216,21 +218,30 @@
     return raw;
   }
 
+  function _getPrimaryStock() {
+    return _state.stocks[0];
+  }
+
+  function _totalStocksBalance() {
+    return _state.stocks.reduce((acc, s) => acc + Number(s.current_balance_l || 0), 0);
+  }
+
   function _buildGeneratorStatus() {
     const g = _state.generator;
+    const st0 = _getPrimaryStock();
     const sched = _state.maintSchedules[0];
     const remainingToMaint = Math.max(0, (sched?.next_due_hours || 300) - g.current_operating_hours);
     const estHoursTank = g.nominal_consumption_l_per_h > 0 ? g.fuel_tank_level_l / g.nominal_consumption_l_per_h : 0;
-    const totalFuel = g.fuel_tank_level_l + _state.stock.current_balance_l;
+    const totalFuel = g.fuel_tank_level_l + _totalStocksBalance();
     return {
       generator: { ...g },
       active_run: _state.activeRun ? { ..._state.activeRun } : null,
-      fuel_stock: { ..._state.stock },
-      total_facility_fuel_l: totalFuel,
+      fuel_stock: st0 ? { ...st0 } : null,
+      total_facility_fuel_l: Number(totalFuel.toFixed(2)),
       estimated_tank_runtime_hours: Number(estHoursTank.toFixed(2)),
       estimated_total_runtime_hours: Number((totalFuel / g.nominal_consumption_l_per_h).toFixed(2)),
-      actual_avg_consumption_l_per_h: 3.4,
-      estimated_total_runtime_actual_hours: Number((totalFuel / 3.4).toFixed(2)),
+      actual_avg_consumption_l_per_h: 3.0,
+      estimated_total_runtime_actual_hours: Number((totalFuel / 3.0).toFixed(2)),
       next_maintenance_due_hours: sched?.next_due_hours || 300.0,
       hours_until_maintenance: Number(remainingToMaint.toFixed(1)),
       open_faults_count: _state.faults.filter((f) => f.status !== 'RESOLVED' && f.status !== 'CLOSED').length,
@@ -259,7 +270,7 @@
           facility: { ..._state.facility },
           generators_total: 1,
           generators_running: _state.generator.status === 'RUNNING' ? 1 : 0,
-          total_fuel_l: _state.generator.fuel_tank_level_l + _state.stock.current_balance_l,
+          total_fuel_l: _state.generator.fuel_tank_level_l + _totalStocksBalance(),
           open_faults: _state.faults.filter((f) => f.status !== 'RESOLVED').length,
         }],
       };
@@ -387,27 +398,42 @@
       return finished;
     }
 
-    // Fuel
-    if (path === '/fuel/stocks') return [{ ..._state.stock }];
+    // Fuel & Stocks
+    if (path === '/fuel/stocks') return _state.stocks.map((s) => ({ ...s }));
+    if (path === '/fuel/stock/new' && m === 'POST') {
+      const newSt = {
+        id: ++_state.nextId,
+        facility_id: 999001,
+        name: body.name || `Демо-склад #${_state.stocks.length + 1}`,
+        fuel_type: body.fuel_type || 'ДП',
+        current_balance_l: Number(body.initial_balance_l || body.current_balance_l || 0),
+        is_active: true,
+      };
+      _state.stocks.push(newSt);
+      _pushAudit('FUEL_STOCK_CREATED', '⛽ Створено склад ПММ (Демо)', newSt.name);
+      if (typeof showToast === 'function') showToast(`🧪 Демо: склад «${newSt.name}» створено`, 'success');
+      return { ...newSt };
+    }
     if (path === '/fuel/summary') {
       return {
-        stocks: [{ ..._state.stock }],
-        total_balance_l: _state.stock.current_balance_l,
+        stocks: _state.stocks.map((s) => ({ ...s })),
+        total_balance_l: _totalStocksBalance(),
         canister_pools: [],
       };
     }
-    if (path === '/fuel/canisters') return [];
+    if (path === '/fuel/canisters' || path === '/fuel/canisters/transactions') return [];
     if (path === '/fuel/receipts') return _state.receipts.map((r) => ({ ...r }));
     if (path === '/fuel/transfers') return _state.transfers.map((t) => ({ ...t }));
     if (path === '/fuel/receipt' && m === 'POST') {
+      const targetStock = _state.stocks.find((s) => Number(s.id) === Number(body.stock_id)) || _getPrimaryStock();
       const liters = Number(body.liters || 20);
       const cost = Number(body.cost_total || liters * 58.9);
-      _state.stock.current_balance_l = Number((_state.stock.current_balance_l + liters).toFixed(2));
+      targetStock.current_balance_l = Number((targetStock.current_balance_l + liters).toFixed(2));
       const rec = {
         id: ++_state.nextId,
         facility_id: 999001,
-        stock_id: _state.stock.id,
-        fuel_type: body.fuel_type || _state.stock.fuel_type,
+        stock_id: targetStock.id,
+        fuel_type: body.fuel_type || targetStock.fuel_type,
         fuel_provider: body.fuel_provider || 'wog',
         liters,
         cost_total: cost,
@@ -420,27 +446,28 @@
         created_at: new Date().toISOString(),
       };
       _state.receipts.unshift(rec);
-      _pushAudit('FUEL_RECEIPT', '📥 Прийом палива (Демо)', `+${liters} л на демо-склад`);
+      _pushAudit('FUEL_RECEIPT', '📥 Прийом палива (Демо)', `+${liters} л на ${targetStock.name}`);
       if (typeof showToast === 'function') showToast(`🧪 Демо: прийнято +${liters} л на склад`, 'success');
       return rec;
     }
     if (path === '/fuel/transfer' && m === 'POST') {
+      const targetStock = _state.stocks.find((s) => Number(s.id) === Number(body.stock_id)) || _getPrimaryStock();
       const liters = Number(body.liters || 10);
       const freeSpace = Math.max(0, _state.generator.tank_capacity_l - _state.generator.fuel_tank_level_l);
-      const actual = Math.min(liters, _state.stock.current_balance_l, freeSpace);
-      if (actual <= 0) throw new Error('Бак повний або недостатньо палива на демо-складі');
-      const sBefore = _state.stock.current_balance_l;
+      const actual = Math.min(liters, targetStock.current_balance_l, freeSpace);
+      if (actual <= 0) throw new Error('Бак повний (30/30 л) або недостатньо палива на демо-складі');
+      const sBefore = targetStock.current_balance_l;
       const tBefore = _state.generator.fuel_tank_level_l;
-      _state.stock.current_balance_l = Number((sBefore - actual).toFixed(2));
+      targetStock.current_balance_l = Number((sBefore - actual).toFixed(2));
       _state.generator.fuel_tank_level_l = Number((tBefore + actual).toFixed(2));
       const tr = {
         id: ++_state.nextId,
         facility_id: 999001,
-        stock_id: _state.stock.id,
+        stock_id: targetStock.id,
         generator_id: _state.generator.id,
         liters: actual,
         source_balance_before: sBefore,
-        source_balance_after: _state.stock.current_balance_l,
+        source_balance_after: targetStock.current_balance_l,
         tank_balance_before: tBefore,
         tank_balance_after: _state.generator.fuel_tank_level_l,
         comment: body.comment || 'Демо-заправка',
@@ -454,13 +481,32 @@
     }
 
     // Maintenance
+    if (path === '/maintenance/schedule/recalculate') {
+      const sched = _state.maintSchedules[0];
+      const curH = Number(_state.generator.current_operating_hours || 0);
+      const nextDue = Number(sched?.next_due_hours || 300);
+      const rem = Number(Math.max(0, nextDue - curH).toFixed(1));
+      return {
+        id: sched.id,
+        generator_id: _state.generator.id,
+        name: sched.name,
+        interval_hours: sched.interval_hours,
+        last_performed_hours: sched.last_performed_hours,
+        next_due_hours: nextDue,
+        current_hours: curH,
+        remaining_hours: rem,
+        is_overdue: rem <= 0,
+        status: rem <= 0 ? 'OVERDUE' : (rem <= 20 ? 'WARNING' : 'OK'),
+      };
+    }
     if (path === '/maintenance/schedules') return _state.maintSchedules.map((s) => ({ ...s }));
     if (path === '/maintenance/records') return _state.maintRecords.map((r) => ({ ...r }));
     if (path === '/maintenance/record' && m === 'POST') {
+      const mType = body.maintenance_type || 'INTERMEDIATE';
       const rec = {
         id: ++_state.nextId,
         generator_id: _state.generator.id,
-        maintenance_type: body.maintenance_type || 'INTERMEDIATE',
+        maintenance_type: mType,
         operating_hours: _state.generator.current_operating_hours,
         description: body.description || 'Демонстраційне ТО',
         parts_used: body.parts_used || '',
@@ -468,6 +514,10 @@
         performed_by: currentUser?.full_name || 'Демо-користувач',
         created_at: new Date().toISOString(),
       };
+      if (mType === 'SCHEDULED' && _state.maintSchedules[0]) {
+        _state.maintSchedules[0].last_performed_hours = _state.generator.current_operating_hours;
+        _state.maintSchedules[0].next_due_hours = Number((_state.generator.current_operating_hours + _state.maintSchedules[0].interval_hours).toFixed(1));
+      }
       _state.maintRecords.unshift(rec);
       _pushAudit('MAINTENANCE_PERFORMED', '🔧 Виконано ТО (Демо)', rec.description);
       if (typeof showToast === 'function') showToast('🧪 Демо: запис ТО додано', 'success');
@@ -494,6 +544,18 @@
       _pushAudit('FAULT_CREATED', '⚠️ Несправність (Демо)', f.title);
       if (typeof showToast === 'function') showToast('🧪 Демо: несправність зареєстровано', 'warning');
       return f;
+    }
+    if (path.startsWith('/faults/') && path.endsWith('/status') && (m === 'PUT' || m === 'PATCH')) {
+      const fid = parseInt(path.split('/')[2], 10);
+      const target = _state.faults.find((f) => f.id === fid);
+      if (target) {
+        target.status = body.status || 'RESOLVED';
+        target.resolution_notes = body.resolution_notes || 'Усунено в Демо-режимі';
+        target.updated_at = new Date().toISOString();
+        _pushAudit('FAULT_RESOLVED', '✅ Статус несправності (Демо)', `${target.title} → ${target.status}`);
+        if (typeof showToast === 'function') showToast('🧪 Демо: статус несправності оновлено', 'success');
+        return { ...target };
+      }
     }
 
     // Audit & Notifications & Measurement
@@ -553,21 +615,27 @@
     isActive: () => _active,
     handleRequest,
     async enter() {
+      const wasActive = _active && Boolean(_state);
       _active = true;
-      _initState();
+      if (!_state) _initState();
       _syncBanner(true);
       const overlay = document.getElementById('pendingAccessOverlay');
       if (overlay) overlay.style.display = 'none';
       _startReminderLoop();
+      if (wasActive) return;
 
       if (typeof applyRolePermissionsUI === 'function') applyRolePermissionsUI();
       if (window.ViewLoader?.ensureTab) {
         await window.ViewLoader.ensureTab('tab-dashboard').catch(() => {});
       }
+      window.invalidateFacilitiesCache?.();
       if (typeof loadFacilitiesList === 'function') await loadFacilitiesList(true).catch(() => {});
+      currentFacilityId = _state.facility.id;
+      currentGeneratorId = _state.generator.id;
+      if (typeof loadGeneratorsList === 'function') await loadGeneratorsList(currentFacilityId).catch(() => {});
       if (typeof loadAllData === 'function') await loadAllData().catch(() => {});
       if (typeof showToast === 'function') {
-        showToast('🧪 Демо-режим активовано! Можете вільно тестувати інтерфейс (дані не зберігаються в БД).', 'info');
+        showToast('🧪 Демо-режим активовано! Бак 30 л · Склад 20 л · 50 мотогодин (локальна пісочниця).', 'info');
       }
     },
     exit() {
