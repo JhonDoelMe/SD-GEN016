@@ -284,6 +284,30 @@
         tomorrow: [],
       };
     }
+    if (path.includes('/indicators')) {
+      return {
+        weather: {
+          configured: true,
+          city: 'Київ (Демо)',
+          temp_c: 4.5,
+          feels_like_c: 2.0,
+          humidity: 68,
+          wind_ms: 3.2,
+          description: 'мінлива хмарність (Демо)',
+          icon: '⛅',
+          provider_label: 'Демо-метео',
+          forecast: [],
+          warnings: [],
+        },
+        air_alert: {
+          configured: true,
+          active: false,
+          level: 'green',
+          region_name: 'Київ (Демо)',
+          status_text: 'Відбій тривоги (Демо)',
+        },
+      };
+    }
 
     // System & Weather & Alerts
     if (path === '/system/status') {
@@ -333,6 +357,19 @@
     }
 
     // Generator
+    if (path === '/generator' || path === '/generator/') {
+      return {
+        ..._state.generator,
+        cooldown_remaining_seconds: 0,
+        within_work_schedule: true,
+        work_schedule_start: '08:00',
+        work_schedule_end: '20:00',
+        warmup_due: false,
+      };
+    }
+    if (path === '/generator/active-run') {
+      return _state.activeRun ? { ..._state.activeRun } : null;
+    }
     if (path === '/generator/list') {
       return [{ ..._state.generator }];
     }
@@ -415,7 +452,20 @@
       return { ...newSt };
     }
     if (path === '/fuel/summary') {
+      const totalRecL = _state.receipts.reduce((acc, r) => acc + Number(r.liters || 0), 0);
+      const totalSpent = _state.receipts.reduce((acc, r) => acc + Number(r.cost_total || 0), 0);
+      const avgPrice = totalRecL > 0 ? Number((totalSpent / totalRecL).toFixed(2)) : 58.9;
       return {
+        warehouse_balance_l: _totalStocksBalance(),
+        tank_balance_l: Number(_state.generator.fuel_tank_level_l || 0),
+        tank_accounting_balance_l: Number(_state.generator.fuel_tank_level_l || 0),
+        has_running_generators: _state.generator.status === 'RUNNING',
+        canisters_total: 0,
+        canisters_full: 0,
+        total_received_l: totalRecL,
+        total_spent_uah: totalSpent,
+        avg_price_per_liter: avgPrice,
+        monthly_deficit_l: 0,
         stocks: _state.stocks.map((s) => ({ ...s })),
         total_balance_l: _totalStocksBalance(),
         canister_pools: [],
@@ -481,7 +531,7 @@
     }
 
     // Maintenance
-    if (path === '/maintenance/schedule/recalculate') {
+    if (path === '/maintenance/schedule' || path === '/maintenance/schedule/recalculate') {
       const sched = _state.maintSchedules[0];
       const curH = Number(_state.generator.current_operating_hours || 0);
       const nextDue = Number(sched?.next_due_hours || 300);
@@ -493,9 +543,12 @@
         interval_hours: sched.interval_hours,
         last_performed_hours: sched.last_performed_hours,
         next_due_hours: nextDue,
+        current_operating_hours: curH,
         current_hours: curH,
+        hours_remaining: rem,
         remaining_hours: rem,
         is_overdue: rem <= 0,
+        is_due: rem <= 20,
         status: rem <= 0 ? 'OVERDUE' : (rem <= 20 ? 'WARNING' : 'OK'),
       };
     }
@@ -558,8 +611,25 @@
       }
     }
 
-    // Audit & Notifications & Measurement
+    // Audit, Reports, Adjustments & Notifications & Measurement
     if (path.startsWith('/audit')) return _state.audit.map((a) => ({ ...a }));
+    if (path.startsWith('/adjustments')) return [];
+    if (path.startsWith('/reports/summary')) {
+      const totalH = _state.runs.reduce((a, r) => a + Number(r.duration_hours || 0), 0);
+      const totalCons = _state.runs.reduce((a, r) => a + Number(r.calculated_consumption_l || 0), 0);
+      const totalRec = _state.receipts.reduce((a, r) => a + Number(r.liters || 0), 0);
+      const totalSpent = _state.receipts.reduce((a, r) => a + Number(r.cost_total || 0), 0);
+      return {
+        total_runs: _state.runs.length,
+        total_hours: Number(totalH.toFixed(2)),
+        total_fuel_consumed_l: Number(totalCons.toFixed(2)),
+        total_fuel_received_l: Number(totalRec.toFixed(2)),
+        total_fuel_cost_uah: Number(totalSpent.toFixed(2)),
+        avg_consumption_l_per_h: totalH > 0 ? Number((totalCons / totalH).toFixed(2)) : 3.0,
+        cost_per_hour_uah: totalH > 0 ? Number(((totalCons * 58.9) / totalH).toFixed(2)) : 176.7,
+        daily_stats: [],
+      };
+    }
     if (path === '/notifications/feed') {
       return {
         unread_count: 1,

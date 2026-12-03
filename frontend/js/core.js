@@ -308,10 +308,12 @@ function isAdmin() {
 }
 
 function isOperator() {
+  if (window.DemoSandbox?.isActive?.()) return true;
   return currentUser && (isAdmin() || hasRole('operator'));
 }
 
 function isViewerOnly() {
+  if (window.DemoSandbox?.isActive?.()) return false;
   return currentUser && hasRole('viewer') && !hasRole('operator') && !hasRole('admin') && !currentUser.is_superadmin;
 }
 
