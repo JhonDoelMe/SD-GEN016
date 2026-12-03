@@ -4,14 +4,14 @@
 
 # SERVICE DESK ДЛЯ ЕКСПЛУАТАЦІЇ БЕНЗИНОВИХ ТА ДИЗЕЛЬНИХ ГЕНЕРАТОРІВ (SD-GEN016)
 
-[![Release](https://img.shields.io/badge/Release-v6.4.0-blue.svg)](https://github.com/JhonDoelMe/SD-GEN016/releases)
+[![Release](https://img.shields.io/badge/Release-v6.4.5-blue.svg)](https://github.com/JhonDoelMe/SD-GEN016/releases)
 [![Python](https://img.shields.io/badge/Python-3.14-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
 [![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0+-red.svg)](https://www.sqlalchemy.org/)
-[![Tests](https://img.shields.io/badge/Tests-262%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-270%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
 [![Auth](https://img.shields.io/badge/Auth-Telegram%20Bot%20%2B%20Google%20OAuth%202.0%20PKCE-229ED9.svg)]()
 [![Email](https://img.shields.io/badge/Email-SMTP%20Failover%20%2B%20RFC%208058%20Unsubscribe-blue.svg)]()
-[![PWA](https://img.shields.io/badge/PWA-v6.4.0%20(Offline%20IndexedDB)-purple.svg)]()
+[![PWA](https://img.shields.io/badge/PWA-v6.4.5%20(Offline%20IndexedDB)-purple.svg)]()
 [![Android APK](https://img.shields.io/badge/Android%20APK-WorkManager%20%2B%20SQLite%20%2B%20Web--OTA%20%2B%20FCM-3DDC84.svg)]()
 [![Config](https://img.shields.io/badge/Setup-Zero--.env%20CMS%20Wizard%20%2B%20Fernet%20DB-orange.svg)]()
 [![Web Push](https://img.shields.io/badge/Push-VAPID%20Web%20%2B%20FCM%20v1-blue.svg)]()
@@ -28,11 +28,14 @@
 
 ## ⚡ Ключові можливості системи
 
-### 1. Головна панель оператора (Dashboard)
+### 1. Головна панель оператора (Dashboard) та інтерактивний Демо-режим
 - Великі кнопки **«ЗАПУСТИТИ»** / **«ЗУПИНИТИ»** із сенсорною оптимізацією для роботи біля генератора на смартфоні однією рукою (Touch Target min 48px).
+- **Чистий 2-плитковий Dashboard (`v6.4.4`)**: інтерактивні плитки **«Бак генератора»** (тап → *Заправити бак*) та **«Склад ПММ»** (тап → *Прийняти паливо*) із розумними кутовими `+` бейджами (синій у нормі; червоний пульсуючий, коли в баку **< 2 год** або на складі **< 10 год** роботи), клікабельний компактний чіп мотогодин `⏱` поруч зі статусом та динамічний банер наближення ТО (`≤ 25 год`).
 - Моніторинг фактичного стану обладнання в реальному часі: *Зупинено, Працює, Потребує ТО, Несправний, Заблоковано*.
 - Точний секундомір робочого циклу з автоматичним підрахунком орієнтовної витрати палива та накопичувальних мотогодин.
 - **Офлайн-журнал та ретроспективне внесення**: можливість фіксації сесії роботи (`POST /api/v1/generator/manual-run`), якщо під час аварії був відсутній зв'язок або інтернет, з обов'язковою фіксацією причини в незмінному аудиті.
+- **Ізольований інтерактивний Демо-режим (`🧪 ДЕМО`, `v6.4.1–v6.4.3`)**: Zero-Trust пісочниця в пам'яті браузера для нових користувачів в очікуванні прив'язки (`pending viewer`) — дозволяє потренуватися запускати генератор, заправляти бак, приймати паливо, фіксувати ТО та несправності без жодного запису в БД, із 60-секундним нагадуванням та адмін-перемикачем `allow_demo_mode_for_pending`.
+- **Кнопковий Telegram-бот (`@sdgen_bot`, `v6.3.0–v6.4.5`) та Google OAuth 2.0 PKCE (`S256`)**: безшовний вхід без пароля, оперативне керування генератором і поломками прямо з Telegram, добровільні Telegram-сповіщення (з урахуванням **🌙 Тихого режиму**), кнопка **`📲 Скачати APK`** (`/ota/download/latest.apk`) та розумний перехід **`⚡ Відкрити SD-GEN016`** (`/api/v1/auth/open-app` — APK на Android або сайт на ПК/iOS).
 
 ### 2. Багатооб'єктність, зведення «🏢 Об'єкти мережі» та жорстка ізоляція (Multi-site Architecture)
 - **Мульти-об'єктне зведення «🏢 Об'єкти мережі» (`v5.9.0`)**: окремий пункт меню для керівника (`Admin`, `SuperAdmin`, `Viewer` або користувачів із кількома об'єктами) — агреговані лічильники (`GET /api/v1/facilities/overview`), статус генераторів, мотогодини, залишки палива в баку/складі/каністрах, наближення до ТО, дефекти, тривоги та погодні попередження УкрГМЦ із переходом в 1 клік.
@@ -278,7 +281,7 @@ uvicorn backend.app.main:app --reload --port 8000
 
 ## 🧪 Тестування
 
-Для запуску повного набору тестів бекенду та OTA-сервісу (`238` автотестів):
+Для запуску повного набору тестів бекенду та OTA-сервісу (`270` автотестів):
 
 ```bash
 python -m pytest backend/tests ota-server/tests -q
@@ -290,28 +293,23 @@ python -m pytest backend/tests ota-server/tests -q
 
 Повний комплект документації доступний у директорії [`docs/`](docs/) та історії релізів ([`CHANGELOG.md`](CHANGELOG.md)):
 - 📘 **[`docs/USER_AND_ADMIN_MANUAL.md`](docs/USER_AND_ADMIN_MANUAL.md) — Повний посібник із початкового налаштування системи та щоденного користування (для адміністраторів та операторів)**;
-- [`CHANGELOG.md`](CHANGELOG.md) — Повна історія релізів проєкту (включно з `v5.8.0–v5.9.1`: Web-OTA, індивідуальний інтервал ТО, УкрГМЦ MeteoAlarm + Push, «Об'єкти мережі» та вартість мотогодини);
+- [`CHANGELOG.md`](CHANGELOG.md) — Повна історія релізів проєкту до **`v6.4.5`** (Telegram-бот `@sdgen_bot` з `📲 Скачати APK` та розумним переходом в APK, Google OAuth 2.0 PKCE `S256`, інтерактивний Демо-режим, чистий 2-плитковий Dashboard із розумними `+` бейджами, Тихий режим, безключова погода Open-Meteo/Yr.no, фото чеків, Web-OTA та Zero-`.env`);
+- [`RELEASE_NOTES_v6.4.5.md`](RELEASE_NOTES_v6.4.5.md) — **Консолідований реліз v6.1.0–v6.4.5: чистий 2-плитковий Dashboard (`< 2 год` / `< 10 год`), ізольований Демо-режим, функціональний Telegram-бот (`📲 Скачати APK` + `/api/v1/auth/open-app`), Google OAuth 2.0 PKCE, Тихий режим, безключова погода, фото чеків та оновлення політик**;
+- [`RELEASE_NOTES_v6.0.0.md`](RELEASE_NOTES_v6.0.0.md) — **Реліз v6.0.0: чесні рівні повітряних тривог, експорт звіту в PDF (A4 Landscape), спрощена зупинка при дефіциті пального, динамічні черги YASNO та живий резерв цін WOG/OKKO**;
 - [`RELEASE_NOTES_v5.7.25.md`](RELEASE_NOTES_v5.7.25.md) — **Консолідований реліз v5.7.16–v5.7.25: CMS-конфігурація без `.env`, Web Setup Wizard (`/setup`), шифрування секретів `Fernet`, Android `WorkManager` + SQLite офлайн-черга та нативні завантаження `MediaStore`/SAF**;
-- [`RELEASE_NOTES_v5.7.8.md`](RELEASE_NOTES_v5.7.8.md) — **Реліз v5.7.5–v5.7.8: навігація кнопкою «Назад» на Android, виправлення OTA-ініціалізації й допуску повної заправки 60 л (`0.050 л`), SystemBars IME, фірмові іконки Android, посилення production-безпеки та 208 автотестів**;
-- [`RELEASE_NOTES_v5.7.4.md`](RELEASE_NOTES_v5.7.4.md) — **Консолідований реліз v5.5.0–v5.7.4: Offline IndexedDB черга, Режим вимірювання витрат, Модульний Service Desk UI, Профілі/Аватари, Android APK/OTA/FCM Push, Центр сповіщень (🔔), Фірмові Email + 1-click відписка, Повна українізація аудиту та актуалізація всієї документації (v5.7.4)**;
-- [`RELEASE_NOTES_v5.4.0.md`](RELEASE_NOTES_v5.4.0.md) — **WebPush сповіщення тривог/відбоїв, Live Browser Watcher, 5-денний прогноз, готовність палива YASNO, оптимізація продуктивності та актуалізація політик (v5.4.0)**;
-- [`RELEASE_NOTES_v5.0.0.md`](RELEASE_NOTES_v5.0.0.md) — **Повітряна безпека, метеорологічна телеметрія, таймер охолодження 60с, уніфікований склад ПММ та мобільна довершеність (v5.0.0)**;
-- [`RELEASE_NOTES_v4.7.0.md`](RELEASE_NOTES_v4.7.0.md) — **Транзакційне зміцнення обліку пального та генераторів, крос-модульний аудит, мультигенераторні звіти та 159 тестів (v4.7.0)**;
-- [`RELEASE_NOTES_v4.6.0.md`](RELEASE_NOTES_v4.6.0.md) — **Комплексний аудит безпеки Docker, мережі АЗС WOG/OKKO, RPO/RTO регламент та надійність бекапів (v4.6.0)**;
-- [`RELEASE_NOTES_v4.5.3.md`](RELEASE_NOTES_v4.5.3.md) — Графіки відключень YASNO, окремий експорт аудиту (v4.5.3);
-- [`RELEASE_NOTES_v4.5.1.md`](RELEASE_NOTES_v4.5.1.md) — **Спеціальний реліз безпеки та цілісності даних (v4.5.1)**;
-- [`RELEASE_NOTES_v4.5.0.md`](RELEASE_NOTES_v4.5.0.md) — Примітки до релізу версії 4.5.0;
-- [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) — Повний довідник усіх ендпоінтів REST API (включно з Measurement, Offline Idempotency, FCM, Avatars, Email Unsubscribe, OTA);
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Архітектура, модульний фронтенд (`views/` + `js/` + `css/`), Capacitor APK, OTA-сервер, БД (`001–014`);
-- [`docs/BACKUP_AND_RESTORE.md`](docs/BACKUP_AND_RESTORE.md) — Регламент резервного копіювання та захист від атак на архіви;
-- [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md) — Бізнес-правила, лічильники, заміри «від повного до повного», ТО та інваріанти;
+- [`RELEASE_NOTES_v5.7.8.md`](RELEASE_NOTES_v5.7.8.md) — **Реліз v5.7.5–v5.7.8: навігація кнопкою «Назад» на Android, виправлення OTA-ініціалізації й допуску повної заправки 60 л (`0.050 л`), SystemBars IME, фірмові іконки Android та посилення production-безпеки**;
+- [`RELEASE_NOTES_v5.7.4.md`](RELEASE_NOTES_v5.7.4.md) — **Консолідований реліз v5.5.0–v5.7.4: Offline IndexedDB черга, Режим вимірювання витрат, Модульний Service Desk UI, Профілі/Аватари, Android APK/OTA/FCM Push, Центр сповіщень (🔔) та Фірмові Email + 1-click відписка**;
+- [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) — Повний довідник усіх ендпоінтів REST API (включно з Telegram Bot, Google OAuth 2.0 PKCE, `/auth/open-app`, `/auth/return-app`, User Analytics, Quiet Mode, Receipt Photos, Measurement, Offline Idempotency, FCM та OTA);
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Архітектура, модульний фронтенд (`views/` + `js/` + `css/` + `demo-mode.js`), Telegram-бот, Google OAuth, Capacitor APK, OTA-сервер та БД (`001–018`);
+- [`docs/BACKUP_AND_RESTORE.md`](docs/BACKUP_AND_RESTORE.md) — Регламент резервного копіювання (`001–018` міграцій, фото чеків, аватарів, зашифрованих ключів) та захист від атак на архіви;
+- [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md) — Бізнес-правила, лічильники, пороги `< 2 год` / `< 10 год`, Демо-режим (Zero-Trust), заміри «від повного до повного», ТО та інваріанти;
 - [`docs/CANISTER_FUEL_ARCHITECTURE.md`](docs/CANISTER_FUEL_ARCHITECTURE.md) — Архітектурна специфікація обліку пулів каністр і резерву;
-- [`docs/DATA_GOVERNANCE_AND_AUDIT.md`](docs/DATA_GOVERNANCE_AND_AUDIT.md) — Управління даними, інвентаризації, українізований незмінний аудит та офлайн-ідемпотентність;
-- [`docs/DEPLOYMENT_VPS.md`](docs/DEPLOYMENT_VPS.md) — Інструкція з розгортання на VPS, Nginx, Firebase FCM та OTA-сервісу;
-- [`docs/ENV_VARS.md`](docs/ENV_VARS.md) — Довідник статичних та динамічних змінних середовища;
+- [`docs/DATA_GOVERNANCE_AND_AUDIT.md`](docs/DATA_GOVERNANCE_AND_AUDIT.md) — Управління даними, інвентаризації, українізований незмінний аудит, персональна аналітика та офлайн-ідемпотентність;
+- [`docs/DEPLOYMENT_VPS.md`](docs/DEPLOYMENT_VPS.md) — Інструкція з розгортання на VPS, Nginx, CLI-оновлювач `update.py`, Firebase FCM, Telegram Webhook, Google OAuth та OTA-сервіс;
+- [`docs/ENV_VARS.md`](docs/ENV_VARS.md) — Довідник статичних та динамічних змінних середовища (включно з `Fernet`-ключами Telegram/Google та прапорцями безпеки);
 - [`docs/OPERATIONAL_SAFETY_POLICY.md`](docs/OPERATIONAL_SAFETY_POLICY.md) — Політика безпеки праці та пожежної безпеки;
-- [`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md) — Політика конфіденційності (GDPR);
-- [`docs/RBAC_PERMISSIONS.md`](docs/RBAC_PERMISSIONS.md) — Система ролей та матриця 25 дозволів;
+- [`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md) — Політика конфіденційності (GDPR, Google API Limited Use, Telegram Bot, Демо-режим);
+- [`docs/RBAC_PERMISSIONS.md`](docs/RBAC_PERMISSIONS.md) — Система ролей, матриця 25 дозволів, RBAC Telegram-бота та ізоляція Демо-режиму;
 - [`docs/SLA_AND_SUPPORT.md`](docs/SLA_AND_SUPPORT.md) — Рівні обслуговування (SLA), підтримка та OTA-оновлення;
 - [`docs/TERMS_OF_SERVICE.md`](docs/TERMS_OF_SERVICE.md) — Умови надання послуг.
 

@@ -1,7 +1,7 @@
 # Документація REST API (/api/v1 та /ota/)
 
-**Версія API:** 6.4.0 (Google OAuth 2.0 PKCE S256, Telegram Bot Auth & Control, Per-User Activity Analytics, Quiet Mode, Open-Meteo/Yr.no Weather & Fuel Receipt Photos)  
-**Дата набрання чинності:** 30 листопада 2026 року  
+**Версія API:** 6.4.5 (Google OAuth 2.0 PKCE S256, Telegram Bot Auth/Control/APK & Smart Open-App, Interactive Demo Mode, Per-User Activity Analytics, Quiet Mode, Open-Meteo/Yr.no Weather & Fuel Receipt Photos)  
+**Дата набрання чинності:** 3 грудня 2026 року  
 
 Усі маршрути API згруповані за доменними модулями та захищені за допомогою JWT Bearer токенів або HTTP-only Cookie.
 Інтерактивна документація OpenAPI/Swagger доступна за адресою: `http://localhost:8000/docs` (або `http://localhost:8000/redoc`) у режимах розробки/тестування; у бойовому оточенні (`APP_ENV=production`) `/docs`, `/redoc` та `/openapi.json` вимкнені з міркувань безпеки (`v5.7.5`).
@@ -89,11 +89,12 @@
 
 ### `POST /api/v1/auth/reset-password`
 
-### Зовнішня авторизація (Telegram Bot та Google OAuth 2.0 / OIDC, v6.3–v6.4)
-- `GET /api/v1/auth/providers` — публічний статус доступних провайдерів (`telegram_enabled`, `telegram_bot_username`, `google_enabled`).
+### Зовнішня авторизація (Telegram Bot та Google OAuth 2.0 / OIDC, v6.3–v6.4.5)
+- `GET /api/v1/auth/providers` — публічний статус доступних провайдерів (`telegram_enabled`, `telegram_bot_username`, `google_enabled`, `allow_demo_mode_for_pending`).
 - `POST /api/v1/auth/telegram/start` (`?client=apk`) та `GET /api/v1/auth/telegram/poll` — старт та опитування одноразової сесії Telegram Deep-Link (IP rate-limit: `15/хв` на `/start`, `120/хв` на `/poll`).
 - `POST /api/v1/auth/google/start` (`?client=apk`), `GET /api/v1/auth/google/callback`, `GET /api/v1/auth/google/poll` — Google OAuth 2.0 / OIDC з **PKCE (`S256`)** та розумним поверненням (сайт → сайт, APK → Android Intent `ua.pp.sdgen.app`).
 - `GET /api/v1/auth/return-app` — проміжна HTTPS-сторінка повернення з Telegram/браузера назад у запущений Android APK.
+- `GET /api/v1/auth/open-app` — розумний перехід із Telegram-бота: на Android запускає встановлений APK (`ua.pp.sdgen.app`) через Android `intent://` із fallback на сайт, а на Desktop/iOS виконує миттєвий HTTP `302` редирект на веб-версію.
 - `POST /api/v1/auth/me/telegram/link-start`, `GET /api/v1/auth/me/telegram/link-poll`, `DELETE /api/v1/auth/me/telegram` — самостійна прив'язка/відв'язка Telegram у профілі.
 - `POST /api/v1/auth/me/google/link-start`, `GET /api/v1/auth/me/google/link-poll`, `DELETE /api/v1/auth/me/google` — самостійна прив'язка/відв'язка Google у профілі.
 - `POST /api/v1/telegram/webhook` — приймає оновлення від Telegram Bot API з перевіркою `X-Telegram-Bot-Api-Secret-Token` (`hmac.compare_digest`).

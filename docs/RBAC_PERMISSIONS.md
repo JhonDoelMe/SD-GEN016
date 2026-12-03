@@ -1,8 +1,8 @@
 # Система ролей та дозволів (RBAC)
 **SD-GEN016: Role-Based Access Control Specification**
 
-**Версія документа:** 6.0.0 (Multi-site Scoped RBAC, Operational PDF Export, Test Runs Management, Network Overview, Measurement Mode, Canister Pools, User Avatars & Offline Idempotency — 25 дозволів)  
-**Дата набрання чинності:** 28 листопада 2026 року  
+**Версія документа:** 6.4.5 (Multi-site Scoped RBAC, Telegram Bot RBAC `generator:operate` / `faults:create`, Zero-Trust Demo Mode for Pending Viewers, Per-User Activity Analytics, Operational PDF Export, Test Runs & Measurement Mode — 25 дозволів)  
+**Дата набрання чинності:** 3 грудня 2026 року  
 **Розробник комплексу:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 
 У системі SD-GEN016 реалізовано сувору, багаторівневу модель керування доступом на основі ролей та дозволів (Role-Based Access Control). Усі операції перевіряються на рівні серверних залежностей FastAPI (`require_permission`, `verify_facility_access`, `verify_generator_facility_access`), унеможливлюючи несанкціонований доступ навіть за умови прямої маніпуляції API-запитами.

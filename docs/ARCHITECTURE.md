@@ -1,7 +1,7 @@
 # Архітектура системи: Service Desk Генератора (SD-GEN016)
 
-**Версія архітектури:** 6.0.0 (Operational PDF Reports, Transparent Air Alerts, Live Fuel Deficit/Avg Analytics, Dynamic YASNO, WOG/OKKO Minfin Fallback, Web-OTA & Zero-`.env` CMS Bootstrap)  
-**Дата оновлення:** 28 листопада 2026 року  
+**Версія архітектури:** 6.4.5 (Clean 2-Tile Dashboard, Zero-Trust Demo Sandbox, Telegram Bot `@sdgen_bot` + Smart APK Launcher, Google OAuth 2.0 PKCE `S256`, Quiet Mode, Keyless Weather, Receipt Photos, Migrations `001–018`, Web-OTA & Zero-`.env` CMS Bootstrap)  
+**Дата оновлення:** 3 грудня 2026 року  
 **Розробник комплексу:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 
 ---

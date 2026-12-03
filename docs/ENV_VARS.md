@@ -1,9 +1,9 @@
 # Змінні середовища та Конфігурація (Environment Variables & Zero-`.env`)
 
-**Версія документа:** 5.7.25 (Zero-`.env` CMS Bootstrap, Encrypted DB Settings `Fernet enc:v1:` & Web Setup Wizard)  
-**Дата набрання чинності:** 16 листопада 2026 року
+**Версія документа:** 6.4.5 (Zero-`.env` CMS Bootstrap, Encrypted DB Settings `Fernet enc:v1:`, Telegram/Google OAuth & Demo Mode Flags)  
+**Дата набрання чинності:** 3 грудня 2026 року
 
-Конфігурація системи **SD-GEN016 v5.7.25** побудована за трирівневою CMS-моделлю без обов'язкової залежності від ручного редагування `.env`:
+Конфігурація системи **SD-GEN016 v6.4.5** побудована за трирівневою CMS-моделлю без обов'язкової залежності від ручного редагування `.env`:
 1. **Рівень 1 — Зашифрована база даних (`system_settings`):** домен (`PRIMARY_DOMAIN`), `ALLOWED_HOSTS`, `CORS_ORIGINS`, JWT TTL, ліміти входу, API-ключі інтеграцій (`OpenWeatherMap`, `alerts.in.ua`, `UkraineAlarm`), JSON сервісного акаунту Firebase та бізнес-регламенти. Секретні поля шифруються симетрично (`Fernet enc:v1:`) і керуються через вкладку **«Адміністрування → 🖥️ Сервер та Інтеграції»** (`SuperAdmin Only`).
 2. **Рівень 2 — Bootstrap-конфігурація (`data/instance.config.json`, `0o600`):** автогенерований криптографічний `app_secret_key`, рядок `database_url`, `app_env` та прапорець `setup_completed`, створений під час проходження **Web Setup Wizard (`/setup`)** або міграції через панель адміністратора.
 3. **Рівень 3 — Змінні середовища / `.env` (Опційний резерв або Docker Compose):** використовуються як fallback (якщо параметр ще не заданий у БД), або як мінімальний набір інфраструктурних змінних для Docker Compose (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `PRIMARY_DOMAIN` для Nginx). При чистій інсталяції без Docker файл `.env` не потрібен узагалі.
@@ -75,6 +75,7 @@
 - **`telegram_bot_token` (Fernet `enc:v1:`), `telegram_bot_username`, `telegram_webhook_secret` (Fernet `enc:v1:`), `telegram_auth_enabled`**: Параметри сучасного кнопкового Telegram-бота (`@sdgen_bot`) для входу, керування та добровільних сповіщень.
 - **`google_client_id`, `google_client_secret` (Fernet `enc:v1:`), `google_auth_enabled`**: Параметри Google OAuth 2.0 / OIDC (з PKCE S256) для входу на Web, PWA та Android APK.
 - **`allow_external_self_registration`**: Глобальний тумблер безпеки (`True/False`) — дозволяє або повністю блокує самореєстрацію нових користувачів через Telegram / Google (залишаючи вхід лише вже прив'язаним співробітникам).
+- **`allow_demo_mode_for_pending`**: Прапорець (`True/False`, за замовчуванням `True`) — дозволяє новим користувачам у статусі очікування прив'язки (`pending viewer`) запускати ізольований інтерактивний Демо-режим у пам'яті браузера без записів у БД.
 
 ---
 
