@@ -76,6 +76,16 @@ def _public_app_url() -> str:
     return f"https://{dom}"
 
 
+def _smart_open_app_url() -> str:
+    """Розумне посилання: на Android відкриває встановлений APK, інакше веб-сайт."""
+    return f"{_public_app_url()}/api/v1/auth/open-app"
+
+
+def _latest_apk_download_url() -> str:
+    """Пряме посилання на останню версію Android APK з OTA-сервера."""
+    return f"{_public_app_url()}/ota/download/latest.apk"
+
+
 async def telegram_api_call(
     method: str,
     payload: Optional[Dict[str, Any]] = None,
@@ -293,7 +303,8 @@ async def _get_accessible_generators(db: AsyncSession, user: User) -> List[Gener
 
 
 def _build_main_menu_payload(user: Optional[User]) -> Tuple[str, Dict[str, Any]]:
-    app_url = _public_app_url()
+    open_url = _smart_open_app_url()
+    apk_url = _latest_apk_download_url()
     if not user:
         text = (
             "⚡ <b>SD-GEN016 — Service Desk Генератора</b>\n\n"
@@ -302,7 +313,8 @@ def _build_main_menu_payload(user: Optional[User]) -> Tuple[str, Dict[str, Any]]
         )
         kb = {
             "inline_keyboard": [
-                [{"text": "⚡ Відкрити SD-GEN016", "url": app_url}],
+                [{"text": "⚡ Відкрити SD-GEN016", "url": open_url}],
+                [{"text": "📲 Скачати APK", "url": apk_url}],
             ]
         }
         return text, kb
@@ -317,8 +329,9 @@ def _build_main_menu_payload(user: Optional[User]) -> Tuple[str, Dict[str, Any]]
         )
         kb = {
             "inline_keyboard": [
-                [{"text": "⚡ Відкрити SD-GEN016", "url": app_url}],
+                [{"text": "⚡ Відкрити SD-GEN016", "url": open_url}],
                 [{"text": "🔄 Перевірити статус доступу", "callback_data": "menu"}],
+                [{"text": "📲 Скачати APK", "url": apk_url}],
             ]
         }
         return text, kb
@@ -330,7 +343,7 @@ def _build_main_menu_payload(user: Optional[User]) -> Tuple[str, Dict[str, Any]]
         "Оберіть дію кнопкою нижче:"
     )
     rows: List[List[Dict[str, Any]]] = [
-        [{"text": "⚡ Відкрити SD-GEN016", "url": app_url}],
+        [{"text": "⚡ Відкрити SD-GEN016", "url": open_url}],
     ]
     can_operate = _user_has_permission(user, "generator:operate")
     can_fault = _user_has_permission(user, "faults:create")
@@ -348,6 +361,7 @@ def _build_main_menu_payload(user: Optional[User]) -> Tuple[str, Dict[str, Any]]
     ])
     rows.append([
         {"text": "👤 Мій профіль", "callback_data": "my_profile"},
+        {"text": "📲 Скачати APK", "url": apk_url},
     ])
     kb = {"inline_keyboard": rows}
     return text, kb
@@ -382,7 +396,7 @@ def _render_profile_payload(user: User) -> Tuple[str, Dict[str, Any]]:
         "inline_keyboard": [
             [{"text": "🔕 Вимкнути сповіщення в бот" if tg_notif else "🔔 Увімкнути сповіщення в бот", "callback_data": "toggle_tg_notif"}],
             [{"text": "☀️ Вимкнути тихий режим" if quiet_on else "🌙 Увімкнути тихий режим", "callback_data": "toggle_quiet_mode"}],
-            [{"text": "🏠 Меню", "callback_data": "menu"}, {"text": "⚡ Відкрити", "url": _public_app_url()}],
+            [{"text": "🏠 Меню", "callback_data": "menu"}, {"text": "⚡ Відкрити", "url": _smart_open_app_url()}],
         ]
     }
     return text, kb
@@ -594,7 +608,7 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
                             "chat_id": chat_id,
                             "message_id": msg_id,
                             "text": "⏱️ Термін дії цього запиту вичерпано. Спробуйте ще раз у SD-GEN016.",
-                            "reply_markup": {"inline_keyboard": [[{"text": "⚡ Відкрити SD-GEN016", "url": _public_app_url()}]]},
+                            "reply_markup": {"inline_keyboard": [[{"text": "⚡ Відкрити SD-GEN016", "url": _smart_open_app_url()}]]},
                         },
                     )
                 return {"ok": True}
@@ -988,7 +1002,7 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
                         {"text": "🔄 Оновити", "callback_data": "gen_status"},
                         {"text": "⛽ Паливо", "callback_data": "fuel_status"},
                     ],
-                    [{"text": "🏠 Меню", "callback_data": "menu"}, {"text": "⚡ Відкрити", "url": _public_app_url()}],
+                    [{"text": "🏠 Меню", "callback_data": "menu"}, {"text": "⚡ Відкрити", "url": _smart_open_app_url()}],
                 ]
             }
             await _edit_or_send(txt, kb)
@@ -1002,7 +1016,7 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
                         {"text": "🔄 Оновити", "callback_data": "fuel_status"},
                         {"text": "📊 Генератори", "callback_data": "gen_status"},
                     ],
-                    [{"text": "🏠 Меню", "callback_data": "menu"}, {"text": "⚡ Відкрити", "url": _public_app_url()}],
+                    [{"text": "🏠 Меню", "callback_data": "menu"}, {"text": "⚡ Відкрити", "url": _smart_open_app_url()}],
                 ]
             }
             await _edit_or_send(txt, kb)
@@ -1044,7 +1058,7 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
                     await send_telegram_dm(
                         chat_id,
                         "⏱️ Посилання для входу вже недійсне або застаріло.\nПоверніться в SD-GEN016 та натисніть кнопку входу ще раз.",
-                        reply_markup={"inline_keyboard": [[{"text": "⚡ Відкрити SD-GEN016", "url": _public_app_url()}]]},
+                        reply_markup={"inline_keyboard": [[{"text": "⚡ Відкрити SD-GEN016", "url": _smart_open_app_url()}]]},
                     )
                     return {"ok": True}
 

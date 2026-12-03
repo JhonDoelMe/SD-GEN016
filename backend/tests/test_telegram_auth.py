@@ -140,3 +140,35 @@ async def test_telegram_login_variant_b_and_admin_linking(
     # Verify toggle_tg_notif flipped telegram_notifications_enabled to True
     me_after = (await client.get("/api/v1/auth/me", headers=operator_auth)).json()
     assert me_after["telegram_notifications_enabled"] is True
+
+
+@pytest.mark.asyncio
+async def test_smart_open_app_and_apk_download_menu(client):
+    """Перевіряє /api/v1/auth/open-app (Android Intent vs Desktop 302) та кнопку «Скачати APK» у меню бота."""
+    from backend.app.services.telegram_service import _build_main_menu_payload
+
+    # 1. Desktop UA -> immediate 302 redirect to web app
+    res_desktop = await client.get(
+        "/api/v1/auth/open-app",
+        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0"},
+        follow_redirects=False,
+    )
+    assert res_desktop.status_code == 302
+    assert res_desktop.headers["location"].startswith("https://")
+
+    # 2. Android UA -> HTML with Android Intent + browser_fallback_url
+    res_android = await client.get(
+        "/api/v1/auth/open-app",
+        headers={"User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0"},
+        follow_redirects=False,
+    )
+    assert res_android.status_code == 200
+    assert "intent://open#Intent;package=ua.pp.sdgen.app;" in res_android.text
+    assert "S.browser_fallback_url=" in res_android.text
+
+    # 3. Bot menu includes smart open-app link and direct latest APK download button
+    _, kb = _build_main_menu_payload(None)
+    flat_buttons = [btn for row in kb["inline_keyboard"] for btn in row]
+    urls = {btn["text"]: btn.get("url") for btn in flat_buttons}
+    assert urls["⚡ Відкрити SD-GEN016"].endswith("/api/v1/auth/open-app")
+    assert urls["📲 Скачати APK"].endswith("/ota/download/latest.apk")

@@ -997,6 +997,97 @@ async def return_to_android_app():
     )
 
 
+@router.get("/open-app", include_in_schema=False)
+async def smart_open_app(request: Request):
+    """
+    Розумний перехід із Telegram-бота:
+    - Desktop / iOS: миттєвий HTTP 302 редирект на веб-сайт.
+    - Android: спроба прямого запуску встановленого APK (ua.pp.sdgen.app) через Android Intent
+      з автоматичним fallback на веб-сайт, якщо додаток не встановлено.
+    """
+    from urllib.parse import quote
+    from fastapi.responses import HTMLResponse, RedirectResponse
+    from backend.app.services.settings_service import get_effective_primary_domain
+
+    dom = (get_effective_primary_domain() or "sdgen.pp.ua").strip()
+    if dom.startswith("http://") or dom.startswith("https://"):
+        public_url = dom.rstrip("/") + "/"
+    else:
+        public_url = f"https://{dom}/"
+
+    ua = (request.headers.get("user-agent") or "").lower()
+    if "android" not in ua:
+        return RedirectResponse(url=public_url, status_code=302)
+
+    fallback_encoded = quote(public_url, safe="")
+    intent_uri = (
+        "intent://open#Intent;"
+        "package=ua.pp.sdgen.app;"
+        "action=android.intent.action.MAIN;"
+        "category=android.intent.category.LAUNCHER;"
+        f"S.browser_fallback_url={fallback_encoded};end"
+    )
+    html_body = f"""<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SD-GEN016 — Відкриття...</title>
+  <style>
+    :root {{ color-scheme: dark light; }}
+    body {{
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a; color: #f8fafc; padding: 20px; box-sizing: border-box;
+    }}
+    .card {{
+      max-width: 380px; width: 100%; background: #1e293b; border: 1px solid rgba(148,163,184,0.22);
+      border-radius: 16px; padding: 26px 22px; text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    }}
+    .icon {{ font-size: 42px; line-height: 1; margin-bottom: 12px; }}
+    h1 {{ margin: 0 0 8px; font-size: 19px; color: #38bdf8; }}
+    p {{ margin: 0 0 20px; font-size: 13.5px; line-height: 1.45; color: #cbd5e1; }}
+    a.btn {{
+      display: block; padding: 11px 18px; border-radius: 10px; text-decoration: none;
+      font-weight: 600; font-size: 14px; background: #2563eb; color: #fff; margin-bottom: 10px;
+    }}
+    a.btn-sec {{
+      display: block; padding: 10px 18px; border-radius: 10px; text-decoration: none;
+      font-weight: 600; font-size: 13.5px; background: rgba(148,163,184,0.14); color: #e2e8f0;
+    }}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">⚡</div>
+    <h1>Відкриваємо SD-GEN016...</h1>
+    <p>Якщо встановлено Android-додаток — він відкриється автоматично, інакше перейдемо на веб-версію.</p>
+    <a class="btn" href="{intent_uri}">📱 Відкрити в додатку</a>
+    <a class="btn-sec" href="{public_url}">🌐 Відкрити веб-версію</a>
+  </div>
+  <script>
+    (function () {{
+      var appOpened = false;
+      function markOpened() {{ appOpened = true; }}
+      document.addEventListener("visibilitychange", function () {{
+        if (document.hidden) markOpened();
+      }});
+      window.addEventListener("pagehide", markOpened);
+      window.addEventListener("blur", markOpened);
+      try {{ window.location.replace({intent_uri!r}); }} catch (e) {{}}
+      setTimeout(function () {{
+        if (!appOpened && !document.hidden) {{
+          window.location.replace({public_url!r});
+        }}
+      }}, 1300);
+    }})();
+  </script>
+</body>
+</html>"""
+    return HTMLResponse(html_body, status_code=200)
+
+
 @router.post("/google/start")
 async def start_google_login(
     request: Request,
