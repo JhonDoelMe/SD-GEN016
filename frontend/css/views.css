@@ -132,9 +132,13 @@
   .metrics-grid {
     grid-template-columns: repeat(4, 1fr);
   }
+  .metrics-grid.metrics-grid-2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .metric-card {
+  position: relative;
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 0.85rem;
@@ -143,6 +147,111 @@
   flex-direction: column;
   justify-content: space-between;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.metric-card-interactive {
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.metric-card-interactive:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  box-shadow: 0 4px 16px rgba(56, 189, 248, 0.14);
+  transform: translateY(-1px);
+}
+.metric-card-interactive:active {
+  transform: scale(0.985);
+}
+.metric-card-interactive.metric-card-readonly {
+  cursor: default;
+}
+.metric-card-interactive.metric-card-readonly:hover {
+  border-color: var(--border-color);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  transform: none;
+}
+
+/* Corner "+" action badge with soft halo (blue normal, pulsing red when low hours) */
+.metric-plus-badge {
+  position: absolute;
+  top: 0.72rem;
+  right: 0.72rem;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.12rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.22), 0 2px 8px rgba(37, 99, 235, 0.35);
+  pointer-events: none;
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.metric-plus-badge.metric-plus-alert {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.28), 0 0 14px rgba(239, 68, 68, 0.6);
+  animation: metricPlusPulse 1.8s infinite ease-in-out;
+}
+
+@keyframes metricPlusPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.28), 0 0 10px rgba(239, 68, 68, 0.45);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(239, 68, 68, 0.14), 0 0 18px rgba(239, 68, 68, 0.75);
+    transform: scale(1.06);
+  }
+}
+
+/* Compact operating hours chip next to status badge */
+.gen-hours-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.26rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+.gen-hours-chip:hover {
+  border-color: var(--accent-cyan);
+  color: var(--text-primary);
+}
+
+/* Dynamic Maintenance Due Banner (shown only when <= 25h or overdue) */
+.maint-due-banner {
+  padding: 0.55rem 0.85rem;
+  border-radius: 0.6rem;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 0.65rem;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
+}
+.maint-due-banner.maint-overdue {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+}
+[data-theme="light"] .maint-due-banner {
+  color: #b45309;
+}
+[data-theme="light"] .maint-due-banner.maint-overdue {
+  color: #b91c1c;
 }
 
 .metric-label {
@@ -195,6 +304,9 @@
 @media (min-width: 768px) {
   .quick-actions {
     grid-template-columns: repeat(4, 1fr);
+  }
+  .quick-actions.quick-actions-2 {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
@@ -353,7 +465,7 @@
 
   .quick-actions-wrapper .quick-actions {
     margin-bottom: 0;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 0.65rem;
   }
 

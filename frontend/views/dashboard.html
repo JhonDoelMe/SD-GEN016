@@ -7,8 +7,16 @@
               <h2 id="genName" style="font-size: 1.3rem; margin-bottom: 0.25rem;">Завантаження генератора...</h2>
               <div id="genModel" style="color: var(--text-muted); font-size: 0.85rem;">Модель: - | Серійний: -</div>
             </div>
-            <div id="genStatusBadge" class="badge badge-stopped">ЗУПИНЕНО</div>
+            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+              <div id="genStatusBadge" class="badge badge-stopped">ЗУПИНЕНО</div>
+              <button type="button" id="genHoursChip" class="gen-hours-chip" onclick="switchTab('tab-maintenance')" title="Накопичувальні мотогодини (натисніть для переходу в ТО)">
+                ⏱ <span id="cardHours">0,0</span> год
+              </button>
+            </div>
           </div>
+
+          <!-- Dynamic Maintenance Due Banner (shown ONLY when <= 25h remaining or overdue) -->
+          <div id="genMaintDueBanner" class="maint-due-banner" style="display: none;" onclick="switchTab('tab-maintenance')"></div>
 
           <!-- Diesel Frost / Winter Fuel Notice (< 0°C, Diesel only) -->
           <div id="genDieselFrostBanner" class="diesel-frost-banner" style="display: none;"></div>
@@ -46,14 +54,10 @@
 
         <!-- Dashboard Hero Side: Metrics & Quick Actions -->
         <div class="dashboard-hero-side">
-          <!-- Key Metrics Grid -->
-          <div class="metrics-grid">
-            <div class="metric-card">
-              <div class="metric-label">Мотогодини</div>
-              <div class="metric-value"><span id="cardHours">0,0</span> <small style="font-size: 0.9rem;">год</small></div>
-              <div class="metric-sub">накопичувальні</div>
-            </div>
-            <div class="metric-card">
+          <!-- Key Metrics Grid (2 symmetric interactive cards: Tank + Fuel Stock) -->
+          <div class="metrics-grid metrics-grid-2">
+            <div class="metric-card metric-card-interactive" id="metricCardTank" onclick="onMetricTankClick()" role="button" tabindex="0" title="Натисніть, щоб заправити бак генератора">
+              <span id="tankPlusBadge" class="metric-plus-badge" aria-hidden="true">+</span>
               <div class="metric-label">Бак генератора</div>
               <div class="metric-value"><span id="cardTank">0.0</span> <small style="font-size: 0.9rem;">л</small></div>
               <div class="progress-bar">
@@ -62,30 +66,18 @@
               <div class="metric-sub" id="cardTankCapSub" style="margin-top: 0.35rem; font-size: 0.78rem;">з 25,0 л (0%)</div>
               <div class="metric-sub" id="cardTankDeficitWarn" style="display: none; margin-top: 0.25rem; font-size: 0.74rem; color: #f59e0b; font-weight: 600;"></div>
             </div>
-            <div class="metric-card">
+            <div class="metric-card metric-card-interactive" id="metricCardStock" onclick="onMetricStockClick()" role="button" tabindex="0" title="Натисніть, щоб прийняти паливо на склад">
+              <span id="stockPlusBadge" class="metric-plus-badge" aria-hidden="true">+</span>
               <div class="metric-label">Склад ПММ</div>
               <div class="metric-value"><span id="cardStock">0.0</span> <small style="font-size: 0.9rem;">л</small></div>
               <div class="metric-sub" id="cardStockSub">залишок палива</div>
             </div>
-            <div class="metric-card">
-              <div class="metric-label">До наступного ТО</div>
-              <div class="metric-value" id="cardMaintRem">0.0 <small style="font-size: 0.9rem;">год</small></div>
-              <div class="metric-sub" id="cardMaintSub">план: 300 год</div>
-            </div>
           </div>
 
-          <!-- Quick Operator Actions Grid (Section 26 & 27) -->
+          <!-- Quick Operator Actions Grid (1 clean row: Maintenance & Fault) -->
           <div class="quick-actions-wrapper">
             <h3 class="quick-actions-title">Швидкі дії оператора</h3>
-            <div class="quick-actions">
-              <button type="button" id="btnQuickTransfer" class="btn-action" onclick="openModal('modalTransfer')">
-                <span class="icon">⛽</span>
-                <span>Заправити бак</span>
-              </button>
-              <button type="button" id="btnQuickReceipt" class="btn-action" onclick="openModal('modalReceipt')">
-                <span class="icon">📥</span>
-                <span>+ Прийняти паливо</span>
-              </button>
+            <div class="quick-actions quick-actions-2">
               <button type="button" id="btnQuickMaint" class="btn-action" onclick="openModal('modalMaintenance')">
                 <span class="icon">🛠️</span>
                 <span>Зафіксувати ТО</span>

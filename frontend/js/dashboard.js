@@ -114,7 +114,60 @@ window.loadFuelSummary = async function () {
     if (typeof window.updateFuelAssessmentBlock === 'function') {
       window.updateFuelAssessmentBlock();
     }
+    if (typeof window.updateMetricPlusBadges === 'function') {
+      window.updateMetricPlusBadges();
+    }
   } catch (_) {}
+};
+
+window.onMetricTankClick = function () {
+  if (isViewerOnly() || !hasPermission('fuel:transfer')) return;
+  if (currentGenerator && String(currentGenerator.status || '').toUpperCase() === 'RUNNING') {
+    showToast('Зупиніть генератор перед заправкою бака (безпека праці)', 'warning');
+    return;
+  }
+  openModal('modalTransfer');
+};
+
+window.onMetricStockClick = function () {
+  if (isViewerOnly() || !hasPermission('fuel:receipt')) return;
+  openModal('modalReceipt');
+};
+
+window.updateMetricPlusBadges = function () {
+  const tankBadge = document.getElementById('tankPlusBadge');
+  const stockBadge = document.getElementById('stockPlusBadge');
+  const tankCard = document.getElementById('metricCardTank');
+  const stockCard = document.getElementById('metricCardStock');
+
+  const canTransfer = !isViewerOnly() && hasPermission('fuel:transfer');
+  const canReceipt = !isViewerOnly() && hasPermission('fuel:receipt');
+
+  const nomRate = Number(currentGenerator?.nominal_consumption_l_per_h || 0);
+  const factRate = Number(window._lastFuelSummary?.actual_avg_consumption_l_per_h || 0);
+  const rateLph = factRate > 0.1 ? factRate : (nomRate > 0.1 ? nomRate : 2.5);
+
+  const tankL = Number(currentGenerator?.fuel_tank_level_l ?? window._lastFuelSummary?.tank_balance_l ?? 0);
+  const stockL = Number(window._lastFuelSummary?.warehouse_balance_l ?? 0);
+
+  const tankHours = rateLph > 0 ? tankL / rateLph : 0;
+  const stockHours = rateLph > 0 ? stockL / rateLph : 0;
+
+  if (tankBadge) {
+    tankBadge.style.display = canTransfer ? 'inline-flex' : 'none';
+    tankBadge.classList.toggle('metric-plus-alert', canTransfer && Boolean(currentGenerator) && tankHours < 2.0);
+  }
+  if (tankCard) {
+    tankCard.classList.toggle('metric-card-readonly', !canTransfer);
+  }
+
+  if (stockBadge) {
+    stockBadge.style.display = canReceipt ? 'inline-flex' : 'none';
+    stockBadge.classList.toggle('metric-plus-alert', canReceipt && Boolean(window._lastFuelSummary) && stockHours < 10.0);
+  }
+  if (stockCard) {
+    stockCard.classList.toggle('metric-card-readonly', !canReceipt);
+  }
 };
 
 window.loadMaintenanceSummary = async function () {
@@ -161,6 +214,22 @@ window.loadMaintenanceSummary = async function () {
     const progressPct = Math.min(100, Math.max(0, Math.round((workedInCycle / m.interval_hours) * 100)));
     const prog = document.getElementById('maintProgress');
     if (prog) prog.style.width = `${progressPct}%`;
+
+    // Show dynamic maintenance reminder banner on Dashboard ONLY when <= 25h remaining or overdue
+    const maintBanner = document.getElementById('genMaintDueBanner');
+    if (maintBanner) {
+      if (m.is_overdue || m.hours_remaining <= 0) {
+        maintBanner.style.display = 'block';
+        maintBanner.classList.add('maint-overdue');
+        maintBanner.innerHTML = `🔧 <b>ПРОСТРОЧЕНО ПЛАНОВЕ ТО!</b> (план: ${formatHoursCounter(m.next_due_hours)}) — натисніть для переходу в ТО`;
+      } else if (m.is_due || m.hours_remaining <= 25) {
+        maintBanner.style.display = 'block';
+        maintBanner.classList.remove('maint-overdue');
+        maintBanner.innerHTML = `🔧 <b>Скоро планове ТО:</b> залишилось ${m.hours_remaining.toFixed(1).replace('.', ',')} год (план: ${formatHoursCounter(m.next_due_hours)})`;
+      } else {
+        maintBanner.style.display = 'none';
+      }
+    }
   } catch (_) {}
 };
 
@@ -251,7 +320,9 @@ async function loadGeneratorData() {
     document.getElementById('genName').innerText = currentGenerator.name;
     const ratedKw = Number(currentGenerator.rated_power_kw || 0).toFixed(1).replace(/\.0$/, '').replace('.', ',');
     document.getElementById('genModel').innerText = `Модель: ${currentGenerator.model} | Серійний: ${currentGenerator.serial_number} | Потужність: ${ratedKw} кВт`;
-    document.getElementById('cardHours').innerText = currentGenerator.current_operating_hours.toFixed(1).replace('.', ',');
+    const cardHoursEl = document.getElementById('cardHours');
+    if (cardHoursEl) cardHoursEl.innerText = currentGenerator.current_operating_hours.toFixed(1).replace('.', ',');
+    if (typeof window.updateMetricPlusBadges === 'function') window.updateMetricPlusBadges();
 
     const fuelL = currentGenerator.fuel_tank_level_l;
     const cardTank = document.getElementById('cardTank');

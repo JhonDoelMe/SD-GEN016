@@ -510,6 +510,9 @@ function applyRolePermissionsUI() {
   setBtnState('btnQuickReceipt', !viewer && hasPermission('fuel:receipt'), 'Оприбуткування палива недоступне для вашої ролі 🔒', '<span class="icon">📥</span><span>+ Прийняти паливо 🔒</span>');
   setBtnState('btnQuickMaint', !viewer && (hasPermission('maintenance:create_intermediate') || hasPermission('maintenance:perform_scheduled')), 'Фіксація ТО недоступна для вашої ролі 🔒', '<span class="icon">🛠️</span><span>Зафіксувати ТО 🔒</span>');
   setBtnState('btnQuickFault', !viewer && hasPermission('faults:create'), 'Реєстрація несправності недоступна для вашої ролі 🔒', '<span class="icon">⚠️</span><span>Несправність 🔒</span>');
+  if (typeof window.updateMetricPlusBadges === 'function') {
+    window.updateMetricPlusBadges();
+  }
 
   // Fuel stock creation button (Admin/Superadmin only)
   const canConfigFuel = hasPermission('fuel:configure');
