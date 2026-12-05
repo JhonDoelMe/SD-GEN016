@@ -20,6 +20,9 @@
   const protocol = window.location.protocol;
   const isDirectIp = /^(\d{1,3}\.){3}\d{1,3}$/.test(currentHost);
   const isNativeApp = !!(window.Capacitor || protocol === 'capacitor:' || protocol === 'file:');
+  if (isNativeApp) {
+    document.documentElement.classList.add('native-apk');
+  }
 
   // Allow native mobile app, local host, and direct IP connections without rogue warning
   if (isNativeApp || isDirectIp || currentHost === 'localhost' || currentHost === '127.0.0.1') {
@@ -1026,6 +1029,67 @@ window.getAvatarGradient = function (seedStr) {
   return AVATAR_GRADIENTS[Math.abs(hash) % AVATAR_GRADIENTS.length];
 };
 
+window._authImageBlobCache = window._authImageBlobCache || new Map();
+
+window.loadAuthenticatedImage = function (imgEl, rawUrl, opts = {}) {
+  if (!imgEl || !rawUrl) {
+    if (typeof opts.onError === 'function') opts.onError();
+    return;
+  }
+  const onLoad = typeof opts.onLoad === 'function' ? opts.onLoad : null;
+  const onError = typeof opts.onError === 'function' ? opts.onError : null;
+  const forceRefresh = !!opts.forceRefresh;
+  const baseUrl = typeof window.getApiBaseUrl === 'function' ? window.getApiBaseUrl() : '';
+  const isCrossOrigin = !!baseUrl && rawUrl.startsWith('/');
+  const cacheKey = rawUrl.split('?')[0];
+
+  const fetchWithBearer = async () => {
+    try {
+      if (!forceRefresh && window._authImageBlobCache.has(cacheKey)) {
+        const cachedBlobUrl = window._authImageBlobCache.get(cacheKey);
+        imgEl.onload = () => { if (onLoad) onLoad(); };
+        imgEl.onerror = () => { if (onError) onError(); };
+        imgEl.src = cachedBlobUrl;
+        return;
+      }
+      const token = (typeof getToken === 'function' ? getToken() : null) || localStorage.getItem('sd_token') || '';
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await fetch(rawUrl, { headers, credentials: 'include' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      if (!blob || !blob.size) throw new Error('Empty image');
+      const prevUrl = window._authImageBlobCache.get(cacheKey);
+      if (prevUrl) {
+        try { URL.revokeObjectURL(prevUrl); } catch (_) {}
+      }
+      const objUrl = URL.createObjectURL(blob);
+      window._authImageBlobCache.set(cacheKey, objUrl);
+      imgEl.onload = () => { if (onLoad) onLoad(); };
+      imgEl.onerror = () => { if (onError) onError(); };
+      imgEl.src = objUrl;
+    } catch (_) {
+      if (onError) onError();
+    }
+  };
+
+  if (isCrossOrigin) {
+    fetchWithBearer();
+    return;
+  }
+
+  let retried = false;
+  imgEl.onload = () => { if (onLoad) onLoad(); };
+  imgEl.onerror = () => {
+    if (!retried && rawUrl.startsWith('/uploads/')) {
+      retried = true;
+      fetchWithBearer();
+      return;
+    }
+    if (onError) onError();
+  };
+  imgEl.src = rawUrl;
+};
+
 window.renderAvatarElement = function (imgEl, initialsEl, userObj) {
   if (!initialsEl && !imgEl) return;
   const fullName = userObj?.full_name || '';
@@ -1040,15 +1104,16 @@ window.renderAvatarElement = function (imgEl, initialsEl, userObj) {
   if (imgEl) {
     const url = userObj?.avatar_url;
     if (url) {
-      imgEl.onload = () => {
-        imgEl.style.display = 'block';
-        if (initialsEl) initialsEl.style.display = 'none';
-      };
-      imgEl.onerror = () => {
-        imgEl.style.display = 'none';
-        if (initialsEl) initialsEl.style.display = 'flex';
-      };
-      imgEl.src = url;
+      window.loadAuthenticatedImage(imgEl, url, {
+        onLoad: () => {
+          imgEl.style.display = 'block';
+          if (initialsEl) initialsEl.style.display = 'none';
+        },
+        onError: () => {
+          imgEl.style.display = 'none';
+          if (initialsEl) initialsEl.style.display = 'flex';
+        },
+      });
     } else {
       imgEl.removeAttribute('src');
       imgEl.style.display = 'none';

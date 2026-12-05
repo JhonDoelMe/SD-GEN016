@@ -1529,3 +1529,21 @@
     padding: 0 0.35rem;
   }
 }
+
+/* Native Android APK: hide legal/policy footer links & copyright, show "Про додаток" in sidebar */
+html.native-apk .app-footer .footer-links,
+html.native-apk .app-footer .footer-copyright {
+  display: none !important;
+}
+
+html.native-apk .app-footer {
+  padding: 0.65rem 0.75rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
+}
+
+html.native-apk .app-footer .footer-container {
+  gap: 0;
+}
+
+html.native-apk #navDrawerAboutApp {
+  display: flex !important;
+}

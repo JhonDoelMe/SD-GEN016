@@ -338,17 +338,25 @@ async def get_facility_outage(
     if not fac:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Об'єкт #{facility_id} не знайдено")
 
-    if not fac.yasno_enabled or not fac.yasno_group:
-        return get_facility_outage_schedule(fac)
+    from backend.app.services.settings_service import get_runtime_setting
 
-    eff_dso = fac.yasno_dso_id or 301
-    eff_reg = resolve_yasno_region_id(eff_dso, fac.yasno_region_id)
-    raw_data = await fetch_raw_yasno_schedule(
-        region_id=eff_reg,
-        dso_id=eff_dso,
-        force_refresh=force_refresh
-    )
-    return get_facility_outage_schedule(fac, raw_schedule=raw_data)
+    if not fac.yasno_enabled or not fac.yasno_group:
+        res = get_facility_outage_schedule(fac)
+    else:
+        eff_dso = fac.yasno_dso_id or 301
+        eff_reg = resolve_yasno_region_id(eff_dso, fac.yasno_region_id)
+        raw_data = await fetch_raw_yasno_schedule(
+            region_id=eff_reg,
+            dso_id=eff_dso,
+            force_refresh=force_refresh
+        )
+        res = get_facility_outage_schedule(fac, raw_schedule=raw_data)
+
+    if isinstance(res, dict):
+        res["work_schedule_start"] = str(get_runtime_setting("work_schedule_start", "08:00") or "08:00")
+        res["work_schedule_end"] = str(get_runtime_setting("work_schedule_end", "20:00") or "20:00")
+        res["enforce_work_schedule"] = bool(get_runtime_setting("enforce_work_schedule", True))
+    return res
 
 
 @router.get("/{facility_id}/weather")

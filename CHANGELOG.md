@@ -5,6 +5,25 @@
 
 ---
 
+## [v6.5.0] — 2026-12-05
+### 🚀 Глобальний реліз: новий плоский векторний логотип (`SD`), фікс автотеми та аватарів в Android APK, розрахунок палива YASNO в межах робочого графіка та повна українізація аналітики
+- **Новий векторний логотип та комплект іконок ([`logo.svg`](frontend/icons/logo.svg), [`generate-brand-icons.py`](scripts/generate-brand-icons.py), [`generate-android-icons.py`](scripts/generate-android-icons.py))**:
+  - Замінено логотип всюди по системі на лаконічний плоский вектор **`SD`** (темно-синій `#0F172A`, блакитне кільце `#29B6F6`, жовта блискавка `#F59E0B`, білий напис `SD`): веб-шапка, логін, бокове меню, векторний фавікон + `favicon.ico`, PWA-іконки (`icon-192/512`, `maskable`), `apple-touch-icon`, круглий логотип для Email-звітів (`email-logo.png`), усі 15 `mipmap-*` іконок і 11 `splash.png` для Android APK.
+- **Автоматична темна тема у WebApp, PWA та Android APK ([`index.html`](frontend/index.html), [`theme-format.js`](frontend/js/theme-format.js), [`MainActivity.java`](android/app/src/main/java/ua/pp/sdgen/app/MainActivity.java), [`styles.xml`](android/app/src/main/res/values/styles.xml))**:
+  - Додано `<meta name="color-scheme" content="dark light">`, переведено Android Activity на `Theme.AppCompat.DayNight.*` + `MODE_NIGHT_FOLLOW_SYSTEM`, додано пряму передачу `Configuration.UI_MODE_NIGHT_MASK` → `window.__nativeSystemDark` у `onCreate` / `onResume` / `onConfigurationChanged`, а також повторну перевірку теми на `visibilitychange`, `focus`, `pageshow` і таймер 60 с.
+- **Аватари користувачів в Android APK ([`core.js`](frontend/js/core.js), [`admin.js`](frontend/js/admin.js))**:
+  - Додано `window.loadAuthenticatedImage()` з in-memory кешем `Blob URL` та авторизованим `fetch` (`Authorization: Bearer`) — аватари коректно відображаються у шапці, меню акаунта, профілі та таблиці користувачів в Android APK (крос-доменний `https://localhost` → `https://sdgen.pp.ua`).
+- **Нативний UX Android APK — «ℹ️ Про додаток» ([`index.html`](frontend/index.html), [`modals-legal.html`](frontend/views/modals-legal.html), [`view-loader.js`](frontend/js/view-loader.js), [`layout.css`](frontend/css/layout.css))**:
+  - Виключно в Android APK (`html.native-apk`) приховано підвал із посиланнями на політики й копірайт та перенесено їх у пункт бокового меню **«ℹ️ Про додаток»** (`#modalAboutApp`). Веб-версія та PWA залишились без змін.
+- **Розрахунок палива YASNO строго в межах робочого часу ([`facilities.py`](backend/app/api/v1/facilities.py), [`dashboard.js`](frontend/js/dashboard.js))**:
+  - Ендпоінт `GET /api/v1/facilities/{id}/yasno` повертає `work_schedule_start`, `work_schedule_end` та `enforce_work_schedule`; усі слоти відключень (поточний, наступний, залишок сьогодні та завтра) обрізаються строго по робочому інтервалу (напр. `08:00–20:00`), ігноруючи нічні години.
+- **100% українізація аналітики дій користувача ([`admin.js`](frontend/js/admin.js))**:
+  - Перекладено понад 80 кодів подій (`FACILITY_UPDATED`, `USER_DELETED`, `FUEL_PRICES_REFRESHED`, `GENERATOR_FUEL_DEFICIT` тощо) із резервним пошуком у `AUDIT_ACTION_MAP_UA`, а також причини зупинки (`MANUAL` → `Вручну`, `AUTO_SCHEDULE` → `Автостоп (кінець зміни)` тощо).
+- **UI-поліровка ([`base.css`](frontend/css/base.css), [`views.css`](frontend/css/views.css), [`admin.js`](frontend/js/admin.js))**:
+  - У темній темі `--table-th-bg` замінено на непрозорий `#131c2e` (усунено просвічування тексту під липкою шапкою таблиць у звітах).
+  - Вирівняно розміри та висоту бейджа статусу (`ЗУПИНЕНО`) і чіпа мотогодин (`⏱`).
+  - У блоці перевірки серверних оновлень OTA виводиться фактична встановлена версія сервера + окремим рядком версія останнього опублікованого серверного пакета на OTA.
+
 ## [v6.4.5] — 2026-12-03
 ### 📲 Покращення Telegram-бота (`Скачати APK` + розумний перехід у додаток) та естетика модалок погоди й тривог
 - **Telegram-бот (`@sdgen_bot`, [`telegram_service.py`](backend/app/services/telegram_service.py), [`auth.py`](backend/app/api/v1/auth.py))**:

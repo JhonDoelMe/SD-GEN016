@@ -18,9 +18,25 @@ function renderManagedUserAvatarPreview(user) {
   if (grad) circleEl.style.background = grad;
 
   if (user?.avatar_url) {
-    imgEl.src = `${user.avatar_url}${user.avatar_url.includes('?') ? '&' : '?'}t=${Date.now()}`;
-    imgEl.style.display = 'block';
-    initEl.style.display = 'none';
+    const bustUrl = `${user.avatar_url}${user.avatar_url.includes('?') ? '&' : '?'}t=${Date.now()}`;
+    if (typeof window.loadAuthenticatedImage === 'function') {
+      window.loadAuthenticatedImage(imgEl, bustUrl, {
+        forceRefresh: true,
+        onLoad: () => {
+          imgEl.style.display = 'block';
+          initEl.style.display = 'none';
+        },
+        onError: () => {
+          imgEl.style.display = 'none';
+          initEl.textContent = initials;
+          initEl.style.display = 'flex';
+        },
+      });
+    } else {
+      imgEl.src = bustUrl;
+      imgEl.style.display = 'block';
+      initEl.style.display = 'none';
+    }
     if (delBtn) delBtn.style.display = 'inline-flex';
   } else {
     imgEl.style.display = 'none';
@@ -95,8 +111,9 @@ async function loadUsersData() {
       const initials = typeof window.getUserInitials === 'function' ? window.getUserInitials(u.full_name || u.login) : String(u.login || '--').slice(0, 2).toUpperCase();
       const grad = typeof window.getAvatarGradient === 'function' ? window.getAvatarGradient(u.login || u.full_name) : 'linear-gradient(135deg,#3b82f6,#1d4ed8)';
       const avatarFallback = `<span style="width:28px;height:28px;border-radius:50%;background:${grad};color:#fff;font-size:0.72rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</span>`;
+      const isCrossOriginApk = !!(typeof window.getApiBaseUrl === 'function' && window.getApiBaseUrl());
       const avatarChip = u.avatar_url
-        ? `<span style="position:relative;display:inline-flex;width:28px;height:28px;flex-shrink:0;"><img src="${escapeHtml(u.avatar_url)}" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex';" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,0.2);"><span style="display:none;width:28px;height:28px;border-radius:50%;background:${grad};color:#fff;font-size:0.72rem;font-weight:700;align-items:center;justify-content:center;">${escapeHtml(initials)}</span></span>`
+        ? `<span style="position:relative;display:inline-flex;width:28px;height:28px;flex-shrink:0;"><img ${isCrossOriginApk ? `data-auth-img="${escapeHtml(u.avatar_url)}"` : `src="${escapeHtml(u.avatar_url)}"`} alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex';" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,0.2);${isCrossOriginApk ? 'display:none;' : ''}"><span style="display:${isCrossOriginApk ? 'inline-flex' : 'none'};width:28px;height:28px;border-radius:50%;background:${grad};color:#fff;font-size:0.72rem;font-weight:700;align-items:center;justify-content:center;">${escapeHtml(initials)}</span></span>`
         : avatarFallback;
 
       const canViewAnalytics =
@@ -166,6 +183,22 @@ async function loadUsersData() {
         </tr>
       `;
     }).join('');
+    if (typeof window.loadAuthenticatedImage === 'function') {
+      tbody.querySelectorAll('img[data-auth-img]').forEach((imgEl) => {
+        const url = imgEl.getAttribute('data-auth-img');
+        const fallback = imgEl.nextElementSibling;
+        window.loadAuthenticatedImage(imgEl, url, {
+          onLoad: () => {
+            imgEl.style.display = 'block';
+            if (fallback) fallback.style.display = 'none';
+          },
+          onError: () => {
+            imgEl.style.display = 'none';
+            if (fallback) fallback.style.display = 'inline-flex';
+          },
+        });
+      });
+    }
   } catch (_) {}
 }
 
@@ -2531,7 +2564,12 @@ window.loadSystemUpdateStatus = async function (checkOta = false, btnEl = null) 
         `;
         if (applyOtaBtn) applyOtaBtn.style.display = res.can_self_update ? 'inline-flex' : 'none';
       } else {
-        otaBox.innerHTML = `✅ У вас встановлена найновіша версія: <b>v${escapeHtml(String(ota.latest_version))}</b> (build ${escapeHtml(String(ota.latest_build))}).`;
+        const curVer = escapeHtml(String(res.current_version || ota.latest_version || '—'));
+        const curBuild = escapeHtml(String(res.current_build ?? ota.latest_build ?? '—'));
+        const isAhead = Number(res.current_build || 0) > Number(ota.latest_build || 0);
+        otaBox.innerHTML = isAhead
+          ? `✅ У вас встановлена актуальна версія: <b>v${curVer}</b> (build ${curBuild}).<br><span style="color: var(--text-muted); font-size: 0.82rem;">Останній серверний пакет на OTA: <b>v${escapeHtml(String(ota.latest_version))}</b> (build ${escapeHtml(String(ota.latest_build))}).</span>`
+          : `✅ У вас встановлена найновіша версія: <b>v${curVer}</b> (build ${curBuild}).`;
         if (applyOtaBtn) applyOtaBtn.style.display = 'none';
       }
     } else if (otaBox && res.ota_error) {
@@ -2634,24 +2672,114 @@ const _UA_ACTION_LABELS = {
   AUTH_LOGIN_LOCKED: '⛔ Тимчасове блокування входу',
   AUTH_LOGIN_BLOCKED: '⛔ Вхід у заблокований акаунт',
   AUTH_LOGOUT: '🚪 Вихід із системи',
+  AUTH_SELF_REGISTRATION_BLOCKED: '🛡️ Блокування самореєстрації',
   PASSWORD_CHANGED: '🔑 Зміна власного пароля',
   PROFILE_UPDATED: '✏️ Оновлення профілю',
   AVATAR_UPDATED: '🖼️ Оновлення аватара',
   AVATAR_DELETED: '🗑️ Видалення аватара',
+  TELEGRAM_LINKED: '✈️ Прив\'язка Telegram',
+  TELEGRAM_UNLINKED: '🔓 Відв\'язка Telegram',
+  GOOGLE_LINKED: '🔵 Прив\'язка Google',
+  GOOGLE_UNLINKED: '🔓 Відв\'язка Google',
+  USER_SELF_REGISTERED_TELEGRAM: '✈️ Самореєстрація через Telegram',
+  USER_SELF_REGISTERED_GOOGLE: '🔵 Самореєстрація через Google',
+  USER_CREATED: '👤 Створення користувача',
+  USER_UPDATED: '✏️ Оновлення користувача',
+  USER_DELETED: '🗑️ Видалення користувача',
+  USER_LINKED_EXTERNAL: '🔗 Прив\'язка зовнішнього акаунта',
+  FACILITY_CREATED: '🏢 Створення об\'єкта',
+  FACILITY_UPDATED: '🏢 Оновлення об\'єкта',
+  FACILITY_DELETED: '🗑️ Видалення об\'єкта',
   GENERATOR_START: '▶️ Запуск генератора',
   GENERATOR_STOP: '⏹️ Зупинка генератора',
   GENERATOR_MANUAL_RUN: '📝 Ручний запис роботи генератора',
+  GENERATOR_MANUAL_RUN_ADDED: '📝 Ручний запис роботи генератора',
+  GENERATOR_CREATED: '⚡ Створення генератора',
+  GENERATOR_UPDATED: '⚙️ Оновлення генератора',
+  GENERATOR_DELETED: '🗑️ Видалення генератора',
+  GENERATOR_ARCHIVED: '📦 Архівація генератора',
+  GENERATOR_RESTORED: '♻️ Відновлення генератора',
+  GENERATOR_FACILITY_TRANSFERRED: '🔀 Переміщення генератора між об\'єктами',
+  GENERATOR_FORCE_START_MAINTENANCE: '⚠️ Примусовий запуск при простроченому ТО',
+  GENERATOR_FUEL_DEFICIT: '⚠️ Дефіцит пального при зупинці',
+  GENERATOR_FUEL_RECONCILED: '⚖️ Звірка залишку пального в баку',
+  GENERATOR_TEST_RUN: '🧪 Тестовий пуск генератора',
+  GENERATOR_RUN_TEST_TOGGLED: '🧪 Зміна статусу тестового пуску',
+  GENERATOR_TEST_RUN_DELETED: '🗑️ Видалення тестового пуску',
+  GENERATOR_SHORT_RUNS_CLEANUP: '🧹 Очищення коротких пусків',
+  GENERATOR_SAFETY_STOP: '🛑 Аварійна зупинка генератора (захист)',
+  GENERATOR_AUTO_STOP: '⏰ Автозупинка генератора (графік)',
+  GENERATOR_WIZARD_CONFIGURED: '🪄 Налаштування майстром запуску',
   FUEL_RECEIPT: '📥 Прийом палива на склад',
   FUEL_RECEIPT_UPDATED: '✏️ Редагування чека палива',
   FUEL_RECEIPT_PHOTO_UPLOADED: '🧾 Завантаження фото чека',
   FUEL_RECEIPT_PHOTO_DELETED: '🗑️ Видалення фото чека',
   FUEL_TRANSFER: '⛽ Заправка бака генератора',
+  FUEL_TRANSFER_TO_TANK: '⛽ Заправка бака генератора',
+  FUEL_PRICES_REFRESHED: '⛽ Оновлення цін АЗК',
+  FUEL_STOCK_CREATED: '📦 Створення складу ПММ',
+  FUEL_STOCK_UPDATED: '✏️ Оновлення складу ПММ',
+  FUEL_STOCK_DELETED: '🗑️ Видалення складу ПММ',
   CANISTER_RECEIVED: '📥 Прийом каністр із заправки',
   CANISTER_DISPATCHED: '🚚 Відправка каністр на заправку',
+  CANISTER_RETURNED_EMPTY: '↩️ Повернення порожніх каністр',
+  CANISTER_POOL_CREATED: '🛢️ Створення пулу каністр',
+  CANISTER_POOL_UPDATED: '✏️ Оновлення пулу каністр',
+  CANISTER_POOL_DELETED: '🗑️ Видалення пулу каністр',
   MAINTENANCE_PERFORMED: '🔧 Виконано ТО',
+  MAINTENANCE_RECORDED: '🔧 Зафіксовано ТО',
+  MAINTENANCE_SCHEDULE_RECALCULATED: '📅 Перерахунок графіка ТО',
   FAULT_CREATED: '⚠️ Зареєстровано несправність',
+  FAULT_REPORTED: '⚠️ Зареєстровано несправність',
+  FAULT_STATUS_UPDATED: '🔧 Оновлення статусу несправності',
   FAULT_RESOLVED: '✅ Усунено несправність',
+  MEASUREMENT_STARTED: '📏 Старт контрольного заміру',
+  MEASUREMENT_TANK_FULL: '⛽ Замір: бак заправлено до 100%',
+  MEASUREMENT_INVENTORY_SUBMITTED: '📋 Замір: подано акт інвентаризації',
+  MEASUREMENT_STATEMENT_DOWNLOADED: '📄 Замір: завантажено PDF-відомість',
+  MEASUREMENT_APPROVED: '✅ Замір: погоджено нову норму',
+  MEASUREMENT_CANCELLED: '❌ Замір: скасовано',
+  BACKUP_CREATE: '💾 Створення резервної копії',
+  BACKUP_RESTORE: '♻️ Відновлення з резервної копії',
+  BACKUP_DELETE: '🗑️ Видалення резервної копії',
+  BACKUP_DOWNLOAD: '⬇️ Завантаження резервної копії',
+  SYSTEM_SETTINGS_UPDATED: '⚙️ Оновлення налаштувань системи',
+  SYSTEM_SETTINGS_RESET: '↩️ Скидання налаштувань системи',
+  SYSTEM_ADJUSTMENT: '⚖️ Системне коригування',
+  SYSTEM_FACILITY_CLEAN: '🧹 Очищення даних об\'єкта',
+  SYSTEM_REPORTS_CLEAN: '🧹 Очищення журналів/звітів',
+  SYSTEM_FACTORY_RESET: '⚠️ Повне скидання системи',
+  NOTIFICATIONS_CLEARED: '🧹 Очищення журналу сповіщень',
+  WEEKLY_DIGEST_AUTO_SENT: '📧 Надсилання тижневого дайджесту',
 };
+
+const _UA_REASON_LABELS = {
+  MANUAL: 'Вручну',
+  EMERGENCY: 'Аварійна зупинка',
+  AUTO_SCHEDULE: 'Автостоп (кінець зміни)',
+  WORK_SCHEDULE_ENDED: 'Автостоп (кінець зміни)',
+  SAFETY_STOP: 'Автостоп (ліміт часу)',
+  MAX_RUNTIME: 'Автостоп (ліміт часу)',
+  FUEL_EMPTY: 'Порожній бак',
+  POWER_RESTORED: 'Відновлено живлення',
+  WARMUP_DONE: 'Завершення прогріву',
+  TEST_RUN: 'Тестовий пуск',
+  REGULAR: 'Регламентне ТО',
+  INTERMEDIATE: 'Проміжне ТО',
+  CRITICAL: 'Критична',
+  HIGH: 'Висока',
+  MEDIUM: 'Середня',
+  LOW: 'Низька',
+};
+
+function _uaTranslateAction(action) {
+  if (!action) return 'Подія системи';
+  if (_UA_ACTION_LABELS[action]) return _UA_ACTION_LABELS[action];
+  if (typeof AUDIT_ACTION_MAP_UA !== 'undefined' && AUDIT_ACTION_MAP_UA[action]) {
+    return `📌 ${AUDIT_ACTION_MAP_UA[action]}`;
+  }
+  return action;
+}
 
 const _uaState = {
   userId: null,
@@ -2670,7 +2798,11 @@ function _uaFormatDetails(details) {
   if (details.receipt_number) parts.push(`Чек ${details.receipt_number}`);
   if (details.cost_total != null) parts.push(`${Number(details.cost_total).toFixed(2)} грн`);
   if (details.duration_seconds != null) parts.push(`${Math.round(Number(details.duration_seconds) / 60)} хв`);
-  if (details.reason) parts.push(String(details.reason));
+  if (details.reason) {
+    const rawReason = String(details.reason).trim();
+    const mappedReason = _UA_REASON_LABELS[rawReason.toUpperCase()] || rawReason;
+    parts.push(mappedReason);
+  }
   if (details.title) parts.push(String(details.title));
   return parts.join(' · ');
 }
@@ -2807,7 +2939,7 @@ window.loadUserAnalyticsData = async function (reset = true) {
         timelineEl.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:1rem;font-size:0.84rem;">За обраний період та категорію дій не знайдено</div>';
       } else {
         timelineEl.innerHTML = _uaState.events.map((ev) => {
-          const label = _UA_ACTION_LABELS[ev.action] || ev.action;
+          const label = _uaTranslateAction(ev.action);
           const det = _uaFormatDetails(ev.details);
           const metaParts = [];
           if (ev.ip_address) metaParts.push(`IP: ${ev.ip_address}`);

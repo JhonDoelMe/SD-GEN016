@@ -803,40 +803,149 @@ function _isYasnoOutageSlotType(slotType) {
   return norm === 'DEFINITE' || norm === 'PROBABLE';
 }
 
-function _sumYasnoTodayRemMinutes(data) {
+function _parseHhMmSafe(str, fallbackMin) {
+  if (typeof str === 'string' && str.includes(':')) {
+    const [hh, mm] = str.split(':').map(Number);
+    if (!Number.isNaN(hh) && !Number.isNaN(mm)) {
+      return Math.max(0, Math.min(1440, hh * 60 + mm));
+    }
+  }
+  return fallbackMin;
+}
+
+function _fmtMinutesHhMm(m) {
+  const clamped = Math.max(0, Math.min(1440, Math.round(m)));
+  const hh = Math.floor(clamped / 60);
+  const mm = clamped % 60;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+function _getWorkScheduleWindow(data) {
+  const cache = window._sysSettingsCache || {};
+  const enforced = (data && typeof data.enforce_work_schedule === 'boolean')
+    ? data.enforce_work_schedule
+    : (typeof cache.enforce_work_schedule === 'boolean' ? cache.enforce_work_schedule : true);
+  if (!enforced) {
+    return { enforced: false, startMin: 0, endMin: 1440, label: '00:00–24:00' };
+  }
+  const startStr = (data && data.work_schedule_start) || cache.work_schedule_start || '08:00';
+  const endStr = (data && data.work_schedule_end) || cache.work_schedule_end || '20:00';
+  const startMin = _parseHhMmSafe(startStr, 480);
+  const endMin = _parseHhMmSafe(endStr, 1200);
+  if (endMin <= startMin) {
+    return { enforced: false, startMin: 0, endMin: 1440, label: '00:00–24:00' };
+  }
+  return {
+    enforced: true,
+    startMin,
+    endMin,
+    label: `${_fmtMinutesHhMm(startMin)}–${_fmtMinutesHhMm(endMin)}`,
+  };
+}
+
+function _clipOverlapMinutes(aStart, aEnd, bStart, bEnd) {
+  const s = Math.max(aStart, bStart);
+  const e = Math.min(aEnd, bEnd);
+  return e > s ? (e - s) : 0;
+}
+
+function _sumYasnoTodayRemMinutes(data, win = null) {
   if (!data) return 0;
+  const w = win || _getWorkScheduleWindow(data);
   const curMin = _getFacilityCurrentMinutes();
+  const effStart = Math.max(curMin, w.startMin);
+  const effEnd = w.endMin;
+  if (effStart >= effEnd) return 0;
+
   if (Array.isArray(data.slots_today) && data.slots_today.length > 0) {
     return data.slots_today.reduce((acc, s) => {
       if (!_isYasnoOutageSlotType(s.type)) return acc;
-      const end = Number(s.end);
-      const start = Number(s.start);
-      if (end > curMin) return acc + Math.max(0, end - Math.max(start, curMin));
-      return acc;
+      return acc + _clipOverlapMinutes(Number(s.start), Number(s.end), effStart, effEnd);
     }, 0);
   }
   if (Array.isArray(data.timeline_today)) {
-    const curHour = Math.floor(curMin / 60);
     return data.timeline_today.reduce((acc, h) => {
-      if (Number(h.hour) >= curHour && (h.status === 'DEFINITE' || h.status === 'PROBABLE')) return acc + 60;
-      return acc;
+      if (h.status !== 'DEFINITE' && h.status !== 'PROBABLE') return acc;
+      const hStart = Number(h.hour) * 60;
+      const hEnd = hStart + 60;
+      return acc + _clipOverlapMinutes(hStart, hEnd, effStart, effEnd);
     }, 0);
   }
   return 0;
 }
 
-function _sumYasnoTomorrowMinutes(data) {
+function _sumYasnoTomorrowMinutes(data, win = null) {
   if (!data) return 0;
+  const w = win || _getWorkScheduleWindow(data);
   if (Array.isArray(data.slots_tomorrow) && data.slots_tomorrow.length > 0) {
     return data.slots_tomorrow.reduce((acc, s) => {
       if (!_isYasnoOutageSlotType(s.type)) return acc;
-      return acc + Math.max(0, Number(s.end) - Number(s.start));
+      return acc + _clipOverlapMinutes(Number(s.start), Number(s.end), w.startMin, w.endMin);
     }, 0);
   }
   if (Array.isArray(data.timeline_tomorrow)) {
-    return data.timeline_tomorrow.reduce((acc, h) => acc + ((h.status === 'DEFINITE' || h.status === 'PROBABLE') ? 60 : 0), 0);
+    return data.timeline_tomorrow.reduce((acc, h) => {
+      if (h.status !== 'DEFINITE' && h.status !== 'PROBABLE') return acc;
+      const hStart = Number(h.hour) * 60;
+      const hEnd = hStart + 60;
+      return acc + _clipOverlapMinutes(hStart, hEnd, w.startMin, w.endMin);
+    }, 0);
   }
   return 0;
+}
+
+function _findActiveOrNextWorkHoursSlot(data, win) {
+  if (!data) return { slot: null, isCurrent: false };
+  const curMin = _getFacilityCurrentMinutes();
+  const effStart = Math.max(curMin, win.startMin);
+  const effEnd = win.endMin;
+
+  // Build normalized today outage intervals [start, end]
+  let todayIntervals = [];
+  if (Array.isArray(data.slots_today) && data.slots_today.length > 0) {
+    todayIntervals = data.slots_today
+      .filter(s => _isYasnoOutageSlotType(s.type))
+      .map(s => [Number(s.start), Number(s.end)])
+      .sort((a, b) => a[0] - b[0]);
+  } else if (Array.isArray(data.timeline_today) && data.timeline_today.length > 0) {
+    let cur = null;
+    for (const h of data.timeline_today) {
+      if (h.status === 'DEFINITE' || h.status === 'PROBABLE') {
+        const hs = Number(h.hour) * 60;
+        if (cur && cur[1] === hs) {
+          cur[1] = hs + 60;
+        } else {
+          if (cur) todayIntervals.push(cur);
+          cur = [hs, hs + 60];
+        }
+      } else if (cur) {
+        todayIntervals.push(cur);
+        cur = null;
+      }
+    }
+    if (cur) todayIntervals.push(cur);
+  }
+
+  if (effStart < effEnd) {
+    for (const [rawS, rawE] of todayIntervals) {
+      const s = Math.max(rawS, win.startMin);
+      const e = Math.min(rawE, win.endMin);
+      if (e <= s) continue;
+      if (curMin >= s && curMin < e) {
+        return {
+          slot: { startMin: curMin, endMin: e, start: _fmtMinutesHhMm(s), end: _fmtMinutesHhMm(e) },
+          isCurrent: true,
+        };
+      }
+      if (s >= effStart) {
+        return {
+          slot: { startMin: s, endMin: e, start: _fmtMinutesHhMm(s), end: _fmtMinutesHhMm(e) },
+          isCurrent: false,
+        };
+      }
+    }
+  }
+  return { slot: null, isCurrent: false };
 }
 
 window.updateFuelAssessmentBlock = function (liveTankOverride = null) {
@@ -959,74 +1068,46 @@ window.updateFuelAssessmentBlock = function (liveTankOverride = null) {
   yasnoEl.style.border = '';
   yasnoEl.style.color = '';
 
-  let slot = null;
-  let isCurrentOutage = false;
-  if (data.current_outage && data.current_outage.start && data.current_outage.end) {
-    slot = data.current_outage;
-    isCurrentOutage = true;
-  } else if ((data.status === 'DEFINITE' || data.status === 'PROBABLE') && Array.isArray(data.slots_today)) {
-    const curMin = _getFacilityCurrentMinutes();
-    const matchSlot = data.slots_today.find(
-      s => _isYasnoOutageSlotType(s.type) && Number(s.start) <= curMin && curMin < Number(s.end)
-    );
-    if (matchSlot) {
-      const fmtMin = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-      slot = { start: fmtMin(Number(matchSlot.start)), end: fmtMin(Number(matchSlot.end)) };
-      isCurrentOutage = true;
-    }
-  }
-  if (!slot && data.next_outage && data.next_outage.start && data.next_outage.end) {
-    slot = data.next_outage;
-  }
+  const workWin = _getWorkScheduleWindow(data);
+  const { slot, isCurrent: isCurrentOutage } = _findActiveOrNextWorkHoursSlot(data, workWin);
 
-  const todayRemMin = _sumYasnoTodayRemMinutes(data);
-  const tomorrowMin = _sumYasnoTomorrowMinutes(data);
+  const todayRemMin = _sumYasnoTodayRemMinutes(data, workWin);
+  const tomorrowMin = _sumYasnoTomorrowMinutes(data, workWin);
   const plannedRemHours = (todayRemMin + tomorrowMin) / 60.0;
   const plannedNeedL = plannedRemHours * nominal;
+  const workScopeLabel = workWin.enforced
+    ? `робочий час ${workWin.label}, залишок сьогодні + завтра`
+    : 'залишок сьогодні + завтра';
   const planNote = plannedRemHours > 0
-    ? `<br><span style="font-size:0.78rem; opacity:0.9;">Добовий план (залишок сьогодні + завтра): <b>~${escapeHtml(formatHoursToHuman(plannedRemHours))}</b> (~${plannedNeedL.toFixed(1).replace('.', ',')} л)${canSeeFuel ? (totalFuelL + 0.1 >= plannedNeedL ? ' — загального запасу <b>достатньо</b>' : ` — бракує <b>~${(plannedNeedL - totalFuelL).toFixed(1).replace('.', ',')} л</b> на об'єкті`) : ''}.</span>`
+    ? `<br><span style="font-size:0.78rem; opacity:0.9;">План (${escapeHtml(workScopeLabel)}): <b>~${escapeHtml(formatHoursToHuman(plannedRemHours))}</b> (~${plannedNeedL.toFixed(1).replace('.', ',')} л)${canSeeFuel ? (totalFuelL + 0.1 >= plannedNeedL ? ' — загального запасу <b>достатньо</b>' : ` — бракує <b>~${(plannedNeedL - totalFuelL).toFixed(1).replace('.', ',')} л</b> на об'єкті`) : ''}.</span>`
     : '';
 
   if (!slot) {
     const stdHours = 4.0;
     const stdNeed = stdHours * nominal;
+    const noOutagePrefix = workWin.enforced
+      ? `У межах робочого часу (${escapeHtml(workWin.label)}) планових відключень сьогодні вже немає.`
+      : 'Запланованих відключень зараз немає.';
     if (inMeas && fuelL <= 0) {
       yasnoEl.className = 'yasno-fuel-readiness';
       yasnoEl.innerHTML = `<div>📏 Триває контрольний замір витрати палива — попередження порожнього баку призупинено.${planNote}</div>`;
     } else if (tankHours + 0.05 >= stdHours && fuelL > 0) {
       yasnoEl.className = 'yasno-fuel-readiness readiness-ok';
-      yasnoEl.innerHTML = `<div>✅ Запланованих відключень зараз немає. Палива в баку вистачить на стандартний 4-год слот.${planNote}</div>`;
+      yasnoEl.innerHTML = `<div>✅ ${noOutagePrefix} Палива в баку вистачить на стандартний 4-год слот.${planNote}</div>`;
     } else {
       const defL = Math.max(0.1, stdNeed - effTankL).toFixed(1).replace('.', ',');
       yasnoEl.className = `yasno-fuel-readiness ${fuelL <= 0 ? 'readiness-crit' : 'readiness-warn'}`;
-      yasnoEl.innerHTML = `<div>⚠️ Планових відключень немає, але в баку мало палива для 4-год резерву (бракує ~<b>${defL} л</b>).${planNote}</div>`;
+      yasnoEl.innerHTML = `<div>⚠️ ${noOutagePrefix} Але в баку мало палива для 4-год резерву (бракує ~<b>${defL} л</b>).${planNote}</div>`;
     }
     return;
   }
 
-  const parseM = typeof window._parseHhMmToMinutes === 'function'
-    ? window._parseHhMmToMinutes
-    : (str) => {
-        if (!str || !str.includes(':')) return null;
-        const [hh, mm] = str.split(':').map(Number);
-        return (Number.isNaN(hh) || Number.isNaN(mm)) ? null : hh * 60 + mm;
-      };
-  const startMin = parseM(slot.start);
-  let endMin = parseM(slot.end);
-  if (startMin === null || endMin === null) return;
-  if (endMin <= startMin) endMin += 1440;
-
-  let slotMin = endMin - startMin;
-  if (isCurrentOutage) {
-    let nowMin = _getFacilityCurrentMinutes();
-    if (nowMin < startMin && endMin > 1440) nowMin += 1440;
-    if (nowMin >= startMin && nowMin < endMin) slotMin = Math.max(5, endMin - nowMin);
-  }
+  const slotMin = Math.max(5, slot.endMin - slot.startMin);
   const slotHours = slotMin / 60.0;
   const needSlotL = slotHours * nominal;
   const slotDesc = isCurrentOutage
-    ? `поточне відкл. до <b>${escapeHtml(slot.end)}</b> (${escapeHtml(formatHoursToHuman(slotHours))})`
-    : `слот <b>${escapeHtml(slot.start)}–${escapeHtml(slot.end)}</b> (${escapeHtml(formatHoursToHuman(slotHours))})`;
+    ? `поточне відкл.${workWin.enforced ? ' у робочий час' : ''} до <b>${escapeHtml(slot.end)}</b> (${escapeHtml(formatHoursToHuman(slotHours))})`
+    : `слот${workWin.enforced ? ' у робочий час' : ''} <b>${escapeHtml(slot.start)}–${escapeHtml(slot.end)}</b> (${escapeHtml(formatHoursToHuman(slotHours))})`;
 
   if (inMeas && fuelL <= 0) {
     yasnoEl.className = 'yasno-fuel-readiness';

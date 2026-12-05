@@ -1,12 +1,15 @@
 package ua.pp.sdgen.app;
 
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.WebView;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
@@ -17,6 +20,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
         boolean hasPendingWebBoot = WebOtaManager.prepareBeforeBridgeCreate(this);
         registerPlugin(OtaUpdaterPlugin.class);
         registerPlugin(FcmPushPlugin.class);
@@ -69,6 +73,7 @@ public class MainActivity extends BridgeActivity {
             }
         };
         getOnBackPressedDispatcher().addCallback(this, backCallback);
+        syncSystemThemeToWebView(getResources().getConfiguration());
     }
 
     @Override
@@ -78,7 +83,32 @@ public class MainActivity extends BridgeActivity {
         if (backCallback != null) {
             backCallback.setEnabled(true);
         }
+        syncSystemThemeToWebView(getResources().getConfiguration());
         notifyWebViewResume("resume");
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        syncSystemThemeToWebView(newConfig);
+    }
+
+    private boolean isSystemNightMode(Configuration config) {
+        if (config == null) return false;
+        return (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void syncSystemThemeToWebView(Configuration config) {
+        WebView webView = (bridge != null) ? bridge.getWebView() : null;
+        if (webView == null) {
+            return;
+        }
+        final boolean isDark = isSystemNightMode(config);
+        final String js = "window.__nativeSystemDark=" + isDark
+            + ";if(typeof window.__onNativeThemeChanged==='function'){window.__onNativeThemeChanged(" + isDark + ");}";
+        webView.post(() -> webView.evaluateJavascript(js, null));
+        // Re-sync shortly after initial page load in case onCreate ran before JS executed
+        webView.postDelayed(() -> webView.evaluateJavascript(js, null), 600);
     }
 
     @Override

@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 RES_DIR = ROOT / "android" / "app" / "src" / "main" / "res"
-LOGO_PATH = ROOT / "frontend" / "icons" / "icon-512.png"
+LOGO_PATH = ROOT / "frontend" / "icons" / "icon-maskable-512.png"
 
 BG_RGBA = (15, 23, 42, 255)  # #0F172A matching icon-maskable-512 background
 

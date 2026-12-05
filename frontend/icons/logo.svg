@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="SD-GEN016 Logo">
+  <!-- Background squircle -->
+  <rect x="0" y="0" width="512" height="512" rx="112" ry="112" fill="#0F172A"/>
+
+  <!-- Cyan electric ring -->
+  <circle cx="256" cy="204" r="118" fill="none" stroke="#29B6F6" stroke-width="28"/>
+
+  <!-- Navy cutout halo behind lightning bolt where it crosses the ring -->
+  <polygon
+    points="296,52 178,224 248,224 214,358 336,184 264,184"
+    fill="#0F172A"
+    stroke="#0F172A"
+    stroke-width="26"
+    stroke-linejoin="miter"
+  />
+
+  <!-- Bold amber lightning bolt -->
+  <polygon
+    points="296,52 178,224 248,224 214,358 336,184 264,184"
+    fill="#F59E0B"
+  />
+
+  <!-- Crisp bold "SD" wordmark -->
+  <text
+    x="256"
+    y="456"
+    text-anchor="middle"
+    fill="#FFFFFF"
+    font-family="Segoe UI, Arial, Helvetica Neue, sans-serif"
+    font-size="112"
+    font-weight="800"
+    letter-spacing="8"
+  >SD</text>
+</svg>

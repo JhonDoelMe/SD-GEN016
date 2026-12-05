@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
   <title>Service Desk Генератора | SD-GEN016</title>
 
   <!-- Theme Early Initializer (Prevents FOUC flicker) -->
@@ -18,7 +19,9 @@
         } else {
           var hour = new Date().getHours();
           var isNight = (hour < 7 || hour >= 20);
-          var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var systemDark = (typeof window.__nativeSystemDark === 'boolean')
+            ? window.__nativeSystemDark
+            : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
           isDark = isNight || systemDark;
         }
         if (!isDark) {
@@ -34,15 +37,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Генератор">
+  <link rel="icon" type="image/svg+xml" href="/frontend/icons/logo.svg">
   <link rel="icon" type="image/x-icon" href="/frontend/favicon.ico">
   <link rel="icon" type="image/png" sizes="192x192" href="/frontend/icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/frontend/icons/apple-touch-icon.png">
 
   <!-- Modular Stylesheets (Loaded in Parallel) -->
-  <link rel="stylesheet" href="/frontend/css/base.css?v=6.4.5">
-  <link rel="stylesheet" href="/frontend/css/components.css?v=6.4.5">
-  <link rel="stylesheet" href="/frontend/css/views.css?v=6.4.5">
-  <link rel="stylesheet" href="/frontend/css/layout.css?v=6.4.5">
+  <link rel="stylesheet" href="/frontend/css/base.css?v=6.5.0">
+  <link rel="stylesheet" href="/frontend/css/components.css?v=6.5.0">
+  <link rel="stylesheet" href="/frontend/css/views.css?v=6.5.0">
+  <link rel="stylesheet" href="/frontend/css/layout.css?v=6.5.0">
 </head>
 <body>
 
@@ -179,9 +183,10 @@
       <div class="nav-group-title">Система та налаштування</div>
       <button type="button" class="nav-item" id="navTabAdmin" data-tab="tab-admin">⚙️ Адміністрування</button>
       <button type="button" class="nav-item nav-item-install" id="navDrawerInstallApp" style="display: none;" onclick="toggleNavDrawer(false); openInstallAppModal();">📲 Встановити застосунок</button>
+      <button type="button" class="nav-item" id="navDrawerAboutApp" style="display: none;" onclick="toggleNavDrawer(false); openModal('modalAboutApp');">ℹ️ Про додаток</button>
     </nav>
     <div class="nav-drawer-footer">
-      <span>SD-GEN016 • v6.4.5</span>
+      <span>SD-GEN016 • v6.5.0</span>
       <button type="button" class="footer-link-btn" style="padding: 0; font-size: 0.76rem;" onclick="toggleNavDrawer(false); openModal('modalOfflineQueue');">📡 Черга PWA</button>
     </div>
   </aside>
@@ -437,16 +442,16 @@
   <div id="toast" class="toast">Повідомлення</div>
 
   <!-- Core Application Scripts (Heavy Modules Lazy-Loaded via ViewLoader) -->
-  <script src="/frontend/js/core.js?v=6.4.5"></script>
-  <script src="/frontend/js/demo-mode.js?v=6.4.5"></script>
-  <script src="/frontend/js/view-loader.js?v=6.4.5"></script>
-  <script src="/frontend/js/offline-queue.js?v=6.4.5"></script>
-  <script src="/frontend/js/theme-format.js?v=6.4.5"></script>
-  <script src="/frontend/js/auth-nav.js?v=6.4.5"></script>
-  <script src="/frontend/js/dashboard.js?v=6.4.5"></script>
-  <script src="/frontend/js/weather-alerts.js?v=6.4.5"></script>
-  <script src="/frontend/js/yasno.js?v=6.4.5"></script>
-  <script src="/frontend/js/notifications.js?v=6.4.5"></script>
+  <script src="/frontend/js/core.js?v=6.5.0"></script>
+  <script src="/frontend/js/demo-mode.js?v=6.5.0"></script>
+  <script src="/frontend/js/view-loader.js?v=6.5.0"></script>
+  <script src="/frontend/js/offline-queue.js?v=6.5.0"></script>
+  <script src="/frontend/js/theme-format.js?v=6.5.0"></script>
+  <script src="/frontend/js/auth-nav.js?v=6.5.0"></script>
+  <script src="/frontend/js/dashboard.js?v=6.5.0"></script>
+  <script src="/frontend/js/weather-alerts.js?v=6.5.0"></script>
+  <script src="/frontend/js/yasno.js?v=6.5.0"></script>
+  <script src="/frontend/js/notifications.js?v=6.5.0"></script>
 
   <!-- PWA Service Worker Registration -->
   <script>

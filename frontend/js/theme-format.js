@@ -19,6 +19,9 @@ function isDaytime() {
 }
 
 function doesSystemPreferDark() {
+  if (typeof window.__nativeSystemDark === 'boolean') {
+    return window.__nativeSystemDark;
+  }
   return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
 }
 
@@ -72,7 +75,7 @@ function applyTheme(mode, notify = false) {
   const accThemeLabel = document.getElementById('accountThemeLabel');
   if (accThemeLabel) {
     if (mode === 'auto') {
-      accThemeLabel.innerText = effective === 'light' ? 'Авто (день)' : 'Авто (ніч)';
+      accThemeLabel.innerText = effective === 'light' ? 'Авто (світла)' : 'Авто (темна)';
     } else if (mode === 'light') {
       accThemeLabel.innerText = 'Світла ☀️';
     } else {
@@ -130,23 +133,36 @@ function initTheme() {
   if (window.matchMedia) {
     try {
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const onSchemeChange = () => {
+        if (getThemePreference() === 'auto') {
+          applyTheme('auto', false);
+        }
+      };
       if (mediaQuery.addEventListener) {
-        mediaQuery.addEventListener('change', () => {
-          if (getThemePreference() === 'auto') {
-            applyTheme('auto', false);
-          }
-        });
+        mediaQuery.addEventListener('change', onSchemeChange);
       } else if (mediaQuery.addListener) {
-        mediaQuery.addListener(() => {
-          if (getThemePreference() === 'auto') {
-            applyTheme('auto', false);
-          }
-        });
+        mediaQuery.addListener(onSchemeChange);
       }
     } catch (_) {}
   }
+
+  // Re-evaluate auto theme when app/tab returns to foreground (mobile browsers & WebView often miss background mediaQuery events)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      checkAutoThemeTransition();
+    }
+  });
+  window.addEventListener('focus', checkAutoThemeTransition);
+  window.addEventListener('pageshow', checkAutoThemeTransition);
+  setInterval(checkAutoThemeTransition, 60000);
 }
 
+window.__onNativeThemeChanged = function (isDark) {
+  window.__nativeSystemDark = Boolean(isDark);
+  if (getThemePreference() === 'auto') {
+    applyTheme('auto', false);
+  }
+};
 window.cycleTheme = cycleTheme;
 window.applyTheme = applyTheme;
 

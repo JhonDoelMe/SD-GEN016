@@ -29,6 +29,7 @@
   border-radius: 9999px;
   font-size: 0.85rem;
   font-weight: 700;
+  line-height: 1.2;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   white-space: nowrap;
@@ -214,14 +215,17 @@
 .gen-hours-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.26rem 0.62rem;
-  border-radius: 999px;
+  gap: 0.35rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 9999px;
   border: 1px solid var(--border-color);
   background: var(--bg-subtle);
   color: var(--text-muted);
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
   transition: border-color 0.2s, color 0.2s;
 }

@@ -4,7 +4,7 @@
 (function initViewLoader() {
   const selfSrc = document.currentScript?.src || '';
   const vMatch = selfSrc.match(/[?&]v=([^&]+)/);
-  const ASSET_VERSION = vMatch ? vMatch[1] : '6.4.5';
+  const ASSET_VERSION = vMatch ? vMatch[1] : '6.5.0';
 
   const loadedViews = new Set();
   const viewPromises = new Map();
@@ -88,6 +88,7 @@
     modalOfflineQueue:       { view: 'modals-utility.html', scripts: [] },
 
     // Legal Modals
+    modalAboutApp:           { view: 'modals-legal.html', scripts: [] },
     modalLicense:            { view: 'modals-legal.html', scripts: [] },
     modalPrivacyPolicy:      { view: 'modals-legal.html', scripts: [] },
     modalTermsOfService:     { view: 'modals-legal.html', scripts: [] },
