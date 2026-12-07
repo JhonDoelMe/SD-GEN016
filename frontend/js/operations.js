@@ -295,13 +295,16 @@ async function loadRunsData() {
     const nowMs = Date.now();
     window.renderPaginatedTable('allRunsTable', runs, (r) => {
       const isTest = !!(r.is_test || r.status === 'TEST');
+      const isEdited = !isTest && String(r.note || '').includes('[Коригування часу:');
       const durText = r.duration_formatted || (r.duration_seconds != null ? formatDuration(r.duration_seconds) : (r.duration_hours ? formatHoursToHms(r.duration_hours) : '-'));
       const consText = isTest ? '0.0 л' : (r.calculated_consumption_l != null ? formatLiters(r.calculated_consumption_l) : '-');
       const startFuel = r.start_fuel_level_l != null ? formatLiters(r.start_fuel_level_l) : '-';
       const endFuel = r.end_fuel_level_l != null ? formatLiters(r.end_fuel_level_l) : '-';
       const idCell = isTest
         ? `#${Number(r.id)} <span class="badge-warning" style="font-size:0.7rem;padding:0.1rem 0.35rem;border-radius:0.3rem;margin-left:0.25rem;">🧪 Тест</span>`
-        : `#${Number(r.id)}`;
+        : (isEdited
+          ? `#${Number(r.id)} <span class="run-edited-pill" title="Час зміни скориговано адміністратором">✏️ скориг.</span>`
+          : `#${Number(r.id)}`);
       let actionsHtml = '-';
       if (canManageTest && r.status !== 'RUNNING') {
         if (isTest) {
@@ -324,7 +327,7 @@ async function loadRunsData() {
         }
       }
       return `
-        <tr style="${isTest ? 'opacity: 0.72;' : ''}">
+        <tr class="${isEdited ? 'run-row-edited' : ''}" style="${isTest ? 'opacity: 0.72;' : ''}">
           <td>${idCell}</td>
           <td>${formatDateTime(r.start_time)}</td>
           <td>${r.end_time ? formatDateTime(r.end_time) : '<i>в процесі...</i>'}</td>

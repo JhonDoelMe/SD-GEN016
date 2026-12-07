@@ -2931,4 +2931,48 @@
 [data-theme="light"] .net-pill-orange { color: #c2410c; }
 [data-theme="light"] .net-pill-danger { color: #b91c1c; }
 
+/* Subtle muted red outline for admin time-edited shifts in Runs log */
+tr.run-row-edited td {
+  background: rgba(239, 68, 68, 0.055);
+  border-top: 1px solid rgba(239, 68, 68, 0.28);
+  border-bottom: 1px solid rgba(239, 68, 68, 0.28);
+}
+tr.run-row-edited td:first-child {
+  border-left: 3px solid rgba(239, 68, 68, 0.55);
+}
+tr.run-row-edited td:last-child {
+  border-right: 1px solid rgba(239, 68, 68, 0.28);
+}
+tr.run-row-edited:hover td {
+  background: rgba(239, 68, 68, 0.09);
+}
+.run-edited-pill {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.08rem 0.36rem;
+  margin-left: 0.25rem;
+  border-radius: 0.3rem;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.32);
+  vertical-align: middle;
+}
+[data-theme="light"] tr.run-row-edited td {
+  background: rgba(239, 68, 68, 0.045);
+  border-top-color: rgba(220, 38, 38, 0.24);
+  border-bottom-color: rgba(220, 38, 38, 0.24);
+}
+[data-theme="light"] tr.run-row-edited td:first-child {
+  border-left-color: rgba(220, 38, 38, 0.5);
+}
+[data-theme="light"] tr.run-row-edited td:last-child {
+  border-right-color: rgba(220, 38, 38, 0.24);
+}
+[data-theme="light"] .run-edited-pill {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(220, 38, 38, 0.28);
+}
+
 
