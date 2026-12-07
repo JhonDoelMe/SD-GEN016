@@ -471,3 +471,36 @@
     </div>
   </div>
 
+  <div id="modalEditRunTimes" class="modal-overlay">
+    <div class="modal-content" style="max-width: 480px;">
+      <div class="modal-header">
+        <h3>✏️ Коригування часу зміни <span id="editRunTimesTitleId" style="color: var(--accent-cyan);"></span></h3>
+        <button type="button" class="close-btn" onclick="closeModal('modalEditRunTimes')">&times;</button>
+      </div>
+      <form id="editRunTimesForm">
+        <input type="hidden" id="editRunTimesId">
+        <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 0.55rem; padding: 0.7rem 0.85rem; margin-bottom: 1rem; font-size: 0.82rem; color: var(--text-muted); line-height: 1.45;">
+          ℹ️ Доступно <b>лише у неробочий час</b>, при зупиненому генераторі та в межах <b>48 годин</b> після завершення зміни.
+          Мотогодини, залишок у баку та графік ТО перерахуються автоматично; надлишок понад об'єм бака повернеться на склад ПММ (у резерв).
+        </div>
+        <div id="editRunTimesCurrentInfo" style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.85rem;"></div>
+        <div class="form-group">
+          <label for="editRunStartTime">Новий час запуску *</label>
+          <input type="datetime-local" id="editRunStartTime" required>
+        </div>
+        <div class="form-group">
+          <label for="editRunEndTime">Новий час зупинки *</label>
+          <input type="datetime-local" id="editRunEndTime" required>
+        </div>
+        <div class="form-group">
+          <label for="editRunReason">Причина коригування (для аудиту) *</label>
+          <input type="text" id="editRunReason" required minlength="3" maxlength="500" placeholder="напр. Оператор забув натиснути Стоп о 14:30">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" onclick="closeModal('modalEditRunTimes')">Скасувати</button>
+          <button type="submit" id="btnSubmitEditRunTimes" class="btn-primary">💾 Зберегти та перерахувати</button>
+        </div>
+      </form>
+    </div>
+  </div>
+

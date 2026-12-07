@@ -11,7 +11,7 @@ from backend.app.models.maintenance import MaintenanceSchedule
 from backend.app.schemas.generator import (
     GeneratorOut, GeneratorWizardSetup, GeneratorCreate, GeneratorStartRequest,
     GeneratorStopRequest, GeneratorRunOut, GeneratorUpdate, GeneratorManualRunCreate,
-    GeneratorFacilityTransferRequest
+    GeneratorFacilityTransferRequest, GeneratorRunTimeEditRequest,
 )
 from backend.app.api.deps import (
     get_current_user,
@@ -30,6 +30,7 @@ from backend.app.services.generator_service import (
     get_generator_cooldown_remaining, get_generators_cooldown_map,
     get_generators_idle_info_map,
     toggle_run_test_flag, delete_test_run, cleanup_short_runs_as_test,
+    edit_run_times,
 )
 from backend.app.services.fuel_service import compute_live_tank_levels_map
 from backend.app.services.idempotency_service import resolve_idempotency_key, run_idempotent_endpoint
@@ -407,6 +408,38 @@ async def list_runs(
     res = await db.execute(query)
     runs = res.scalars().all()
     return [run_to_out(r) for r in runs]
+
+
+@router.patch("/runs/{run_id}/times")
+async def api_edit_run_times(
+    run_id: int,
+    payload: GeneratorRunTimeEditRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_admin),
+):
+    """
+    Коригування часу початку/закінчення завершеної зміни (Admin / SuperAdmin):
+    лише в неробочий час, при зупиненому генераторі та в 48-годинному вікні.
+    Автоматично перераховує мотогодини, бак і повертає надлишок палива на склад / у резерв.
+    """
+    result = await edit_run_times(
+        db=db,
+        run_id=run_id,
+        start_time=payload.start_time,
+        end_time=payload.end_time,
+        reason=payload.reason,
+        user=current_user,
+        ip_address=get_client_ip(request),
+    )
+    return {
+        "run": run_to_out(result["run"]),
+        "delta_hours": result["delta_hours"],
+        "delta_consumption_l": result["delta_consumption_l"],
+        "tank_after_l": result["tank_after_l"],
+        "overflow_to_stock_l": result["overflow_to_stock_l"],
+        "canisters_promoted": result["canisters_promoted"],
+    }
 
 
 @router.post("/runs/{run_id}/toggle-test", response_model=GeneratorRunOut)

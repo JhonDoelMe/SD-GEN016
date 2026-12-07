@@ -2694,6 +2694,7 @@ const _UA_ACTION_LABELS = {
   GENERATOR_STOP: '⏹️ Зупинка генератора',
   GENERATOR_MANUAL_RUN: '📝 Ручний запис роботи генератора',
   GENERATOR_MANUAL_RUN_ADDED: '📝 Ручний запис роботи генератора',
+  GENERATOR_RUN_TIME_EDITED: '✏️ Коригування часу зміни',
   GENERATOR_CREATED: '⚡ Створення генератора',
   GENERATOR_UPDATED: '⚙️ Оновлення генератора',
   GENERATOR_DELETED: '🗑️ Видалення генератора',

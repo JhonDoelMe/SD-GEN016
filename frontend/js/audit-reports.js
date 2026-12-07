@@ -27,6 +27,7 @@ const AUDIT_ACTION_MAP_UA = {
   'GENERATOR_FUEL_RECONCILED': 'Звірка залишку пального в баку',
   'GENERATOR_FUEL_DEFICIT': 'Обліковий дефіцит пального (надлишок)',
   'GENERATOR_TEST_RUN': 'Тестовий пуск генератора',
+  'GENERATOR_RUN_TIME_EDITED': 'Коригування часу робочої зміни',
   'GENERATOR_RUN_TEST_TOGGLED': 'Зміна статусу тестового пуску',
   'GENERATOR_TEST_RUN_DELETED': 'Видалення тестового пуску',
   'GENERATOR_SHORT_RUNS_CLEANUP': 'Масове очищення коротких пусків',

@@ -4,7 +4,7 @@
 (function initViewLoader() {
   const selfSrc = document.currentScript?.src || '';
   const vMatch = selfSrc.match(/[?&]v=([^&]+)/);
-  const ASSET_VERSION = vMatch ? vMatch[1] : '6.5.0';
+  const ASSET_VERSION = vMatch ? vMatch[1] : '6.5.1';
 
   const loadedViews = new Set();
   const viewPromises = new Map();
@@ -39,6 +39,7 @@
     // Operator Modals
     modalStopGen:            { view: 'modals-ops.html', scripts: [] },
     modalManualRun:          { view: 'modals-ops.html', scripts: [] },
+    modalEditRunTimes:       { view: 'modals-ops.html', scripts: ['operations.js'] },
     modalReceipt:            { view: 'modals-ops.html', scripts: ['fuel.js'] },
     modalEditReceipt:        { view: 'modals-ops.html', scripts: ['fuel.js'] },
     modalReceiptPhotoViewer: { view: 'modals-ops.html', scripts: ['fuel.js'] },

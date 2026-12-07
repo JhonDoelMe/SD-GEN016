@@ -291,6 +291,8 @@ async function loadRunsData() {
     const showTest = !!document.getElementById('runsShowTestToggle')?.checked;
     const q = (currentGeneratorId ? '&generator_id=' + encodeURIComponent(currentGeneratorId) : '') + (showTest ? '&include_test=true' : '');
     const runs = await api('/generator/runs?limit=200' + q);
+    window._lastRunsCache = Array.isArray(runs) ? runs : [];
+    const nowMs = Date.now();
     window.renderPaginatedTable('allRunsTable', runs, (r) => {
       const isTest = !!(r.is_test || r.status === 'TEST');
       const durText = r.duration_formatted || (r.duration_seconds != null ? formatDuration(r.duration_seconds) : (r.duration_hours ? formatHoursToHms(r.duration_hours) : '-'));
@@ -309,7 +311,16 @@ async function loadRunsData() {
               <button type="button" class="btn-secondary" style="padding:0.2rem 0.45rem;font-size:0.75rem;width:auto;color:#f87171;" title="Видалити тестовий пуск" onclick="deleteTestRunById(${Number(r.id)})">🗑️</button>
             </div>`;
         } else {
-          actionsHtml = `<button type="button" class="btn-secondary" style="padding:0.2rem 0.45rem;font-size:0.75rem;width:auto;" title="Позначити як тестовий (виключити зі звітів)" onclick="toggleRunTestFlag(${Number(r.id)}, true)">🧪</button>`;
+          const endDt = r.end_time ? parseUTCDate(r.end_time) : null;
+          const within48h = !!(endDt && (nowMs - endDt.getTime()) <= 48 * 3600 * 1000);
+          const editBtn = within48h
+            ? `<button type="button" class="btn-secondary" style="padding:0.2rem 0.45rem;font-size:0.75rem;width:auto;color:#38bdf8;" title="Коригувати час початку/кінця (у неробочий час, 48 год)" onclick="openEditRunTimesModal(${Number(r.id)})">✏️</button>`
+            : '';
+          actionsHtml = `
+            <div style="display:flex;gap:0.35rem;white-space:nowrap;">
+              ${editBtn}
+              <button type="button" class="btn-secondary" style="padding:0.2rem 0.45rem;font-size:0.75rem;width:auto;" title="Позначити як тестовий (виключити зі звітів)" onclick="toggleRunTestFlag(${Number(r.id)}, true)">🧪</button>
+            </div>`;
         }
       }
       return `
@@ -385,4 +396,98 @@ async function cleanupShortRunsPrompt() {
   }
 }
 window.cleanupShortRunsPrompt = cleanupShortRunsPrompt;
+
+function _toKyivDatetimeLocalValue(isoUtc) {
+  const dt = parseUTCDate(isoUtc);
+  if (!dt) return '';
+  try {
+    const tz = (currentGenerator && currentGenerator.timezone) || 'Europe/Kyiv';
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(dt);
+    const get = (t) => parts.find((p) => p.type === t)?.value || '00';
+    const hh = get('hour') === '24' ? '00' : get('hour');
+    return `${get('year')}-${get('month')}-${get('day')}T${hh}:${get('minute')}`;
+  } catch (_) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+  }
+}
+
+async function openEditRunTimesModal(runId) {
+  const run = (window._lastRunsCache || []).find((r) => Number(r.id) === Number(runId));
+  if (!run) {
+    showToast('Запис зміни не знайдено. Оновіть журнал.', 'error');
+    return;
+  }
+  await openModal('modalEditRunTimes');
+  const idInput = document.getElementById('editRunTimesId');
+  const titleId = document.getElementById('editRunTimesTitleId');
+  const infoEl = document.getElementById('editRunTimesCurrentInfo');
+  const startIn = document.getElementById('editRunStartTime');
+  const endIn = document.getElementById('editRunEndTime');
+  const reasonIn = document.getElementById('editRunReason');
+
+  if (idInput) idInput.value = String(run.id);
+  if (titleId) titleId.textContent = `#${run.id}`;
+  if (infoEl) {
+    const dur = run.duration_formatted || (run.duration_seconds != null ? formatDuration(run.duration_seconds) : '-');
+    infoEl.innerHTML = `Поточний запис: <b>${escapeHtml(formatDateTime(run.start_time))}</b> → <b>${escapeHtml(formatDateTime(run.end_time))}</b> (${escapeHtml(dur)})`;
+  }
+  if (startIn) startIn.value = _toKyivDatetimeLocalValue(run.start_time);
+  if (endIn) endIn.value = _toKyivDatetimeLocalValue(run.end_time);
+  if (reasonIn) reasonIn.value = '';
+}
+window.openEditRunTimesModal = openEditRunTimesModal;
+
+document.addEventListener('submit', async (e) => {
+  if (!e.target || e.target.id !== 'editRunTimesForm') return;
+  e.preventDefault();
+  const runId = Number(document.getElementById('editRunTimesId')?.value || 0);
+  const startVal = document.getElementById('editRunStartTime')?.value;
+  const endVal = document.getElementById('editRunEndTime')?.value;
+  const reason = (document.getElementById('editRunReason')?.value || '').trim();
+  const btn = document.getElementById('btnSubmitEditRunTimes');
+
+  if (!runId || !startVal || !endVal || reason.length < 3) {
+    showToast('Заповніть час початку, зупинки та причину (мін. 3 символи)', 'warning');
+    return;
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ Збереження...';
+  }
+  try {
+    const res = await api(`/generator/runs/${runId}/times`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        start_time: startVal,
+        end_time: endVal,
+        reason,
+      }),
+    });
+    closeModal('modalEditRunTimes');
+    const dH = Number(res?.delta_hours || 0);
+    const dSign = dH >= 0 ? '+' : '';
+    const ovL = Number(res?.overflow_to_stock_l || 0);
+    const ovNote = ovL > 0 ? ` · у склад/резерв: +${ovL.toFixed(1)} л` : '';
+    showToast(`✅ Зміну #${runId} скориговано (${dSign}${dH.toFixed(2)} год${ovNote})`, 'success');
+    await loadRunsData();
+    if (typeof loadDashboardData === 'function') await loadDashboardData();
+    if (typeof loadFuelData === 'function') loadFuelData();
+  } catch (err) {
+    showToast(err.message || 'Не вдалося скоригувати час зміни', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '💾 Зберегти та перерахувати';
+    }
+  }
+});
 

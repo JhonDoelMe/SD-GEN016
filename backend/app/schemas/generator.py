@@ -137,6 +137,12 @@ class GeneratorManualRunCreate(BaseModel):
     skip_cooldown: bool = Field(False, description="Пропуск 60-секундного кулдауну (для адміністраторів або тестів)")
 
 
+class GeneratorRunTimeEditRequest(BaseModel):
+    start_time: datetime.datetime = Field(..., description="Новий час запуску генератора")
+    end_time: datetime.datetime = Field(..., description="Новий час зупинки генератора")
+    reason: str = Field(..., min_length=3, max_length=500, description="Обов'язкова причина коригування часу зміни")
+
+
 class GeneratorRunOut(BaseModel):
     id: int
     generator_id: int
