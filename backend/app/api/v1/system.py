@@ -116,6 +116,7 @@ class SystemSettingsUpdateRequest(BaseModel):
     email_notify_critical_fault: Optional[bool] = None
     email_notify_maintenance_due: Optional[bool] = None
     email_weekly_report_enabled: Optional[bool] = None
+    email_weekly_report_format: Optional[str] = Field(default=None, pattern=r"^(pdf|xlsx|both)$")
     email_weekly_recipients: Optional[str] = Field(default=None, max_length=500)
     email_weekly_send_day: Optional[int] = Field(default=None, ge=0, le=6)
     email_weekly_send_time: Optional[str] = Field(default=None, max_length=10)
@@ -379,6 +380,7 @@ async def update_admin_system_settings(
         "email_notify_critical_fault",
         "email_notify_maintenance_due",
         "email_weekly_report_enabled",
+        "email_weekly_report_format",
         "email_weekly_recipients",
         "email_weekly_send_day",
         "email_weekly_send_time",
@@ -566,9 +568,10 @@ async def send_weekly_digest_manual(
     current_user: User = Depends(get_current_admin)
 ) -> Dict[str, Any]:
     """
-    Примусова генерація та відправка щотижневого звіту Excel на вказану адресу або список адрес із налаштувань.
+    Примусова генерація та відправка щотижневого звіту (PDF з печаткою та/або Excel) на вказану адресу або список адрес із налаштувань.
     """
     from backend.app.services.report_service import generate_excel_report
+    from backend.app.services.pdf_report_service import generate_signed_pdf_report
     from backend.app.services.email_service import send_weekly_digest_email
 
     recipients_str = recipient or str(get_runtime_setting("email_weekly_recipients", "")).strip()
@@ -584,14 +587,54 @@ async def send_weekly_digest_manual(
 
     target_fac = facility_id or get_runtime_setting("email_weekly_facility_id") or get_runtime_setting("default_facility_id")
     target_gen = generator_id or get_runtime_setting("email_weekly_generator_id") or get_runtime_setting("default_generator_id")
-    excel_bytes = await generate_excel_report(db=db, facility_id=target_fac, generator_id=target_gen)
+    report_format = str(get_runtime_setting("email_weekly_report_format", "pdf") or "pdf").strip().lower()
+    if report_format not in ("pdf", "xlsx", "both"):
+        report_format = "pdf"
+
     now_dt = now_facility()
     week_ago = now_dt - datetime.timedelta(days=7)
+    end_utc = now_dt.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+    start_utc = week_ago.astimezone(datetime.timezone.utc).replace(tzinfo=None)
     period_label = f"{week_ago.strftime('%d.%m.%Y')} — {now_dt.strftime('%d.%m.%Y')}"
+
+    pdf_bytes = None
+    excel_bytes = None
+    report_uid = None
+    report_sha256 = None
+    verify_url = None
+    issued_by = f"{current_user.full_name} ({current_user.login})" if current_user.full_name else current_user.login
+
+    if report_format in ("pdf", "both"):
+        signed_pdf = await generate_signed_pdf_report(
+            db=db,
+            facility_id=target_fac,
+            generator_id=target_gen,
+            start_date=start_utc,
+            end_date=end_utc,
+            issued_by=issued_by,
+            report_type="WEEKLY_DIGEST_PDF",
+        )
+        pdf_bytes = signed_pdf.pdf_bytes
+        report_uid = signed_pdf.report_uid
+        report_sha256 = signed_pdf.sha256_hash
+        verify_url = signed_pdf.verify_url
+
+    if report_format in ("xlsx", "both"):
+        excel_bytes = await generate_excel_report(
+            db=db,
+            facility_id=target_fac,
+            generator_id=target_gen,
+            start_date=start_utc,
+            end_date=end_utc,
+        )
 
     res = await send_weekly_digest_email(
         recipients=rec_list,
         excel_bytes=excel_bytes,
+        pdf_bytes=pdf_bytes,
+        report_uid=report_uid,
+        report_sha256=report_sha256,
+        verify_url=verify_url,
         period_label=period_label,
         summary_text=f"Звіт надіслано адміністратором {current_user.full_name} ({current_user.login}).",
         db=db,
@@ -604,7 +647,7 @@ async def send_weekly_digest_manual(
         entity_type="SystemSetting",
         entity_id="email",
         user_id=current_user.id,
-        details={"recipients": rec_list, "result": res},
+        details={"recipients": rec_list, "format": report_format, "report_uid": report_uid, "result": res},
         ip_address=get_client_ip(request)
     )
     await db.commit()

@@ -1035,8 +1035,46 @@ async def generate_measurement_statement_pdf(
         pdf.cell(30, 7.5, "____.__.202__", border=1, align="C")
         pdf.ln()
 
+    from backend.app.services.pdf_report_service import draw_electronic_seal_box
+    from backend.app.services.pdf_signing_service import (
+        build_verify_url,
+        generate_report_uid,
+        sign_and_register_pdf,
+    )
+
+    report_uid = generate_report_uid("INV")
+    verify_url = build_verify_url(report_uid)
+    generated_str = to_facility_time(utc_now()).strftime("%d.%m.%Y, %H:%M:%S")
+    draw_electronic_seal_box(
+        pdf=pdf,
+        font_family=font_family,
+        has_utf8=has_utf8,
+        report_uid=report_uid,
+        generated_str=generated_str,
+        issued_by=f"Комісійна відомість ({stmt_no})",
+        verify_url=verify_url,
+    )
+
     raw_bytes = pdf.output()
-    pdf_bytes = bytes(raw_bytes)
+    signed_res = await sign_and_register_pdf(
+        db=db,
+        raw_pdf_bytes=bytes(raw_bytes),
+        report_uid=report_uid,
+        report_type="MEASUREMENT_PDF",
+        title=f"Відомість контрольного заміру та інвентаризації ПММ ({stmt_no})",
+        period_label=f"{_fmt_pdf_dt(m.started_at)} — {_fmt_pdf_dt(getattr(m, 'finished_at', None) or getattr(m, 'approved_at', None) or m.updated_at)}",
+        issued_by=f"Комісійна відомість ({stmt_no})",
+        facility_id=m.facility_id,
+        facility_name=fac.name if fac else None,
+        generator_id=m.generator_id,
+        generator_name=gen.name if gen else None,
+        summary_data={
+            "statement_number": stmt_no,
+            "total_fuel_consumed_l": round(float(m.total_fuel_consumed_l or 0.0), 2),
+            "total_hours_elapsed": round(float(m.total_hours_elapsed or 0.0), 2),
+        },
+    )
+    pdf_bytes = signed_res.pdf_bytes
 
     if m.status == "PENDING_APPROVAL" and m.document_downloaded_at is None:
         m.document_downloaded_at = utc_now()

@@ -1,4 +1,5 @@
 import datetime
+import io
 from typing import Optional, List, Sequence, Any
 from fpdf import FPDF
 from sqlalchemy import select, or_, and_
@@ -12,6 +13,13 @@ from backend.app.models.maintenance import MaintenanceRecord, MaintenanceSchedul
 from backend.app.models.fault import Fault
 from backend.app.models.facility import Facility
 from backend.app.services.measurement_service import _resolve_cyrillic_font_pair, _pdf_safe_text
+from backend.app.services.pdf_signing_service import (
+    SignedReportResult,
+    build_verify_url,
+    generate_qr_png_bytes,
+    generate_report_uid,
+    sign_and_register_pdf,
+)
 from backend.app.services.report_service import (
     generate_operational_report,
     fmt_dt,
@@ -169,17 +177,98 @@ class OperationalReportPDF(FPDF):
             self._draw_row(total_row, widths, aligns, th, line_h, font_size, bold=True, fill_rgb=(226, 232, 240))
 
 
-async def generate_pdf_report(
+def draw_electronic_seal_box(
+    pdf: FPDF,
+    font_family: str,
+    has_utf8: bool,
+    report_uid: str,
+    generated_str: str,
+    issued_by: str,
+    verify_url: str,
+) -> None:
+    """Draw a compact visual Electronic Seal + QR verification block on A4 Landscape PDF."""
+    t = lambda text: _pdf_safe_text(text if text not in (None, "") else "—", has_utf8)
+    if pdf.get_y() > 158:
+        pdf.add_page()
+    pdf.ln(3)
+    box_x = 12.0
+    box_y = pdf.get_y()
+    box_w = 273.0
+    box_h = 27.0
+
+    # Background & border
+    pdf.set_fill_color(248, 250, 252)
+    pdf.set_draw_color(30, 58, 138)
+    pdf.set_line_width(0.4)
+    pdf.rect(box_x, box_y, box_w, box_h, style="DF")
+
+    # Left navy accent bar
+    pdf.set_fill_color(30, 58, 138)
+    pdf.rect(box_x, box_y, 3.0, box_h, style="F")
+
+    # QR code image (23x23 mm)
+    qr_x = box_x + 5.0
+    qr_y = box_y + 2.0
+    try:
+        qr_bytes = generate_qr_png_bytes(verify_url, scale=4, border=1)
+        pdf.image(io.BytesIO(qr_bytes), x=qr_x, y=qr_y, w=23.0, h=23.0)
+    except Exception:
+        pass
+
+    # Text block right of QR
+    tx = box_x + 31.0
+    tw = box_w - 34.0
+
+    pdf.set_xy(tx, box_y + 2.2)
+    pdf.set_font(font_family, "B", 8.4)
+    pdf.set_text_color(30, 58, 138)
+    pdf.cell(tw, 4.4, t("ЕЛЕКТРОННА ПЕЧАТКА СИСТЕМИ SD-GEN016 (PAdES / SHA-256)"), border=0, align="L")
+
+    pdf.set_xy(tx, box_y + 7.0)
+    pdf.set_font(font_family, "B", 7.6)
+    pdf.set_text_color(15, 23, 42)
+    pdf.cell(tw, 4.0, t(f"Код документа: {report_uid}   •   Сформовано: {generated_str} (Europe/Kyiv)"), border=0, align="L")
+
+    pdf.set_xy(tx, box_y + 11.4)
+    pdf.set_font(font_family, "", 7.5)
+    pdf.set_text_color(51, 65, 85)
+    pdf.cell(tw, 4.0, t(f"Ініціатор: {issued_by}"), border=0, align="L")
+
+    pdf.set_xy(tx, box_y + 15.8)
+    pdf.set_font(font_family, "", 7.4)
+    pdf.set_text_color(29, 78, 216)
+    pdf.cell(tw, 4.0, t(f"Перевірка автентичності (QR / файл): {verify_url}"), border=0, align="L", link=verify_url)
+
+    pdf.set_xy(tx, box_y + 20.5)
+    pdf.set_font(font_family, "", 6.8)
+    pdf.set_text_color(100, 116, 139)
+    pdf.cell(
+        tw,
+        3.8,
+        t("Захищено криптографічним підписом PAdES (DocMDP). Будь-яка модифікація файлу порушує підпис та побайтовий SHA-256."),
+        border=0,
+        align="L",
+    )
+
+    pdf.set_text_color(15, 23, 42)
+    pdf.set_line_width(0.2)
+    pdf.set_xy(box_x, box_y + box_h + 1.0)
+
+
+async def generate_signed_pdf_report(
     db: AsyncSession,
     generator_id: Optional[int] = None,
     facility_id: Optional[int] = None,
     start_date: Optional[datetime.datetime] = None,
     end_date: Optional[datetime.datetime] = None,
-) -> bytes:
+    issued_by: str = "Система SD-GEN016",
+    report_type: str = "OPERATIONAL_PDF",
+) -> SignedReportResult:
     """
     Генерує багатосторінковий експлуатаційний звіт у форматі A4 Landscape PDF (fpdf2)
     з повною підтримкою української кирилиці, 6 розділами (ідентично Excel-звіту),
-    автоматичним перенесенням тексту та повторенням заголовків таблиць.
+    автоматичним перенесенням тексту, повторенням заголовків таблиць,
+    візуальною електронною печаткою з QR-кодом та криптографічним підписом PAdES.
     Не включає тестові пуски, обліковий дефіцит чи адмін-метрику місячної середньої витрати.
     """
     if not end_date:
@@ -691,12 +780,70 @@ async def generate_pdf_report(
         header_fill=(15, 118, 110),
     )
 
-    # Signature line at bottom
-    if pdf.get_y() > 178:
+    # Signature line + Electronic Seal at bottom
+    if pdf.get_y() > 148:
         pdf.add_page()
-    pdf.ln(6)
+    pdf.ln(5)
     pdf.set_font(font_family, "", 8.5)
     pdf.cell(135, 6, pdf.t("Відповідальна особа: _____________________________ / ___________________ /"), border=0, align="L")
     pdf.cell(138, 6, pdf.t(f"Дата підпису: «____» _______________ {now_facility().year} р."), border=0, align="R", new_x="LMARGIN", new_y="NEXT")
 
-    return bytes(pdf.output())
+    report_uid = generate_report_uid("SD")
+    verify_url = build_verify_url(report_uid)
+    draw_electronic_seal_box(
+        pdf=pdf,
+        font_family=font_family,
+        has_utf8=has_utf8,
+        report_uid=report_uid,
+        generated_str=generated_str,
+        issued_by=issued_by,
+        verify_url=verify_url,
+    )
+
+    raw_pdf_bytes = bytes(pdf.output())
+
+    summary_data = {
+        "total_hours": round(float(op_report.total_operating_hours or 0.0), 2),
+        "total_fuel_consumed_l": round(float(op_report.total_calculated_consumption_l or 0.0), 2),
+        "total_fuel_cost_uah": round(float(op_report.total_fuel_receipts_cost_uah or 0.0), 2),
+        "runs_count": len(runs),
+        "maintenance_count": len(maint_records),
+        "faults_count": len(faults),
+    }
+
+    return await sign_and_register_pdf(
+        db=db,
+        raw_pdf_bytes=raw_pdf_bytes,
+        report_uid=report_uid,
+        report_type=report_type,
+        title="Експлуатаційний звіт роботи генераторів",
+        period_label=period_str,
+        issued_by=issued_by,
+        facility_id=facility.id if facility else facility_id,
+        facility_name=facility.name if facility else None,
+        generator_id=generator.id if generator else generator_id,
+        generator_name=generator.name if generator else (primary_gen.name if primary_gen and len(gens) == 1 else None),
+        summary_data=summary_data,
+    )
+
+
+async def generate_pdf_report(
+    db: AsyncSession,
+    generator_id: Optional[int] = None,
+    facility_id: Optional[int] = None,
+    start_date: Optional[datetime.datetime] = None,
+    end_date: Optional[datetime.datetime] = None,
+    issued_by: str = "Система SD-GEN016",
+    report_type: str = "OPERATIONAL_PDF",
+) -> bytes:
+    """Backward-compatible wrapper returning signed PDF bytes directly."""
+    signed = await generate_signed_pdf_report(
+        db=db,
+        generator_id=generator_id,
+        facility_id=facility_id,
+        start_date=start_date,
+        end_date=end_date,
+        issued_by=issued_by,
+        report_type=report_type,
+    )
+    return signed.pdf_bytes

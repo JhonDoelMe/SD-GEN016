@@ -286,7 +286,8 @@ async def test_admin_weekly_digest_manual_send(client, superadmin_auth):
         assert "успішно надіслано" in res.json()["message"]
         mock_digest.assert_called_once()
         assert mock_digest.call_args[1]["recipients"] == ["boss@maxi-ua.com"]
-        assert isinstance(mock_digest.call_args[1]["excel_bytes"], bytes)
+        assert isinstance(mock_digest.call_args[1]["pdf_bytes"], bytes)
+        assert mock_digest.call_args[1]["pdf_bytes"].startswith(b"%PDF-")
 
 
 @pytest.mark.asyncio

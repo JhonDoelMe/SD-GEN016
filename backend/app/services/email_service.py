@@ -1254,31 +1254,79 @@ async def send_maintenance_due_email(
 
 async def send_weekly_digest_email(
     recipients: Union[str, List[str], List[RecipientItem]],
-    excel_bytes: bytes,
-    period_label: str,
+    excel_bytes: Optional[bytes] = None,
+    period_label: str = "",
     summary_text: str = "",
     db: Optional[AsyncSession] = None,
     config_override: Optional[Dict[str, Any]] = None,
+    pdf_bytes: Optional[bytes] = None,
+    report_uid: Optional[str] = None,
+    report_sha256: Optional[str] = None,
+    verify_url: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Sends weekly generator operation digest with attached 5-sheet Excel workbook."""
+    """Sends weekly generator operation digest with attached signed PDF and/or 6-sheet Excel workbook."""
     subject = f"📊 Щотижневий звіт роботи генераторів — {period_label}"
+    safe_period_file = period_label.replace(" ", "_").replace("—", "-").replace("/", "-")
+
+    attachments: List[Dict[str, Any]] = []
+    if pdf_bytes:
+        attachments.append({
+            "filename": f"Звіт_генератори_{safe_period_file}.pdf",
+            "content": pdf_bytes,
+            "maintype": "application",
+            "subtype": "pdf",
+        })
+    if excel_bytes:
+        attachments.append({
+            "filename": f"Звіт_генератори_{safe_period_file}.xlsx",
+            "content": excel_bytes,
+            "maintype": "application",
+            "subtype": "vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        })
+
+    if pdf_bytes and excel_bytes:
+        attach_desc = (
+            "<strong>📎 До листа додано файли звіту (PDF + Excel):</strong><br>"
+            "• <strong>PDF-звіт (A4)</strong> із криптографічною електронною печаткою PAdES та QR-кодом автентичності;<br>"
+            "• <strong>Книга Excel (.xlsx, 6 аркушів)</strong> для табличної аналітики."
+        )
+    elif pdf_bytes:
+        attach_desc = (
+            "<strong>📎 До листа додано офіційний PDF-звіт (A4):</strong><br>"
+            "Повний 6-роздільний експлуатаційний звіт (зведення KPI, пуски, рух палива, ТО, несправності, заміри), "
+            "захищений криптографічною електронною печаткою <strong>PAdES (DocMDP)</strong> та QR-кодом перевірки."
+        )
+    else:
+        attach_desc = (
+            "<strong>📎 До листа додано файл звіту:</strong><br>"
+            "Повна книга Excel (6 аркушів): зведення, сесії запусків, рух палива, журнал ТО, несправності та заміри."
+        )
+
+    seal_html = ""
+    if pdf_bytes and report_uid:
+        short_hash = (report_sha256[:16] + "…") if report_sha256 else "—"
+        verify_link_html = (
+            f'<br><a href="{html.escape(verify_url)}" style="color:#2563eb;font-weight:600;">'
+            f'🔍 Перевірити автентичність PDF-документа онлайн</a>'
+            if verify_url else ""
+        )
+        seal_html = f"""
+        <div class="info-box" style="margin-top:12px;border-left:4px solid #1e3a8a;">
+          <strong>🛡️ Електронна печатка SD-GEN016:</strong><br>
+          Код документа: <code>{html.escape(report_uid)}</code> &nbsp;•&nbsp; SHA-256: <code>{html.escape(short_hash)}</code>
+          {verify_link_html}
+        </div>
+        """
 
     content = f"""
     <p>Доброго дня!</p>
     <p>Надсилаємо щотижневий зведений звіт експлуатації генераторів та обліку палива за період <strong>{html.escape(period_label)}</strong>.</p>
     <div class="info-box">
-      <strong>📎 До листа додано файл звіту:</strong><br>
-      Повна книга Excel (5 листів): зведення, сесії запусків, журнал ТО, рух палива та системні коригування.
+      {attach_desc}
     </div>
+    {seal_html}
     {f'<p>{html.escape(summary_text)}</p>' if summary_text else ''}
     """
-
-    attachments = [{
-        "filename": f"Звіт_генератори_{period_label.replace(' ', '_')}.xlsx",
-        "content": excel_bytes,
-        "maintype": "application",
-        "subtype": "vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    }]
 
     return await _send_personalized_email(
         recipients=recipients,

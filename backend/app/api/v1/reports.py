@@ -1,10 +1,12 @@
 import datetime
-from typing import Optional
-from fastapi import APIRouter, Depends, Response, HTTPException, status
+from typing import Any, Dict, Optional
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.database import get_db
 from backend.app.core.timezone import now_facility
+from backend.app.models.issued_report import IssuedReport
 from backend.app.models.user import User
 from backend.app.schemas.report import OperationalReportOut
 from backend.app.api.deps import (
@@ -15,7 +17,8 @@ from backend.app.api.deps import (
 from backend.app.services.report_service import (
     generate_operational_report, generate_excel_report, parse_report_dt
 )
-from backend.app.services.pdf_report_service import generate_pdf_report
+from backend.app.services.pdf_report_service import generate_signed_pdf_report
+from backend.app.services.pdf_signing_service import serialize_issued_report, verify_pdf_file
 
 router = APIRouter(prefix="/reports", tags=["Звітність"])
 
@@ -107,21 +110,69 @@ async def export_pdf_report(
     start_dt = parse_report_dt(start_date, is_end=False)
     end_dt = parse_report_dt(end_date, is_end=True)
 
-    pdf_bytes = await generate_pdf_report(
+    issued_by = f"{current_user.full_name} ({current_user.login})" if current_user.full_name else current_user.login
+    signed = await generate_signed_pdf_report(
         db=db,
         generator_id=generator_id,
         facility_id=eff_facility_id,
         start_date=start_dt,
         end_date=end_dt,
+        issued_by=issued_by,
+        report_type="OPERATIONAL_PDF",
     )
 
     date_str = now_facility().strftime("%Y%m%d_%H%M%S")
     filename = f"ServiceDesk_Report_{date_str}.pdf"
 
     return Response(
-        content=pdf_bytes,
+        content=signed.pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="{filename}"'
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Report-UID": signed.report_uid,
+            "X-Report-SHA256": signed.sha256_hash,
         }
     )
+
+
+@router.get("/verify/{report_uid}")
+async def verify_report_by_uid(
+    report_uid: str,
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Публічна перевірка реквізитів виданого PDF-звіту за унікальним кодом документа (QR-код)."""
+    clean_uid = (report_uid or "").strip()
+    if not clean_uid or len(clean_uid) > 40:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Некоректний код документа")
+
+    res = await db.execute(select(IssuedReport).where(IssuedReport.report_uid == clean_uid))
+    rec = res.scalar_one_or_none()
+    if not rec:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Документ з таким кодом не знайдено в реєстрі виданих звітів SD-GEN016",
+        )
+
+    return {
+        "found": True,
+        "report": serialize_issued_report(rec),
+    }
+
+
+@router.post("/verify-file")
+async def verify_uploaded_report_file(
+    file: UploadFile = File(...),
+    report_uid: Optional[str] = Form(default=None),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Публічна побайтова перевірка PDF-файлу (SHA-256 + криптографічний підпис PAdES)."""
+    max_size = 20 * 1024 * 1024  # 20 MB
+    pdf_bytes = await file.read(max_size + 1)
+    if not pdf_bytes:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Файл порожній")
+    if len(pdf_bytes) > max_size:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Розмір PDF перевищує 20 МБ")
+    if not pdf_bytes.startswith(b"%PDF-"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Завантажений файл не є коректним PDF-документом")
+
+    return await verify_pdf_file(db=db, pdf_bytes=pdf_bytes, expected_report_uid=report_uid)

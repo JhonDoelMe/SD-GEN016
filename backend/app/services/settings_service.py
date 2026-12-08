@@ -181,6 +181,7 @@ DEFAULT_SYSTEM_SETTINGS: Dict[str, Any] = {
     "email_notify_critical_fault": True,
     "email_notify_maintenance_due": True,
     "email_weekly_report_enabled": False,
+    "email_weekly_report_format": "pdf",
     "email_weekly_recipients": "",
     "email_weekly_send_day": 0,
     "email_weekly_send_time": "08:00",

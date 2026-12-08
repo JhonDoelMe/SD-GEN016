@@ -1345,6 +1345,7 @@ async function loadAdminSystemSettings() {
     if (document.getElementById('sysEmailNotifyCriticalFault')) document.getElementById('sysEmailNotifyCriticalFault').checked = s.email_notify_critical_fault !== false;
     if (document.getElementById('sysEmailNotifyMaintenance')) document.getElementById('sysEmailNotifyMaintenance').checked = s.email_notify_maintenance_due !== false;
     if (document.getElementById('sysEmailWeeklyEnabled')) document.getElementById('sysEmailWeeklyEnabled').checked = s.email_weekly_report_enabled === true;
+    if (document.getElementById('sysEmailWeeklyFormat')) document.getElementById('sysEmailWeeklyFormat').value = s.email_weekly_report_format || 'pdf';
     if (document.getElementById('sysSmtpPrimaryHost')) document.getElementById('sysSmtpPrimaryHost').value = s.smtp_primary_host || 'smtp.gmail.com';
     if (document.getElementById('sysSmtpPrimaryPort')) document.getElementById('sysSmtpPrimaryPort').value = s.smtp_primary_port || 587;
     if (document.getElementById('sysSmtpPrimaryUser')) document.getElementById('sysSmtpPrimaryUser').value = s.smtp_primary_user || '';
@@ -1635,6 +1636,7 @@ window.saveSystemSection = async function (sectionKey, btnEl = null) {
       email_notify_critical_fault: document.getElementById('sysEmailNotifyCriticalFault')?.checked ?? true,
       email_notify_maintenance_due: document.getElementById('sysEmailNotifyMaintenance')?.checked ?? true,
       email_weekly_report_enabled: document.getElementById('sysEmailWeeklyEnabled')?.checked ?? false,
+      email_weekly_report_format: document.getElementById('sysEmailWeeklyFormat')?.value || 'pdf',
       email_weekly_recipients: document.getElementById('sysEmailWeeklyRecipients')?.value.trim() || '',
       email_weekly_send_day: parseInt(document.getElementById('sysEmailWeeklyDay')?.value || '0', 10),
       email_weekly_send_time: document.getElementById('sysEmailWeeklyTime')?.value || '08:00',

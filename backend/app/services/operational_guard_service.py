@@ -491,17 +491,58 @@ async def check_and_send_weekly_digest(db: AsyncSession) -> bool:
         return False
 
     from backend.app.services.report_service import generate_excel_report
+    from backend.app.services.pdf_report_service import generate_signed_pdf_report
     from backend.app.services.email_service import send_weekly_digest_email
 
     try:
         target_fac = get_runtime_setting("email_weekly_facility_id") or get_runtime_setting("default_facility_id")
         target_gen = get_runtime_setting("email_weekly_generator_id") or get_runtime_setting("default_generator_id")
-        excel_bytes = await generate_excel_report(db=db, facility_id=target_fac, generator_id=target_gen)
+        report_format = str(get_runtime_setting("email_weekly_report_format", "pdf") or "pdf").strip().lower()
+        if report_format not in ("pdf", "xlsx", "both"):
+            report_format = "pdf"
+
         week_ago = now_fac - datetime.timedelta(days=7)
+        end_utc = now_fac.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+        start_utc = week_ago.astimezone(datetime.timezone.utc).replace(tzinfo=None)
         period_label = f"{week_ago.strftime('%d.%m.%Y')} — {now_fac.strftime('%d.%m.%Y')}"
+
+        pdf_bytes = None
+        excel_bytes = None
+        report_uid = None
+        report_sha256 = None
+        verify_url = None
+
+        if report_format in ("pdf", "both"):
+            signed_pdf = await generate_signed_pdf_report(
+                db=db,
+                facility_id=target_fac,
+                generator_id=target_gen,
+                start_date=start_utc,
+                end_date=end_utc,
+                issued_by="Автоматична розсилка SD-GEN016",
+                report_type="WEEKLY_DIGEST_PDF",
+            )
+            pdf_bytes = signed_pdf.pdf_bytes
+            report_uid = signed_pdf.report_uid
+            report_sha256 = signed_pdf.sha256_hash
+            verify_url = signed_pdf.verify_url
+
+        if report_format in ("xlsx", "both"):
+            excel_bytes = await generate_excel_report(
+                db=db,
+                facility_id=target_fac,
+                generator_id=target_gen,
+                start_date=start_utc,
+                end_date=end_utc,
+            )
+
         send_res = await send_weekly_digest_email(
             recipients=rec_list,
             excel_bytes=excel_bytes,
+            pdf_bytes=pdf_bytes,
+            report_uid=report_uid,
+            report_sha256=report_sha256,
+            verify_url=verify_url,
             period_label=period_label,
             summary_text="Щотижневий автоматичний звіт за розкладом.",
             db=db

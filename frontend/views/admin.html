@@ -402,8 +402,8 @@
             <label class="settings-toggle-item">
               <input type="checkbox" id="sysEmailWeeklyEnabled">
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">📊 Щотижневий звіт Excel</span>
-                <span class="settings-toggle-desc">Зведена книга (6 аркушів) щотижня на пошту керівництва.</span>
+                <span class="settings-toggle-title">📊 Щотижневий автоматичний звіт</span>
+                <span class="settings-toggle-desc">Офіційний PDF із цифровою печаткою PAdES (або Excel) щотижня на пошту керівництва.</span>
               </div>
             </label>
           </div>
@@ -411,10 +411,18 @@
           <!-- Щотижневий звіт налаштування -->
           <div class="smtp-weekly-card" style="margin-bottom: 1rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
-              <h5 class="smtp-weekly-title" style="margin: 0;">📊 Параметри щотижневого звіту Excel</h5>
+              <h5 class="smtp-weekly-title" style="margin: 0;">📊 Параметри щотижневого звіту</h5>
               <button type="button" class="btn-smtp-pill weekly" onclick="openSendWeeklyReportModal()">📊 Надіслати звіт зараз</button>
             </div>
             <div class="smtp-weekly-grid">
+              <div class="form-group smtp-weekly-group">
+                <label class="smtp-field-label">Формат файлу звіту</label>
+                <select id="sysEmailWeeklyFormat">
+                  <option value="pdf">📄 PDF з електронною печаткою (рекомендовано)</option>
+                  <option value="xlsx">📊 Excel (.xlsx, 6 аркушів)</option>
+                  <option value="both">📎 PDF (з печаткою) + Excel (.xlsx)</option>
+                </select>
+              </div>
               <div class="form-group smtp-weekly-group">
                 <label class="smtp-field-label">Отримувачі (email)</label>
                 <input type="text" id="sysEmailWeeklyRecipients" placeholder="director@gmail.com, accountant@ukr.net">

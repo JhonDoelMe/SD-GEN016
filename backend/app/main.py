@@ -352,7 +352,7 @@ def fastapi_docs_kwargs(is_production: bool) -> dict[str, str | None]:
 app = FastAPI(
     title="Service Desk Генератора (SD-GEN016)",
     description="Система оперативного диспетчерського обліку експлуатації мережі бензинових та дизельних генераторів (Multi-site, ПММ, ТО, інвентаризація, Push/Email)",
-    version="6.5.2",
+    version="6.6.0",
     **fastapi_docs_kwargs(settings.is_production),
     lifespan=lifespan,
 )
@@ -540,6 +540,183 @@ if FRONTEND_DIR.exists():
     @app.get("/terms", include_in_schema=False)
     async def get_public_terms_of_service():
         return _render_public_legal_page("📄 Умови використання SD-GEN016", "modalTermsOfService")
+
+    async def _render_verify_page(report_uid: Optional[str], db: AsyncSession) -> HTMLResponse:
+        import html as _html
+        import json as _json
+        from sqlalchemy import select as _select
+        from backend.app.models.issued_report import IssuedReport
+        from backend.app.services.pdf_signing_service import serialize_issued_report
+
+        clean_uid = (report_uid or "").strip()
+        rec_data = None
+        not_found_uid = False
+
+        if clean_uid:
+            res = await db.execute(_select(IssuedReport).where(IssuedReport.report_uid == clean_uid))
+            rec = res.scalar_one_or_none()
+            if rec:
+                rec_data = serialize_issued_report(rec)
+            else:
+                not_found_uid = True
+
+        meta_html = ""
+        if rec_data:
+            s = rec_data.get("summary") or {}
+            kpi_bits = []
+            if "total_hours" in s:
+                kpi_bits.append(f"Мотогодини: <strong>{_html.escape(str(s['total_hours']))} год</strong>")
+            if "total_fuel_consumed_l" in s:
+                kpi_bits.append(f"Витрата палива: <strong>{_html.escape(str(s['total_fuel_consumed_l']))} л</strong>")
+            if "runs_count" in s:
+                kpi_bits.append(f"Пусків: <strong>{_html.escape(str(s['runs_count']))}</strong>")
+            kpi_line = " &nbsp;•&nbsp; ".join(kpi_bits)
+            meta_html = f"""
+            <div class="card card-ok">
+              <div class="badge badge-ok">✅ Документ зареєстровано в SD-GEN016</div>
+              <h2 style="margin:10px 0 6px;font-size:1.12rem;">{_html.escape(rec_data['title'])}</h2>
+              <div class="meta-grid">
+                <div><span>Код документа:</span><strong>{_html.escape(rec_data['report_uid'])}</strong></div>
+                <div><span>Дата формування:</span><strong>{_html.escape(rec_data['created_at_kyiv'])} (Київ)</strong></div>
+                <div><span>Об'єкт:</span><strong>{_html.escape(rec_data['facility_name'])}</strong></div>
+                <div><span>Генератор:</span><strong>{_html.escape(rec_data['generator_name'])}</strong></div>
+                <div><span>Період звіту:</span><strong>{_html.escape(rec_data['period_label'])}</strong></div>
+                <div><span>Ініціатор:</span><strong>{_html.escape(rec_data['issued_by'])}</strong></div>
+              </div>
+              {f'<div class="kpi-bar">{kpi_line}</div>' if kpi_line else ''}
+              <div class="hash-box">
+                <div><span>Еталонний SHA-256:</span> <code>{_html.escape(rec_data['sha256_hash'])}</code></div>
+                <div><span>Криптопідпис PAdES:</span> <strong>{'Так (DocMDP NO_CHANGES)' if rec_data['signed_pades'] else 'Реєстр SHA-256'}</strong></div>
+              </div>
+            </div>"""
+        elif not_found_uid:
+            meta_html = f"""
+            <div class="card card-err">
+              <div class="badge badge-err">❌ Код документа не знайдено</div>
+              <p style="margin:10px 0 0;">Звіт із кодом <code>{_html.escape(clean_uid)}</code> відсутній у реєстрі виданих звітів SD-GEN016.</p>
+            </div>"""
+
+        safe_uid_js = _json.dumps(clean_uid)
+        doc = f"""<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Перевірка автентичності звіту — SD-GEN016</title>
+  <style>
+    :root {{ --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --border:rgba(148,163,184,0.22); --ok:#10b981; --err:#ef4444; --warn:#f59e0b; }}
+    * {{ box-sizing:border-box; }}
+    body {{ margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; line-height:1.55; padding:20px 14px; }}
+    .wrap {{ max-width:780px; margin:0 auto; }}
+    header {{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:18px; }}
+    header h1 {{ margin:0; font-size:1.28rem; }}
+    a.back {{ display:inline-block; padding:8px 14px; border-radius:8px; background:#2563eb; color:#fff; text-decoration:none; font-weight:600; font-size:0.86rem; }}
+    .card {{ background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:16px; box-shadow:0 16px 40px rgba(0,0,0,0.28); }}
+    .card-ok {{ border-color:rgba(16,185,129,0.45); }}
+    .card-err {{ border-color:rgba(239,68,68,0.5); }}
+    .badge {{ display:inline-block; padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:700; }}
+    .badge-ok {{ background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.35); }}
+    .badge-err {{ background:rgba(239,68,68,0.16); color:#f87171; border:1px solid rgba(239,68,68,0.35); }}
+    .badge-warn {{ background:rgba(245,158,11,0.16); color:#fbbf24; border:1px solid rgba(245,158,11,0.35); }}
+    .meta-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px 16px; margin-top:12px; font-size:0.9rem; }}
+    .meta-grid span {{ display:block; color:var(--muted); font-size:0.78rem; }}
+    .kpi-bar {{ margin-top:14px; padding:10px 12px; border-radius:10px; background:rgba(15,23,42,0.55); font-size:0.88rem; }}
+    .hash-box {{ margin-top:12px; padding:10px 12px; border-radius:10px; background:rgba(15,23,42,0.55); font-size:0.8rem; color:var(--muted); word-break:break-all; }}
+    .hash-box code {{ color:#38bdf8; font-size:0.78rem; }}
+    .dropzone {{ border:2px dashed rgba(56,189,248,0.45); border-radius:12px; padding:26px 16px; text-align:center; cursor:pointer; background:rgba(15,23,42,0.35); transition:border-color .15s,background .15s; }}
+    .dropzone:hover, .dropzone.drag {{ border-color:#38bdf8; background:rgba(56,189,248,0.08); }}
+    .btn {{ display:inline-block; margin-top:10px; padding:10px 18px; border-radius:10px; border:none; background:#2563eb; color:#fff; font-weight:600; font-size:0.9rem; cursor:pointer; }}
+    #verifyResult {{ margin-top:14px; display:none; }}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🛡️ Перевірка автентичності звіту SD-GEN016</h1>
+      <a class="back" href="/">⚡ Відкрити SD-GEN016</a>
+    </header>
+    {meta_html}
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:1.05rem;">📄 Побайтова перевірка PDF-файлу (SHA-256 + PAdES)</h2>
+      <p style="margin:0 0 14px;color:var(--muted);font-size:0.88rem;">
+        Завантажте отриманий PDF-звіт, щоб переконатися, що жодна цифра не була змінена після формування системою.
+      </p>
+      <div class="dropzone" id="dropZone">
+        <div style="font-size:1.8rem;margin-bottom:6px;">📎</div>
+        <div>Перетягніть PDF-файл сюди або натисніть, щоб обрати</div>
+        <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" style="display:none;" />
+        <button type="button" class="btn" id="pickBtn">Обрати PDF-файл</button>
+      </div>
+      <div id="verifyResult"></div>
+    </div>
+  </div>
+  <script>
+    const expectedUid = {safe_uid_js};
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('pdfFileInput');
+    const pickBtn = document.getElementById('pickBtn');
+    const resBox = document.getElementById('verifyResult');
+
+    pickBtn.addEventListener('click', (e) => {{ e.stopPropagation(); fileInput.click(); }});
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => {{ e.preventDefault(); dropZone.classList.add('drag'); }});
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+    dropZone.addEventListener('drop', (e) => {{
+      e.preventDefault(); dropZone.classList.remove('drag');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) verifyFile(e.dataTransfer.files[0]);
+    }});
+    fileInput.addEventListener('change', () => {{ if (fileInput.files && fileInput.files[0]) verifyFile(fileInput.files[0]); }});
+
+    function esc(s) {{ return String(s || '').replace(/[&<>"']/g, m => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[m])); }}
+
+    async function verifyFile(file) {{
+      resBox.style.display = 'block';
+      resBox.innerHTML = '<div class="kpi-bar">⏳ Перевірка SHA-256 та криптографічного підпису PAdES...</div>';
+      const fd = new FormData();
+      fd.append('file', file);
+      if (expectedUid) fd.append('report_uid', expectedUid);
+      try {{
+        const r = await fetch('/api/v1/reports/verify-file', {{ method: 'POST', body: fd }});
+        const data = await r.json();
+        if (!r.ok) {{
+          resBox.innerHTML = '<div class="card card-err" style="margin:0;"><div class="badge badge-err">❌ Помилка</div><p style="margin:8px 0 0;">' + esc(data.detail || 'Не вдалося перевірити файл') + '</p></div>';
+          return;
+        }}
+        const isOk = data.verified === true && data.status === 'VALID';
+        const isWarn = data.status === 'NOT_FOUND' || data.status === 'MISMATCH_UID';
+        const cls = isOk ? 'card-ok' : 'card-err';
+        const bCls = isOk ? 'badge-ok' : (isWarn ? 'badge-warn' : 'badge-err');
+        const title = isOk ? '✅ ОРИГІНАЛ ПІДТВЕРДЖЕНО' : (isWarn ? '⚠️ ФАЙЛ НЕ ЗНАЙДЕНО / ІНШИЙ ЗВІТ' : '❌ УВАГА: ФАЙЛ ЗМІНЕНО / ПІДРОБЛЕНО');
+        const pades = data.pades || {{}};
+        const padesLine = pades.has_signature
+          ? (pades.intact && pades.valid ? 'Дійсний (цілісність збережено)' : 'ПОРУШЕНО (документ змінено після підписання)')
+          : 'Відсутній у файлі';
+        let repInfo = '';
+        if (data.report) {{
+          repInfo = '<div style="margin-top:8px;font-size:0.86rem;">Код: <strong>' + esc(data.report.report_uid) + '</strong> • ' + esc(data.report.facility_name) + ' • Період: ' + esc(data.report.period_label) + ' • ' + esc(data.report.created_at_kyiv) + '</div>';
+        }}
+        resBox.innerHTML = '<div class="card ' + cls + '" style="margin:0;">' +
+          '<div class="badge ' + bCls + '">' + title + '</div>' +
+          '<p style="margin:10px 0 4px;">' + esc(data.message) + '</p>' +
+          repInfo +
+          '<div class="hash-box"><div>SHA-256 файлу: <code>' + esc(data.uploaded_sha256) + '</code></div><div>Підпис PAdES: <strong>' + esc(padesLine) + '</strong></div></div>' +
+        '</div>';
+      }} catch (err) {{
+        resBox.innerHTML = '<div class="card card-err" style="margin:0;"><div class="badge badge-err">❌ Помилка мережі</div></div>';
+      }}
+    }}
+  </script>
+</body>
+</html>"""
+        return HTMLResponse(content=doc, headers={"Cache-Control": "no-store"})
+
+    @app.get("/verify", include_in_schema=False)
+    async def get_public_verify_portal(db: AsyncSession = Depends(get_db)):
+        return await _render_verify_page(None, db)
+
+    @app.get("/verify/{report_uid}", include_in_schema=False)
+    async def get_public_verify_report_page(report_uid: str, db: AsyncSession = Depends(get_db)):
+        return await _render_verify_page(report_uid, db)
 
     @app.get("/favicon.ico", include_in_schema=False)
     async def get_favicon():

@@ -598,7 +598,8 @@ async def test_facility_cascade_delete_and_chain_binding(client, db_session, sup
         assert "успішно надіслано" in digest_res.json()["message"]
         mock_digest.assert_called_once()
         assert mock_digest.call_args[1]["recipients"] == ["admin@test.ua"]
-        assert isinstance(mock_digest.call_args[1]["excel_bytes"], bytes)
+        assert isinstance(mock_digest.call_args[1]["pdf_bytes"], bytes)
+        assert mock_digest.call_args[1]["pdf_bytes"].startswith(b"%PDF-")
 
     # 6.1 Create SystemAdjustment referencing this facility to ensure FK unlinking on delete
     from backend.app.models.audit import SystemAdjustment

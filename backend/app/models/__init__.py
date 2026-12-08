@@ -12,6 +12,7 @@ from backend.app.models.notification import PushSubscription, NotificationLog
 from backend.app.models.security import RevokedToken, AuthAttempt
 from backend.app.models.idempotency import IdempotencyRecord
 from backend.app.models.measurement import FuelMeasurement
+from backend.app.models.issued_report import IssuedReport
 
 __all__ = [
     "Base",
@@ -42,4 +43,5 @@ __all__ = [
     "AuthAttempt",
     "IdempotencyRecord",
     "FuelMeasurement",
+    "IssuedReport",
 ]

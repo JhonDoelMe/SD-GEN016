@@ -1,4 +1,4 @@
-# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v6.5.2)
+# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v6.6.0)
 
 ## 1. Загальний опис проєкту
 **SD-GEN016** — це спеціалізований експлуатаційний веб-додаток (Service Desk / Fleet Management) для оперативного обліку роботи бензинових та дизельних генераторів на об'єктах інфраструктури (АЗС, склади, офіси, медичні пункти, резиденції тощо).
@@ -119,6 +119,10 @@
     - Ендпоінт **`PATCH /api/v1/generator/runs/{run_id}/times`** (`edit_run_times` у `generator_service.py`, `#modalEditRunTimes` у `modals-ops.html`, `operations.js`): доступний **Admin** (свій об'єкт) та **SuperAdmin** виключно в **неробочий час** (для обох ролей!), при зупиненому генераторі, без блокування заміру (`423`), у 48-годинному вікні, без перетину змін (`409`). Атомарно перераховує мотогодини, `MaintenanceSchedule.next_due_hours`, залишок у баку, а надлишок понад `tank_capacity_l` повертає на `FuelStock` та у `CanisterPool.reserve_liters` (з автопереведенням порожніх каністр у повні та `CanisterTransaction` `RUN_EDIT_REFUND`), фіксуючи `GENERATOR_RUN_TIME_EDITED` в аудиті.
     - У журналі циклів скориговані зміни підсвічуються стриманою приглушеною червоною обводкою (`tr.run-row-edited`) та бейджем **`✏️ скориг.`**.
     - У `DynamicCORSMiddleware` (`backend/app/main.py`) додано метод **`"PATCH"`** до `allow_methods` (`GET, POST, PUT, PATCH, DELETE, OPTIONS`) для безпомилкових крос-доменних запитів із Android Capacitor APK (`https://localhost`).
+24. **Електронна печатка PAdES на всіх PDF-звітах, QR-верифікація та щотижневий Email-звіт у PDF (`v6.6.0`):**
+    - **Криптографічний підпис PAdES (DocMDP `NO_CHANGES`) + Реєстр звітів (`019_issued_reports.py`):** сервіс [`pdf_signing_service.py`](backend/app/services/pdf_signing_service.py) автоматично генерує та зберігає зашифрований (`Fernet enc:v1:`) X.509 RSA-2048 сертифікат електронної печатки в `system_settings`, підписує всі експлуатаційні PDF-звіти (`pdf_report_service.py`) та комісійні PDF-відомості (`measurement_service.py`) через `pyHanko`, вбудовує візуальну печатку з QR-кодом (`segno`) та реєструє точний побайтовий `SHA-256` у таблиці `issued_reports`.
+    - **Публічний портал перевірки автентичності:** `GET /verify`, `GET /verify/{report_uid}`, `GET /api/v1/reports/verify/{report_uid}` та `POST /api/v1/reports/verify-file` (перевіряє як побайтовий `SHA-256` проти реєстру БД, так і цілісність криптопідпису PAdES; зміна навіть 1 байта виявляється як `TAMPERED`).
+    - **Щотижневий Email-звіт у PDF за замовчуванням:** налаштування `email_weekly_report_format` (`pdf` | `xlsx` | `both`, дефолт `pdf`) у `settings_service.py`, `system.py`, `operational_guard_service.py`, `email_service.py` та в адмін-панелі (`#sysEmailWeeklyFormat`); у листі з PDF додаються код документа, короткий SHA-256 та пряме посилання на онлайн-перевірку.
 
 ---
 
