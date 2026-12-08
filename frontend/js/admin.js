@@ -2109,12 +2109,14 @@ window.executeSendWeeklyReport = async function () {
     if (resBox) {
       resBox.style.display = 'block';
       resBox.className = 'test-result-box success';
+      const fmtVal = document.getElementById('sysEmailWeeklyFormat')?.value || 'pdf';
+      const fmtLabel = fmtVal === 'xlsx' ? 'Excel (.xlsx)' : (fmtVal === 'both' ? 'PDF + Excel' : 'PDF з електронною печаткою');
       resBox.innerHTML = `
-        <div style="font-weight: 700;">✅ Звіт Excel успішно згенеровано та надіслано!</div>
+        <div style="font-weight: 700;">✅ Щотижневий звіт (${fmtLabel}) успішно згенеровано та надіслано!</div>
         <div style="margin-top: 0.35rem; font-size: 0.83rem;">Отримувачі: ${escapeHtml(recipients)}</div>
       `;
     }
-    showToast(res.message || 'Звіт Excel успішно відправлено на пошту!', 'success');
+    showToast(res.message || 'Щотижневий звіт успішно відправлено на пошту!', 'success');
   } catch (err) {
     if (spinner) spinner.style.display = 'none';
     if (resBox) {
