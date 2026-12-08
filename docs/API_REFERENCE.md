@@ -1,7 +1,7 @@
 # Документація REST API (/api/v1 та /ota/)
 
-**Версія API:** 6.4.5 (Google OAuth 2.0 PKCE S256, Telegram Bot Auth/Control/APK & Smart Open-App, Interactive Demo Mode, Per-User Activity Analytics, Quiet Mode, Open-Meteo/Yr.no Weather & Fuel Receipt Photos)  
-**Дата набрання чинності:** 3 грудня 2026 року  
+**Версія API:** 6.5.2 (Off-Hours Run Time Editing 48h, CORS `PATCH` for Android APK, Work-Hours YASNO Fuel Calc, Google OAuth 2.0 PKCE S256, Telegram Bot Auth/Control/APK & Smart Open-App, Interactive Demo Mode, Per-User Activity Analytics, Quiet Mode, Open-Meteo/Yr.no Weather & Fuel Receipt Photos)  
+**Дата набрання чинності:** 8 грудня 2026 року  
 
 Усі маршрути API згруповані за доменними модулями та захищені за допомогою JWT Bearer токенів або HTTP-only Cookie.
 Інтерактивна документація OpenAPI/Swagger доступна за адресою: `http://localhost:8000/docs` (або `http://localhost:8000/redoc`) у режимах розробки/тестування; у бойовому оточенні (`APP_ENV=production`) `/docs`, `/redoc` та `/openapi.json` вимкнені з міркувань безпеки (`v5.7.5`).
@@ -165,8 +165,8 @@
 - **Опис**: Повертає актуальний довідник регіонів, ОСР та живий список черг безпосередньо з API YASNO для вибраного `(region_id, dso_id)` (із коректним мапінгом регіонів, напр. `902` Київ → `25`, підтримкою розширеної нумерації черг `1.1..60.1`).
 - **Потрібен дозвіл**: Будь-який авторизований користувач.
 
-### `GET /api/v1/facilities/{facility_id}/outage-schedule`
-- **Опис**: Отримання актуального прогнозу та погодинного графіка планових/ймовірних відключень електроенергії (YASNO / ДТЕК / ЦЕК) для обраного об'єкта за його чергою/підгрупою (наприклад, група `3.2` у м. Самар). Кешується на 15 хвилин; містить поля `is_outage_now`, `current_outage`, `yasno_updated_on` та `checked_at` (для розрахунку блоку готовності палива на клієнті).
+### `GET /api/v1/facilities/{facility_id}/outage-schedule` та `GET /api/v1/facilities/{facility_id}/yasno`
+- **Опис**: Отримання актуального прогнозу та погодинного графіка планових/ймовірних відключень електроенергії (YASNO / ДТЕК / ЦЕК) для обраного об'єкта за його чергою/підгрупою (наприклад, група `3.2` у м. Самар). Кешується на 15 хвилин; містить поля `is_outage_now`, `current_outage`, `yasno_updated_on`, `checked_at`, а також `work_schedule_start`, `work_schedule_end`, `enforce_work_schedule` (`v6.5.0`) — клієнт обрізає розрахунок готовності палива строго по робочому інтервалу об'єкта, ігноруючи нічні години.
 - **Потрібен дозвіл**: Будь-який авторизований користувач (для `operator`/`viewer` — лише свій закріплений об'єкт).
 - **Відповідь (200 OK)**:
 ```json
@@ -303,6 +303,16 @@
 - **`POST /api/v1/generator/runs/{run_id}/toggle-test`**: Перемикає статус пуску між бойовим і тестовим (`is_test` / `status="TEST"`), перераховуючи облік (`admin`/`superadmin`).
 - **`DELETE /api/v1/generator/runs/{run_id}`**: Видалення позначеного тестового пуску (`admin`/`superadmin`).
 - **`POST /api/v1/generator/runs/cleanup-short`**: Масове позначення або очищення коротких пусків молодших за `test_run_threshold_seconds` (`admin`/`superadmin`).
+
+### `PATCH /api/v1/generator/runs/{run_id}/times` *(v6.5.1–v6.5.2)*
+- **Опис**: Коригування часу початку (`start_time`) та зупинки (`end_time`) завершеної бойової зміни у **48-годинному вікні** (на випадок, якщо оператор забув вчасно зупинити генератор).
+- **Доступ та обмеження**:
+  - Ролі: лише **Admin** (у межах свого об'єкта) та **SuperAdmin**.
+  - **Суворе обмеження неробочого часу (для обох ролей):** дозволено виключно поза робочим графіком об'єкта (`work_schedule_start–work_schedule_end`), при зупиненому генераторі та без активного режиму вимірювання (`HTTP 423`).
+  - Зміна має бути завершена (`COMPLETED`), не тестова (`is_test = false`), не старша 48 годин і не перетинатися з іншими змінами (`HTTP 409`).
+- **Атомарний перерахунок**: перераховує тривалість, `current_operating_hours`, статус та `MaintenanceSchedule.next_due_hours`, залишок палива в баку (`fuel_tank_level_l`); надлишок понад `tank_capacity_l` автоматично повертається на відповідний склад `FuelStock` та в `CanisterPool.reserve_liters` (із автопереведенням порожніх каністр у повні при досягненні `canister_volume_l` та записом `CanisterTransaction` `RUN_EDIT_REFUND`). У журнал аудиту записується подія `GENERATOR_RUN_TIME_EDITED` із обов'язковим полем `reason`.
+- **Тіло запиту**: `{"start_time": "2026-12-06T15:09:00", "end_time": "2026-12-06T17:20:00", "reason": "Оператор забув натиснути Стоп"}` (наївний час трактується як локальний `Europe/Kyiv`).
+- **CORS (`v6.5.2`)**: метод `PATCH` дозволено в `DynamicCORSMiddleware` (`GET, POST, PUT, PATCH, DELETE, OPTIONS`) для безперебійної роботи крос-доменних запитів з Android Capacitor APK (`https://localhost`).
 
 ---
 

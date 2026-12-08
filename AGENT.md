@@ -1,4 +1,4 @@
-# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v6.5.0)
+# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v6.5.2)
 
 ## 1. Загальний опис проєкту
 **SD-GEN016** — це спеціалізований експлуатаційний веб-додаток (Service Desk / Fleet Management) для оперативного обліку роботи бензинових та дизельних генераторів на об'єктах інфраструктури (АЗС, склади, офіси, медичні пункти, резиденції тощо).
@@ -104,14 +104,29 @@
     - **Динамічні черги YASNO (`v6.0.0`):** ендпоінт `GET /api/v1/facilities/yasno/options`, коректний мапінг регіонів (`902 → 25`), автозавантаження живих черг і ручний ввід у модалках об'єкта.
     - **Спрощена зупинка при дефіциті пального та місячна фактична витрата (`v6.0.0`):** автообнулення бака при мінусі без блокування, фіксація дефіциту лише в аудит (`GENERATOR_FUEL_DEFICIT`) та місячний лічильник (не у звіти), подвійний прогноз автономності на головній (норма системи + факт за місяць) і адмін-плитка у «Звітах».
     - **Операційний PDF-звіт A4 Landscape (`v6.0.0`):** `pdf_report_service.py` + `GET /api/v1/reports/export-pdf` + чисте тире `"—"` у `sanitize_spreadsheet_cell()` для Excel.
+21. **Тихий режим, Безключова погода, Фото чеків, Telegram-бот (`@sdgen_bot`), Google OAuth 2.0 PKCE та Демо-режим (`v6.1.0`–`v6.4.5`):**
+    - **Тихий режим (`v6.2.0`, міграція `015`):** індивідуальний тумблер `users.quiet_mode_enabled` глушить Android FCM і Web Push у неробочий час (залишаючи події у 🔔 та email).
+    - **Мультипровайдерна погода без ключів (`v6.2.0`):** **Open-Meteo** + **Yr.no / Met.no** + **OpenWeatherMap** + попередження **УкрГМЦ (MeteoAlarm)** із тихою перехресною звіркою.
+    - **Фото чеків (`v6.2.0`–`v6.2.2`, міграція `016`):** прямі кнопки `📸 Камера` (`capture="environment"`, `CAMERA` permission + `FileProvider` `Pictures` у `file_paths.xml`) і `🖼️ Галерея`, миттєве відкриття модалки прийому палива.
+    - **Telegram-бот (`@sdgen_bot`) та Google OAuth 2.0 PKCE `S256` (`v6.3.0`–`v6.4.5`, міграції `017`–`018`):** кнопковий бот (старт/стоп, поломки, статус, профіль, opt-in сповіщення, `📲 Скачати APK` → `/ota/download/latest.apk`, `⚡ Відкрити SD-GEN016` → `GET /api/v1/auth/open-app` з Android `intent://` + fallback); вхід/прив'язка Google OAuth PKCE `S256`, IP rate-limit, SuperAdmin email-match guard, тумблер `allow_external_self_registration`, публічні `/privacy` та `/terms`, персональна аналітика активності `GET /api/v1/users/{id}/analytics`.
+    - **Ізольований Демо-режим та 2-плитковий Dashboard (`v6.4.1`–`v6.4.4`):** Zero-Trust пісочниця (`frontend/js/demo-mode.js`, `allow_demo_mode_for_pending`, 60-с нагадування) для pending-користувачів; чистий 2-плитковий дашборд (*Бак* + *Склад ПММ*) із розумними `+` бейджами (`< 2 год` / `< 10 год` червоний пульс) та чіпом мотогодин `⏱`.
+22. **Новий векторний бренд `SD`, Нативна автотема й аватари Android APK та YASNO в межах робочого часу (`v6.5.0`):**
+    - Плоский векторний логотип [`frontend/icons/logo.svg`](frontend/icons/logo.svg) (`#0F172A`, `#29B6F6`, `#F59E0B`, `SD`) та генератори [`scripts/generate-brand-icons.py`](scripts/generate-brand-icons.py) і [`scripts/generate-android-icons.py`](scripts/generate-android-icons.py) (повна регенерація Web/PWA/Email/Android `mipmap-*` + `splash.png`).
+    - Надійна автотема у WebApp, PWA та Android APK (`Theme.AppCompat.DayNight.*`, `MODE_NIGHT_FOLLOW_SYSTEM`, `window.__nativeSystemDark` у `MainActivity.java`, `<meta name="color-scheme" content="dark light">`, `visibilitychange`/`focus`/`pageshow`/60с у `theme-format.js`).
+    - Крос-доменні авторизовані зображення в Android APK: `window.loadAuthenticatedImage()` (`Authorization: Bearer` + in-memory `Blob URL` кеш у `frontend/js/core.js`) для аватарів у шапці, меню, профілі та таблиці користувачів.
+    - Нативний пункт **«ℹ️ Про додаток»** (`html.native-apk`, `#modalAboutApp` у `modals-legal.html`) виключно в Android APK; обрізка розрахунку палива YASNO строго по `work_schedule_start–work_schedule_end`; 100% українізація аналітики користувача (`_UA_ACTION_LABELS` + `_UA_REASON_LABELS`).
+23. **Коригування часу завершених змін у неробочий час (48 год) та фікс CORS `PATCH` (`v6.5.1`–`v6.5.2`):**
+    - Ендпоінт **`PATCH /api/v1/generator/runs/{run_id}/times`** (`edit_run_times` у `generator_service.py`, `#modalEditRunTimes` у `modals-ops.html`, `operations.js`): доступний **Admin** (свій об'єкт) та **SuperAdmin** виключно в **неробочий час** (для обох ролей!), при зупиненому генераторі, без блокування заміру (`423`), у 48-годинному вікні, без перетину змін (`409`). Атомарно перераховує мотогодини, `MaintenanceSchedule.next_due_hours`, залишок у баку, а надлишок понад `tank_capacity_l` повертає на `FuelStock` та у `CanisterPool.reserve_liters` (з автопереведенням порожніх каністр у повні та `CanisterTransaction` `RUN_EDIT_REFUND`), фіксуючи `GENERATOR_RUN_TIME_EDITED` в аудиті.
+    - У журналі циклів скориговані зміни підсвічуються стриманою приглушеною червоною обводкою (`tr.run-row-edited`) та бейджем **`✏️ скориг.`**.
+    - У `DynamicCORSMiddleware` (`backend/app/main.py`) додано метод **`"PATCH"`** до `allow_methods` (`GET, POST, PUT, PATCH, DELETE, OPTIONS`) для безпомилкових крос-доменних запитів із Android Capacitor APK (`https://localhost`).
 
 ---
 
 ## 2. Технологічний стек
-- **Бекенд:** Python 3.11+ / 3.14+, FastAPI, SQLAlchemy 2.0 (asyncio), SQLite (`aiosqlite`) / PostgreSQL (`asyncpg`), Alembic, OpenPyXL, fpdf2, Pillow (аватари `.webp`), Pydantic v2, PyJWT, bcrypt, pywebpush, firebase-admin (FCM HTTP v1), httpx, BeautifulSoup4 (WOG та OKKO парсери).
+- **Бекенд:** Python 3.11+ / 3.14+, FastAPI, SQLAlchemy 2.0 (asyncio), SQLite (`aiosqlite`) / PostgreSQL (`asyncpg`), Alembic, OpenPyXL, fpdf2, Pillow (аватари `.webp` + фото чеків), cryptography (`Fernet`), Pydantic v2, PyJWT, bcrypt, pywebpush, firebase-admin (FCM HTTP v1), httpx, BeautifulSoup4 (WOG та OKKO парсери).
 - **Фронтенд:** Vanilla JavaScript (ES6+ модульна архітектура), HTML5 (`frontend/views/` парціали), CSS3 (`frontend/css/`, Flexbox/Grid, Safe Area Insets), IndexedDB (`offline-queue.js`), Service Worker PWA (`sw.js`).
 - **Мобільний клієнт та OTA:** Capacitor Android APK (`android/`) + окремий FastAPI сервіс оновлень (`ota-server/`).
-- **Тестування:** `pytest`, `pytest-asyncio`, `httpx` (набір із **248** тестів у `backend/tests/` та `ota-server/tests/`).
+- **Тестування:** `pytest`, `pytest-asyncio`, `httpx` (набір із **273** тестів у `backend/tests/` та `ota-server/tests/`).
 
 ---
 
@@ -119,30 +134,30 @@
 ```
 SD-GEN016/
 ├── backend/
-│   ├── alembic/              # Міграції бази даних (001–014)
+│   ├── alembic/              # 18 міграцій бази даних (001–018, остання 018_telegram_notifications.py)
 │   ├── app/
-│   │   ├── api/v1/           # 15 REST контролерів (auth, users, facilities, generator, fuel, maintenance, faults, audit, adjustments, reports, system, notifications, backups, measurement, email_public)
-│   │   ├── core/             # Безпека (JWT, bcrypt), часовий пояс Києва (timezone.py)
-│   │   ├── models/           # SQLAlchemy ORM моделі (вкл. canister, idempotency, measurement, user.avatar)
+│   │   ├── api/v1/           # 17 REST контролерів (auth, users, facilities, generator, fuel, maintenance, faults, audit, adjustments, reports, system, notifications, backups, measurement, email_public, setup, telegram)
+│   │   ├── core/             # Безпека (JWT, bcrypt, Fernet secrets, Zero-.env bootstrap), часовий пояс Києва (timezone.py)
+│   │   ├── models/           # SQLAlchemy ORM моделі (вкл. canister, idempotency, measurement, user.avatar, quiet_mode, telegram/google auth)
 │   │   ├── schemas/          # Pydantic схеми валідації
-│   │   ├── services/         # 22 модулі бізнес-логіки (generator, fuel, canister, measurement, idempotency, avatar, fcm, email, notification, report, alert, weather, yasno, backup, audit, operational_guard тощо)
-│   │   ├── config.py         # Налаштування pydantic-settings (24 змінні)
+│   │   ├── services/         # 27 модулів бізнес-логіки (generator, fuel, canister, measurement, idempotency, avatar, fcm, email, notification, report, pdf_report, alert, weather, yasno, telegram, google_auth, backup, audit, operational_guard тощо)
+│   │   ├── config.py         # Налаштування pydantic-settings + CMS RUNTIME_SETTINGS
 │   │   ├── database.py       # Асинхронний рушій БД та сесії
-│   │   └── main.py           # Точка входу FastAPI додатку + /api/health/* + /uploads/*
-│   └── tests/                # Асинхронні інтеграційні та модульні тести (233 backend + 5 OTA)
+│   │   └── main.py           # Точка входу FastAPI + DynamicCORSMiddleware (GET/POST/PUT/PATCH/DELETE/OPTIONS) + /api/health/* + /privacy + /terms + /uploads/*
+│   └── tests/                # Асинхронні інтеграційні та модульні тести (268 backend + 5 OTA = 273)
 ├── frontend/
 │   ├── index.html            # Головна оболонка PWA (header, drawer, bottom nav, placeholder-и представлень)
 │   ├── views/                # 15 HTML-фрагментів (dashboard, network, runs, fuel, maintenance, faults, measurement, reports, audit, admin, modals-*)
 │   ├── css/                  # 4 модульні таблиці стилів (base.css, components.css, layout.css, views.css)
-│   ├── js/                   # 17 клієнтських модулів (view-loader, core, auth-nav, network, offline-queue, measurement, ota-updater, notifications, fuel, operations тощо)
+│   ├── js/                   # 18 клієнтських модулів (view-loader, core, auth-nav, demo-mode, network, offline-queue, measurement, ota-updater, notifications, fuel, operations, admin, theme-format тощо)
 │   ├── styles.css            # Агрегований/додатковий файл стилів
 │   ├── manifest.json         # PWA Web App Manifest
 │   ├── sw.js                 # Service Worker (офлайн кеш, WebPush, pushsubscriptionchange)
-│   └── icons/                # Іконки та логотип PWA
-├── ota-server/               # Автономний FastAPI сервіс OTA-оновлень Android APK (/ota/, тести у ota-server/tests/)
+│   └── icons/                # Плоский векторний логотип logo.svg та згенеровані іконки PWA/Email
+├── ota-server/               # Автономний FastAPI сервіс OTA-оновлень Android APK, Web-OTA та Server ZIP (/ota/, тести у ota-server/tests/)
 ├── android/                  # Capacitor проєкт нативного Android APK + Gradle конфігурація
 ├── docker/                   # Nginx конфіг та docker/firebase/ для FCM ключів
-├── scripts/                  # Допоміжні скрипти (bump-version.js тощо)
+├── scripts/                  # 9 скриптів релізів, версіонування, іконок і відновлення (bump-version.js, sync-android-assets.js, release_android.ps1, release_web_ota.ps1, release_server_zip.ps1, build_install_zip.py, generate-brand-icons.py, generate-android-icons.py, restore.py)
 ├── docs/                     # Повна документація проєкту (14 документів)
 │   ├── USER_AND_ADMIN_MANUAL.md # Повний посібник із налаштування та щоденної експлуатації (для новачків та адмінів)
 │   ├── API_REFERENCE.md      # Повний опис ендпоінтів REST API
@@ -158,6 +173,7 @@ SD-GEN016/
 │   ├── RBAC_PERMISSIONS.md   # Матриця 25 дозволів та ролей
 │   ├── SLA_AND_SUPPORT.md    # Рівні обслуговування, SLA та інцидентний регламент
 │   └── TERMS_OF_SERVICE.md   # Умови надання сервісу та дисклеймер
+├── .geminiignore             # Ігнор-паттерни для ШІ-агентів (синхронізовано з .gitignore + захист секретів і кешів)
 ├── docker-compose.yml        # Конфігурація Docker (app, db, nginx)
 ├── Dockerfile                # Складання Docker контейнера
 ├── AGENTS.md                 # Стисле правило для ШІ-агентів (multi-remote push & GitLab pacing)
@@ -197,7 +213,7 @@ SD-GEN016/
 - При `remember_me=True` токен діє 60 днів, кукі `access_token` встановлюється з `max_age=5184000` (60 діб) та `samesite="lax"`, токен зберігається у `localStorage`.
 - При `remember_me=False` токен діє стандартний час (24 години), токен зберігається у `sessionStorage`.
 
-### 4.5. Тестування (248 тестів Backend + OTA)
+### 4.5. Тестування (273 тести Backend + OTA)
 - Завжди запускайте обидва набори тестів перед пушем:
   ```bash
   python -m pytest backend/tests ota-server/tests -q
@@ -222,10 +238,19 @@ SD-GEN016/
 - **Захист від Brute-Force & Timing Enumeration:** Dual-Key Lockout у БД (`auth_attempts`, 5 невдалих спроб → `429 Too Many Requests` на 300 с за ключами `ip:{ip}:{login}` та `acct:{login}`) + `verify_dummy_password()`.
 - **Серверна валідація та захист від ін'єкцій:** Регулярні вирази для логінів, перевірка складності паролів (`validate_password_complexity`), параметризовані ORM-запити, санітизація комірок Excel (`sanitize_spreadsheet_cell`), `escapeHtml()` на фронтенді, вимкнення `/docs`, `/redoc` і `/openapi.json` при `APP_ENV=production`, `server_tokens off` у Nginx та єдині захисні заголовки (`CSP`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`).
 
-### 4.7. Git-процес та Релізи
-- Перед релізом перевірити проходження всіх тестів (`pytest`) та синтаксису JS (`node --check`).
-- Документація повинна бути синхронізована в каталозі `docs/`, кореневих файлах та в модальних вікнах політик на сайті (`frontend/views/modals-legal.html`).
-- Версії синхронізуються через `node scripts/bump-version.js --set X.Y.Z` (оновлює `version.json`, `package.json`, `android/app/build.gradle`, `frontend/index.html`, `frontend/sw.js`, `backend/app/main.py`) і супроводжуються записами в `CHANGELOG.md` та `RELEASE_NOTES_v*.md`.
+### 4.7. Git-процес, Деплой та Релізи
+- Перед релізом перевірити проходження всіх тестів (`python -m pytest backend/tests ota-server/tests -q`) та синтаксису JS (`node --check`).
+- Документація повинна бути синхронізована в каталозі `docs/`, кореневих файлах (`README.md`, `CHANGELOG.md`, `AGENT.md`) та в модальних вікнах політик на сайті (`frontend/views/modals-legal.html`).
+- **Версіонування та дистрибуція (поточний стан: `v6.5.2`, `build 57`; підписаний APK: `v6.5.0`, `build 55`):**
+  - Синхронізація версій: `node scripts/bump-version.js --set X.Y.Z` (оновлює `version.json`, `package.json`, `android/app/build.gradle`, `frontend/index.html`, `frontend/sw.js`, `backend/app/main.py`).
+  - **Швидкий Web-OTA реліз (HTML/JS/CSS без перезбірки APK):** `.\scripts\release_web_ota.ps1 -Bump patch -Changelog "..."` (публікує ZIP на `/ota/api/web/releases`).
+  - **Повний реліз Android APK:** `.\scripts\release_android.ps1 -SetVersion X.Y.Z -Changelog "..."` (збирає, підписує, перевіряє `apksigner` і публікує на `/ota/download/latest.apk`).
+  - **Серверний інсталяційний ZIP (Zero-`.env`):** `.\scripts\release_server_zip.ps1 -Changelog "..."` (публікує на `/ota/download/server/latest.zip`).
+  - **Production VPS (`https://sdgen.pp.ua`, Docker Compose у `/root/sd-gen016`):** після пушу в `main` — `git pull --ff-only && docker compose up -d --build app` та перевірка `GET /api/health/ready`.
+- **Важливі технічні інваріанти для Android Capacitor APK (`https://localhost` → `https://sdgen.pp.ua`):**
+  - Усі HTTP-методи, які викликає фронтенд (`GET, POST, PUT, PATCH, DELETE, OPTIONS`), обов'язково мають бути дозволені в `DynamicCORSMiddleware` (`backend/app/main.py`).
+  - Захищені зображення (аватари, фото чеків) завантажуються через `window.loadAuthenticatedImage()` (`Authorization: Bearer` + `Blob URL`), а не прямими `<img>` тегами без заголовка.
+  - Для перегенерації бренд-іконок із `frontend/icons/logo.svg`: `python scripts/generate-brand-icons.py` і `python scripts/generate-android-icons.py`.
 - **Обов'язковий пуш у всі 3 репозиторії (`main`):** По завершенню кожної задачі завжди виконувати коміт та пушити зміни у гілку `main` усіх трьох віддалених репозиторіїв: `origin` (GitHub), `gitlab` (GitLab) та `codeberg` (Codeberg):
   ```bash
   git push origin HEAD:main

@@ -1,8 +1,8 @@
 # Політика експлуатаційної безпеки та охорони праці при роботі з генераторними установками
 **SD-GEN016: Operational Safety & Fuel Handling Policy**
 
-**Версія документа:** 6.4.5 (2-Tile Dashboard `< 2h` / `< 10h` Fuel Alerts, Quiet Mode, Telegram Bot Control & Alerts, Transparent Air Alerts, UHMC / MeteoAlarm Severe Weather Push, WebPush & Android FCM Push, YASNO Fuel Readiness & Measurement Mode)  
-**Дата затвердження:** 3 грудня 2026 року  
+**Версія документа:** 6.5.2 (Off-Hours Run Time Editing, Work-Hours YASNO Fuel Readiness, 2-Tile Dashboard `< 2h` / `< 10h` Fuel Alerts, Quiet Mode, Telegram Bot Control & Alerts, Transparent Air Alerts, UHMC / MeteoAlarm Severe Weather Push, WebPush & Android FCM Push & Measurement Mode)  
+**Дата затвердження:** 8 грудня 2026 року  
 **Розробник комплексу:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 **Цільова аудиторія:** оператори генераторів, чергові електрики, начальники об'єктів, інженери з охорони праці, адміністратори інфраструктури  
 

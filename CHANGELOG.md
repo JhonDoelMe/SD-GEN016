@@ -5,6 +5,22 @@
 
 ---
 
+## [v6.5.2] — 2026-12-07
+### 🎨 Візуальна індикація скоригованих змін у журналі та фікс CORS `PATCH` для Android APK
+- **Підсвічування скоригованих змін у журналі циклів ([`operations.js`](frontend/js/operations.js), [`views.css`](frontend/css/views.css))**:
+  - Рядки змін, час яких було відкориговано адміністратором (`edited_by_admin`), отримують стриману приглушену червону обводку (`tr.run-row-edited`) для світлої та темної тем і компактний індикатор **`✏️ скориг.`** із підказкою-причиною. Адміністратор і оператор одразу візуально бачать, що помилку виправлено.
+- **Фікс CORS `PATCH` для Android APK ([`main.py`](backend/app/main.py))**:
+  - Додано метод `"PATCH"` у `allow_methods` `DynamicCORSMiddleware`, щоб крос-доменні `PATCH`-запити з Android Capacitor APK (`https://localhost` → `https://sdgen.pp.ua`, зокрема редагування часу зміни) коректно проходили CORS preflight без хибного сповіщення про відсутність інтернету.
+
+## [v6.5.1] — 2026-12-07
+### ✏️ Редагування часу завершених змін у неробочий час (48-годинне вікно) з автоматичним перерахунком палива та резерву
+- **Серверна логіка та API ([`generator.py`](backend/app/api/v1/generator.py), [`generator_service.py`](backend/app/services/generator_service.py), [`generator.py` schema](backend/app/schemas/generator.py), [`test_edit_run_times.py`](backend/tests/test_edit_run_times.py))**:
+  - Додано ендпоінт **`PATCH /api/v1/generator/runs/{run_id}/times`** для виправлення часу початку та зупинки завершеної зміни (на випадок, якщо оператор забув вчасно натиснути «Стоп»).
+  - **Суворі запобіжники цілісності:** доступно лише для **Admin** (у межах свого об'єкта) та **SuperAdmin**; виключно в **неробочий час** (поза `work_schedule_start–work_schedule_end` — діє однаково для Admin і SuperAdmin); генератор має бути зупинений; відсутнє блокування режиму вимірювання (`HTTP 423`); лише завершена (`COMPLETED`) нетестова зміна у **48-годинному вікні**; перевірка відсутності перетину з іншими змінами (`HTTP 409`).
+  - **Атомарний перерахунок:** автоматично перераховуються тривалість, мотогодини генератора, статус і `next_due_hours` графіка ТО, залишок у баку (`fuel_tank_level_l`), а надлишок палива понад місткість бака (`tank_capacity_l`) автоматично повертається на відповідний склад `FuelStock` та у резерв пулу каністр `CanisterPool.reserve_liters` (із автопереведенням порожніх каністр у повні при досягненні `canister_volume_l` та транзакцією `RUN_EDIT_REFUND`), з обов'язковим записом `GENERATOR_RUN_TIME_EDITED` у журнал аудиту.
+- **Інтерфейс редагування ([`modals-ops.html`](frontend/views/modals-ops.html), [`view-loader.js`](frontend/js/view-loader.js), [`operations.js`](frontend/js/operations.js), [`admin.js`](frontend/js/admin.js))**:
+  - Додано кнопку **`✏️`** у журналі циклів для відповідних змін, модальне вікно `#modalEditRunTimes` із полями нового часу запуску/зупинки та обов'язковою причиною коригування, а також україномовний переклад події `GENERATOR_RUN_TIME_EDITED` в аудиті й аналітиці користувача.
+
 ## [v6.5.0] — 2026-12-05
 ### 🚀 Глобальний реліз: новий плоский векторний логотип (`SD`), фікс автотеми та аватарів в Android APK, розрахунок палива YASNO в межах робочого графіка та повна українізація аналітики
 - **Новий векторний логотип та комплект іконок ([`logo.svg`](frontend/icons/logo.svg), [`generate-brand-icons.py`](scripts/generate-brand-icons.py), [`generate-android-icons.py`](scripts/generate-android-icons.py))**:

@@ -1,8 +1,8 @@
 # Політика управління даними, аудиту та інвентаризації
 **SD-GEN016: Data Governance, Audit Trail & Inventory Policy**
 
-**Версія документа:** 6.4.5 (Google OAuth 2.0 PKCE S256, Telegram Bot Auth/Control/APK, Zero-Trust Demo Mode, Per-User Activity Analytics, Quiet Mode & Fuel Receipt Photos)  
-**Дата набрання чинності:** 3 грудня 2026 року  
+**Версія документа:** 6.5.2 (Off-Hours Run Time Editing & `GENERATOR_RUN_TIME_EDITED` Audit, 100% UA User Activity Analytics, Google OAuth 2.0 PKCE S256, Telegram Bot Auth/Control/APK, Zero-Trust Demo Mode, Quiet Mode & Fuel Receipt Photos)  
+**Дата набрання чинності:** 8 грудня 2026 року  
 **Розробник та правовласник:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 **Цільова аудиторія:** головні бухгалтери, начальники СБ, фінансові директори, IT-адміністратори, інженери  
 
@@ -135,3 +135,10 @@
 - Встановлено ліміти Zip Bomb: розпакування припиняється при перевищенні 10 000 файлів або 500 МБ розпакованого обсягу;
 - Обмежено розмір завантажуваного архіву до 100 МБ;
 - Перед кожним відновленням автоматично генерується безпековий знімок бази даних.
+
+---
+
+## 7. Аудит коригування часу завершених змін та повна українізація аналітики (`v6.5.0`–`v6.5.2`)
+
+- **Подія `GENERATOR_RUN_TIME_EDITED` (`PATCH /api/v1/generator/runs/{run_id}/times`):** кожне редагування часу початку/зупинки завершеної зміни у неробочий час (48-годинне вікно) вимагає обов'язкової причини (`reason`) та фіксує в незмінному аудиті попередні й нові мітки часу, зміну тривалості/мотогодин, перерахунок бака та суму автоматичного повернення надлишку на склад ПММ і резерв каністр (`CanisterTransaction` `RUN_EDIT_REFUND`).
+- **100% українізація аналітики користувача (`v6.5.0`):** у модалці персональної аналітики активності (`GET /api/v1/users/{id}/analytics`) усі 80+ системних кодів подій (включно з `GENERATOR_RUN_TIME_EDITED`, `FACILITY_UPDATED`, `USER_DELETED`, `FUEL_PRICES_REFRESHED`, `GENERATOR_FUEL_DEFICIT`) та причини зупинки (`MANUAL` → `Вручну`, `AUTO_SCHEDULE` → `Автостоп (кінець зміни)`) відображаються виключно українською мовою.

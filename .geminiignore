@@ -27,6 +27,8 @@ parts/
 sdist/
 var/
 wheels/
+pip-wheel-metadata/
+share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
@@ -38,23 +40,59 @@ htmlcov/
 .tox/
 .nox/
 
-# Local databases, storage, and binary dumps
+# Local databases, runtime storage, uploads and backups
 *.db
 *.db-journal
 *.sqlite
 *.sqlite3
 service_desk.db
+data/
+instance.config.json
 uploads/*
 !uploads/.gitkeep
-backups/*.tar.gz
-backups/*.sql
+backups/*
+!backups/.gitkeep
 
-# Environment variables & secrets
+# Environment variables, SSL certificates & secrets (NEVER READ/EXPOSED)
 .env
 .env.local
 .env.*.local
+.ota.env
+ota-server/.env
+ota-server/data/
+ota-server/*.apk
+ota-server/*.zip
+docker/ssl/*
+!docker/ssl/.gitkeep
+docker/ssl-fallback/*.pem
+docker/ssl-fallback/*.key
+!docker/ssl-fallback/.gitkeep
 *.pem
 *.key
+
+# Firebase Cloud Messaging credentials
+google-services.json
+android/app/google-services.json
+firebase-service-account.json
+*firebase-adminsdk*.json
+docker/firebase/*.json
+
+# Local deployment scripts & private credentials
+scripts/local_*
+*.local.ps1
+*.local.sh
+deploy_local.*
+
+# Android build artifacts, Gradle caches & keystores
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+android/captures/
+build-apk/
+*.jks
+*.keystore
 
 # Operating system and editor artifacts
 .DS_Store
@@ -65,6 +103,7 @@ Desktop.ini
 *.swp
 *.swo
 
-# Node / frontend caches (if any)
+# Node / frontend caches & lockfiles
 node_modules/
+package-lock.json
 .npm/

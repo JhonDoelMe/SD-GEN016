@@ -1,7 +1,7 @@
 # Розгортання на VPS / Shared Hosting, Zero-`.env` Setup Wizard, PWA, Android APK (OTA) та FCM Push
 
-**Версія документа:** 6.4.5 (Zero-`.env` Install Archive, CLI Updater `update.py`, Web Setup Wizard `/setup`, Encrypted DB Config, Telegram Bot Webhook, Google OAuth 2.0 PKCE, Android `WorkManager` + Web-OTA)  
-**Дата набрання чинності:** 3 грудня 2026 року  
+**Версія документа:** 6.5.2 (Zero-`.env` Install Archive, CLI Updater `update.py`, Web Setup Wizard `/setup`, Encrypted DB Config, Telegram Bot Webhook, Google OAuth 2.0 PKCE, Android `WorkManager` + Web-OTA + CORS `PATCH`)  
+**Дата набрання чинності:** 8 грудня 2026 року  
 
 Цей документ описує розгортання **SD-GEN016** як із готового інсталяційного ZIP-архіву без `.env` (через одноразовий Web Setup Wizard `/setup`), так і на виділеному VPS під керуванням Docker Compose, Nginx SSL, Firebase FCM HTTP v1 та OTA-сервісу Android APK (`/ota/`).
 
@@ -27,7 +27,7 @@
 - **Через адмін-панель:** у `🖥️ Сервер та Інтеграції → 🔄 Оновлення системи` натисніть *«Перевірити оновлення на OTA»* → *«Завантажити та встановити»* або завантажте `sd-gen016-v*-install.zip` вручну.
 - **Через CLI (1 команда по SSH):**
   ```bash
-  python update.py sd-gen016-v6.1.0-install.zip   # або: python update.py --from-ota
+  python update.py sd-gen016-v6.5.2-install.zip   # або: python update.py --from-ota
   ```
   Обидва способи автоматично створюють бекап `data/` у `backups/`, оновлюють лише код і міграції (`alembic upgrade head`), не чіпаючи `data/`, `uploads/`, `.env` і `.venv/`.
 
@@ -144,4 +144,27 @@ docker compose logs -f app
    # Задайте безпечний OTA_ADMIN_TOKEN та за потреби підключіть том releases/
    docker compose up -d --build
    ```
-3. Збірка та автоматична публікація підписаного Android APK виконується скриптом [`scripts/release_android.ps1`](../scripts/release_android.ps1) (піднімає версію, синхронізує Web-асети через `cap copy android` та `sync-android-assets.js`, збирає release APK, перевіряє `apksigner` і публікує на `/ota/`). Ручне завантаження також доступне через `/ota/admin` (захищено `OTA_ADMIN_TOKEN`) або `POST /ota/api/releases`. Клієнти Android APK перевіряють `/ota/api/latest` автоматично або через меню «🔄 Оновити застосунок» (`frontend/js/ota-updater.js`).
+3. **Скрипти автоматичної дистрибуції (PowerShell, `scripts/`, використовують `.ota.env` із `OTA_ADMIN_TOKEN`):**
+   - **Повний реліз Android APK:** [`scripts/release_android.ps1`](../scripts/release_android.ps1) — піднімає версію (`bump-version.js`), синхронізує Web-асети (`npm run sync:android` + `sync-android-assets.js`), збирає підписаний release APK, перевіряє підпис `apksigner` і публікує на `/ota/api/releases` (постійне посилання: `https://sdgen.pp.ua/ota/download/latest.apk`).
+   - **Швидкий Web-OTA реліз (HTML/JS/CSS без перезбірки APK):** [`scripts/release_web_ota.ps1`](../scripts/release_web_ota.ps1) — пакує оновлені фронтенд-асети у ZIP та публікує на `/ota/api/web/releases` для миттєвого оновлення Android-клієнтів із SHA-256 перевіркою та авто-відкатом.
+   - **Серверний інсталяційний ZIP (Zero-`.env`):** [`scripts/release_server_zip.ps1`](../scripts/release_server_zip.ps1) — збирає чистий архів (`build_install_zip.py`) і публікує на `/ota/api/server/releases` (постійне посилання: `https://sdgen.pp.ua/ota/download/server/latest.zip`).
+   - Ручне керування релізами також доступне через `/ota/admin` (захищено `OTA_ADMIN_TOKEN`). Клієнти Android APK перевіряють `/ota/api/latest` та `/ota/api/web/latest` автоматично або через меню **«🔄 Оновити застосунок»** (`frontend/js/ota-updater.js`).
+
+---
+
+## 7. Повсякденне оновлення Production VPS (Docker Compose)
+
+Після злиття змін у гілку `main` оновлення робочого сервера займає 15–30 секунд без простою БД:
+
+```bash
+cd /root/sd-gen016
+git pull --ff-only
+docker compose up -d --build app
+docker compose ps
+curl -sS https://sdgen.pp.ua/api/health/ready
+```
+
+> [!NOTE]
+> - Усі міграції Alembic (`001–018`) застосовуються автоматично при старті контейнера `app` до запуску `uvicorn`.
+> - `DynamicCORSMiddleware` у [`backend/app/main.py`](../backend/app/main.py) автоматично дозволяє методи `GET, POST, PUT, PATCH, DELETE, OPTIONS` для крос-доменних запитів із Android Capacitor APK (`https://localhost` → `https://sdgen.pp.ua`).
+> - Якщо оновлювався лише фронтенд/JS/CSS, додатково опублікуйте Web-OTA (`.\scripts\release_web_ota.ps1`), щоб користувачі Android APK отримали зміни без перевстановлення APK.

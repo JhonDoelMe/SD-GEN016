@@ -1,9 +1,9 @@
 # Змінні середовища та Конфігурація (Environment Variables & Zero-`.env`)
 
-**Версія документа:** 6.4.5 (Zero-`.env` CMS Bootstrap, Encrypted DB Settings `Fernet enc:v1:`, Telegram/Google OAuth & Demo Mode Flags)  
-**Дата набрання чинності:** 3 грудня 2026 року
+**Версія документа:** 6.5.2 (Zero-`.env` CMS Bootstrap, Encrypted DB Settings `Fernet enc:v1:`, Telegram/Google OAuth & Demo Mode Flags)  
+**Дата набрання чинності:** 8 грудня 2026 року
 
-Конфігурація системи **SD-GEN016 v6.4.5** побудована за трирівневою CMS-моделлю без обов'язкової залежності від ручного редагування `.env`:
+Конфігурація системи **SD-GEN016 v6.5.2** побудована за трирівневою CMS-моделлю без обов'язкової залежності від ручного редагування `.env`:
 1. **Рівень 1 — Зашифрована база даних (`system_settings`):** домен (`PRIMARY_DOMAIN`), `ALLOWED_HOSTS`, `CORS_ORIGINS`, JWT TTL, ліміти входу, API-ключі інтеграцій (`OpenWeatherMap`, `alerts.in.ua`, `UkraineAlarm`), JSON сервісного акаунту Firebase та бізнес-регламенти. Секретні поля шифруються симетрично (`Fernet enc:v1:`) і керуються через вкладку **«Адміністрування → 🖥️ Сервер та Інтеграції»** (`SuperAdmin Only`).
 2. **Рівень 2 — Bootstrap-конфігурація (`data/instance.config.json`, `0o600`):** автогенерований криптографічний `app_secret_key`, рядок `database_url`, `app_env` та прапорець `setup_completed`, створений під час проходження **Web Setup Wizard (`/setup`)** або міграції через панель адміністратора.
 3. **Рівень 3 — Змінні середовища / `.env` (Опційний резерв або Docker Compose):** використовуються як fallback (якщо параметр ще не заданий у БД), або як мінімальний набір інфраструктурних змінних для Docker Compose (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `PRIMARY_DOMAIN` для Nginx). При чистій інсталяції без Docker файл `.env` не потрібен узагалі.

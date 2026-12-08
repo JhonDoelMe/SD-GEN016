@@ -1,7 +1,7 @@
 # Архітектура системи: Service Desk Генератора (SD-GEN016)
 
-**Версія архітектури:** 6.4.5 (Clean 2-Tile Dashboard, Zero-Trust Demo Sandbox, Telegram Bot `@sdgen_bot` + Smart APK Launcher, Google OAuth 2.0 PKCE `S256`, Quiet Mode, Keyless Weather, Receipt Photos, Migrations `001–018`, Web-OTA & Zero-`.env` CMS Bootstrap)  
-**Дата оновлення:** 3 грудня 2026 року  
+**Версія архітектури:** 6.5.2 (Off-Hours Run Time Editing, CORS `PATCH`, Flat Vector `SD` Brand, Native Android DayNight & Authenticated Avatars, Work-Hours YASNO, Clean 2-Tile Dashboard, Zero-Trust Demo Sandbox, Telegram Bot `@sdgen_bot`, Google OAuth 2.0 PKCE `S256`, Quiet Mode, Keyless Weather, Receipt Photos, Migrations `001–018`, Web-OTA & Zero-`.env` CMS Bootstrap)  
+**Дата оновлення:** 8 грудня 2026 року  
 **Розробник комплексу:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 
 ---
@@ -19,7 +19,7 @@
 ```
 +------------------------------------------------------------------------------------+
 |                                    КЛІЄНТИ                                         |
-|  - ПК та смартфони (Chrome, Edge, Firefox, Safari) — Модульний UI (15 views/17 js) |
+|  - ПК та смартфони (Chrome, Edge, Firefox, Safari) — Модульний UI (15 views/18 js) |
 |  - Встановлений автономний PWA додаток (Standalone PWA v6.0.0 + IndexedDB Offline + SW Auto-Reload) |
 |  - Нативний мобільний клієнт Android APK (Capacitor + SystemBars IME + Back Stack + FCM + Web-OTA) |
 |  - Live Browser Watcher + pushsubscriptionchange + Центр сповіщень («🔔»)                  |
@@ -75,7 +75,7 @@
 |  +-------------------------------------------------------------------------------+ |
 |                                         │                                          |
 |  +-------------------------------------------------------------------------------+ |
-|  |                            22 БІЗНЕС-СЕРВІСИ                                  | |
+|  |                            27 БІЗНЕС-СЕРВІСІВ                                 | |
 |  |  Facility, Generator, Fuel, Canister, Measurement, Idempotency, Avatar,       | |
 |  |  OperationalGuard, Email, FCM, Notification, Weather, Alert, Yasno,           | |
 |  |  Maintenance, Fault, Backup, Settings, Report (6 аркушів), Audit (UA),        | |
@@ -116,9 +116,9 @@
 14. **IdempotencyRecord (`idempotency_records`)**: реєстр ідемпотентних записів для безпечної офлайн-синхронізації без дублювання (міграція `012`).
 15. **FuelMeasurement (`fuel_measurements`)**: життєвий цикл вимірювання витрат палива «від повного до повного» та комісійних інвентаризацій (міграція `013`).
 16. **AuditLog (`audit_logs`)**, **SystemAdjustment (`system_adjustments`)**, **PasswordResetToken (`password_resets`)**, **RevokedToken (`revoked_tokens`)**, **AuthAttempt (`auth_attempts`)**: незмінні реєстри українізованого аудиту, коригувань, відновлення паролів та персистентної безпеки (`010`).
-17. **Міграції Alembic (`001`–`014`)**: включаючи `010_security_persistence`, `011_canister_pools`, `012_offline_idempotency`, `013_fuel_measurements` та `014_user_avatar` (`User.avatar_url` + `.webp` аватари).
+17. **Міграції Alembic (`001`–`018`)**: включаючи `010_security_persistence`, `011_canister_pools`, `012_offline_idempotency`, `013_fuel_measurements`, `014_user_avatar`, `015_user_quiet_mode`, `016_fuel_receipt_photo`, `017_telegram_auth` та `018_telegram_notifications`.
 
-## 4. Фонові служби, інтеграції та оптимізації продуктивності (v6.0.0)
+## 4. Фонові служби, інтеграції та оптимізації продуктивності (`v6.0.0`–`v6.5.2`)
 
 - **`settings_service.py` та `run_fuel_prices_refresh_loop` (парсери WOG/OKKO + Minfin fallback)**: асинхронні `httpx` парсери роздрібних цін мереж WOG (`__NEXT_DATA__`) та OKKO (`window.__NUXT__`) із 3-годинним фоновим автооновленням, автоматичним живим резервним джерелом `index.minfin.com.ua` (при `HTTP 204/403` із дата-центру) та ручним оновленням через API.
 - **`backup_service.py` та `run_backup_scheduler`**: автобекапи із 15-хвилинним вікном (`0 <= diff_minutes <= 15`) та `backup_last_auto_run_date`, контрольними сумами `.sha256` та pre-restore snapshot.
@@ -127,7 +127,7 @@
 - **`alert_service.py` та `run_air_alert_checker_loop`**: паралельний dual-provider моніторинг (`alerts.in.ua` HTTP 304 + `api.ukrainealarm.com` 60s кеш), чесні рівні без штучного підвищення, прозора звірка розходжень (`discrepancy` + `sources`), страхування відбою (`insurance_hold`) і переходи `GREEN ↔ YELLOW/RED` кожні 45 с.
 - **`weather_service.py` та `run_weather_warning_checker_loop`**: поточна погода + 5-денний прогноз OpenWeatherMap (`20 хв` кеш), проактивні заморозкові рекомендації для ДП, а також офіційні попередження про небезпечні погодні явища **УкрГМЦ / MeteoAlarm Ukraine** (`15 хв` кеш, без API-ключів) із фоновим циклом Push-сповіщень (`WEATHER_WARNING`, інтервал 900 с, поріг `yellow`/`orange`/`red` і подвійною 48-годинною дедуплікацією).
 - **`fcm_service.py`, `email_service.py`, `notification_service.py`**: мультиканальна доставка (Web Push VAPID, Firebase Cloud Messaging HTTP v1 для Android APK, фірмові HTML-листи з RFC 8058 1-click відпискою).
-- **Модульний фронтенд & Продуктивність (`frontend/views/`, `frontend/css/`, `frontend/js/`)**: 15 HTML-парціалів (включно з `network.html` — зведення «🏢 Об'єкти мережі»), 4 CSS-файли (уніфіковані `.modal-actions`), 17 JS-модулів, динамічний `view-loader.js`, оптимізований 30-секундний полінг, `noload` у SQL-запитах, пакетний cooldown (`get_generators_cooldown_map`), `bcrypt` у `asyncio.to_thread`, Gzip + кеш Nginx, пагінація по 10 записів.
+- **Модульний фронтенд & Продуктивність (`frontend/views/`, `frontend/css/`, `frontend/js/`)**: 15 HTML-парціалів (включно з `network.html` — зведення «🏢 Об'єкти мережі» та `#modalAboutApp` у `modals-legal.html`), 4 CSS-файли (уніфіковані `.modal-actions`, непрозора липка шапка `--table-th-bg: #131c2e`, підсвічування скоригованих змін `tr.run-row-edited`), 18 JS-модулів (включно з `demo-mode.js`), динамічний `view-loader.js`, авторизоване завантаження захищених медіа `window.loadAuthenticatedImage()` (`Authorization: Bearer` + `Blob URL` кеш для Android APK), нативна автотема `Theme.AppCompat.DayNight.*` + `window.__nativeSystemDark` (`MainActivity.java`), `DynamicCORSMiddleware` з підтримкою `PATCH` для Android `https://localhost`, векторний бренд [`frontend/icons/logo.svg`](../frontend/icons/logo.svg) + генератори `scripts/generate-brand-icons.py` / `scripts/generate-android-icons.py`, оптимізований 30-секундний полінг, `noload` у SQL-запитах, пакетний cooldown (`get_generators_cooldown_map`), `bcrypt` у `asyncio.to_thread`, Gzip + кеш Nginx, пагінація по 10 записів.
 - **Експорт звітності та аудиту (`report_service.py`, `pdf_report_service.py`)**: `GET /api/v1/reports/summary`, `GET /api/v1/reports/export-excel` (6-аркушева книга Excel) та `GET /api/v1/reports/export-pdf` (багатосторінковий A4 Landscape PDF, `fpdf2`) включають економіку експлуатації (**вартість 1 мотогодини `₴/год`**) і виключають тестові пуски; `GET /api/v1/audit/export-excel` (SuperAdmin) формує окремий **2-аркушевий українізований звіт** («Журнал дій аудиту» та «Системні коригування»).
 
 ---

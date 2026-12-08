@@ -1,8 +1,8 @@
 # Система ролей та дозволів (RBAC)
 **SD-GEN016: Role-Based Access Control Specification**
 
-**Версія документа:** 6.4.5 (Multi-site Scoped RBAC, Telegram Bot RBAC `generator:operate` / `faults:create`, Zero-Trust Demo Mode for Pending Viewers, Per-User Activity Analytics, Operational PDF Export, Test Runs & Measurement Mode — 25 дозволів)  
-**Дата набрання чинності:** 3 грудня 2026 року  
+**Версія документа:** 6.5.2 (Multi-site Scoped RBAC, Off-Hours Run Time Editing 48h, Telegram Bot RBAC `generator:operate` / `faults:create`, Zero-Trust Demo Mode for Pending Viewers, Per-User Activity Analytics, Operational PDF Export, Test Runs & Measurement Mode — 25 дозволів)  
+**Дата набрання чинності:** 8 грудня 2026 року  
 **Розробник комплексу:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 
 У системі SD-GEN016 реалізовано сувору, багаторівневу модель керування доступом на основі ролей та дозволів (Role-Based Access Control). Усі операції перевіряються на рівні серверних залежностей FastAPI (`require_permission`, `verify_facility_access`, `verify_generator_facility_access`), унеможливлюючи несанкціонований доступ навіть за умови прямої маніпуляції API-запитами.
@@ -73,7 +73,7 @@
 
 ## 3. Повна матриця дозволів (Permissions Matrix — 25 дозволів у БД)
 
-> Примітка: маршрути `GET /api/v1/facilities`, `GET /api/v1/facilities/overview` та `GET /api/v1/generator/list` перевіряють автентифікацію (`get_current_user`) та ізоляцію за об'єктом (`verify_facility_access`), а створення/редагування/видалення користувачів (`POST/PUT/DELETE /users`) і демо-тривога (`POST /facilities/demo-alert`) захищені жорсткою залежністю `get_current_superadmin`. У клієнтському інтерфейсі вкладка «🏢 Об'єкти мережі» доступна ролям `superadmin`, `admin`, `viewer` або користувачам із кількома доступними локаціями.
+> Примітка: маршрути `GET /api/v1/facilities`, `GET /api/v1/facilities/overview` та `GET /api/v1/generator/list` перевіряють автентифікацію (`get_current_user`) та ізоляцію за об'єктом (`verify_facility_access`), а створення/редагування/видалення користувачів (`POST/PUT/DELETE /users`) і демо-тривога (`POST /facilities/demo-alert`) захищені жорсткою залежністю `get_current_superadmin`. Коригування часу завершеної зміни (`PATCH /api/v1/generator/runs/{run_id}/times`, `v6.5.1`) доступне ролям `admin` (лише у межах свого об'єкта) та `superadmin`, але **суворо заблоковане в робочий час для обох ролей** (дозволено лише в неробочий час, у 48-годинному вікні, при зупиненому генераторі). У клієнтському інтерфейсі вкладка «🏢 Об'єкти мережі» доступна ролям `superadmin`, `admin`, `viewer` або користувачам із кількома доступними локаціями.
 
 | Код дозволу (Permission Code) | Опис та сфера дії | superadmin | admin | operator | viewer |
 |---|---|:---:|:---:|:---:|:---:|
