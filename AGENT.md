@@ -160,7 +160,7 @@ SD-GEN016/
 │   ├── index.html            # Головна оболонка PWA (header, drawer, bottom nav, placeholder-и представлень)
 │   ├── views/                # 15 HTML-фрагментів (dashboard, network, runs, fuel, maintenance, faults, measurement, reports, audit, admin, modals-*)
 │   ├── css/                  # 4 модульні таблиці стилів (base.css, components.css, layout.css, views.css)
-│   ├── js/                   # 18 клієнтських модулів (view-loader, core, auth-nav, demo-mode, network, offline-queue, measurement, ota-updater, notifications, fuel, operations, admin, theme-format тощо)
+│   ├── js/                   # 22 клієнтські модулі (view-loader, core, auth-nav, demo-mode, network, offline-queue, measurement, ota-updater, notifications, receipt-scanner, fuel, operations, admin-users, admin-facilities, admin-settings, admin-server, theme-format тощо)
 │   ├── styles.css            # Агрегований/додатковий файл стилів
 │   ├── manifest.json         # PWA Web App Manifest
 │   ├── sw.js                 # Service Worker (офлайн кеш, WebPush, pushsubscriptionchange)
