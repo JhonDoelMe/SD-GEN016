@@ -151,7 +151,7 @@ SD-GEN016/
 │   │   ├── core/             # Безпека (JWT, bcrypt, Fernet secrets, Zero-.env bootstrap), часовий пояс Києва (timezone.py)
 │   │   ├── models/           # SQLAlchemy ORM моделі (вкл. canister, idempotency, measurement, user.avatar, quiet_mode, telegram/google auth)
 │   │   ├── schemas/          # Pydantic схеми валідації
-│   │   ├── services/         # 27 модулів бізнес-логіки (generator, fuel, canister, measurement, idempotency, avatar, fcm, email, notification, report, pdf_report, alert, weather, yasno, telegram, google_auth, backup, audit, operational_guard тощо)
+│   │   ├── services/         # 32 модулі бізнес-логіки (generator, generator_crud, generator_runs, fuel, canister, measurement, idempotency, avatar, fcm, email, notification, report, excel_report, audit_format, pdf_report, pdf_signing, alert, weather, yasno, telegram, google_auth, backup, audit, operational_guard тощо)
 │   │   ├── config.py         # Налаштування pydantic-settings + CMS RUNTIME_SETTINGS
 │   │   ├── database.py       # Асинхронний рушій БД та сесії
 │   │   └── main.py           # Точка входу FastAPI + DynamicCORSMiddleware (GET/POST/PUT/PATCH/DELETE/OPTIONS) + /api/health/* + /privacy + /terms + /uploads/*
