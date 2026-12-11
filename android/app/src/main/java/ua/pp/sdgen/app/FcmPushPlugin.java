@@ -1,6 +1,8 @@
 package ua.pp.sdgen.app;
 
 import android.Manifest;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
@@ -35,6 +37,7 @@ public class FcmPushPlugin extends Plugin {
         super.load();
         activeInstance = this;
         SdgenFirebaseMessagingService.ensureChannels(getContext());
+        flushPendingToken(getContext());
     }
 
     @Override
@@ -126,6 +129,23 @@ public class FcmPushPlugin extends Plugin {
             return "denied";
         }
         return "prompt";
+    }
+
+    public static void flushPendingToken(Context ctx) {
+        if (ctx == null || activeInstance == null) {
+            return;
+        }
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(
+                SdgenFirebaseMessagingService.FCM_PREFS_NAME,
+                Context.MODE_PRIVATE
+            );
+            String pending = prefs.getString(SdgenFirebaseMessagingService.KEY_PENDING_TOKEN, null);
+            if (pending != null && !pending.isEmpty()) {
+                prefs.edit().remove(SdgenFirebaseMessagingService.KEY_PENDING_TOKEN).apply();
+                emitTokenRefresh(pending);
+            }
+        } catch (Throwable ignored) {}
     }
 
     public static void emitTokenRefresh(String token) {

@@ -1,4 +1,4 @@
-# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v6.6.0)
+# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v6.6.1)
 
 ## 1. Загальний опис проєкту
 **SD-GEN016** — це спеціалізований експлуатаційний веб-додаток (Service Desk / Fleet Management) для оперативного обліку роботи бензинових та дизельних генераторів на об'єктах інфраструктури (АЗС, склади, офіси, медичні пункти, резиденції тощо).
@@ -123,6 +123,10 @@
     - **Криптографічний підпис PAdES (DocMDP `NO_CHANGES`) + Реєстр звітів (`019_issued_reports.py`):** сервіс [`pdf_signing_service.py`](backend/app/services/pdf_signing_service.py) автоматично генерує та зберігає зашифрований (`Fernet enc:v1:`) X.509 RSA-2048 сертифікат електронної печатки в `system_settings`, підписує всі експлуатаційні PDF-звіти (`pdf_report_service.py`) та комісійні PDF-відомості (`measurement_service.py`) через `pyHanko`, вбудовує візуальну печатку з QR-кодом (`segno`) та реєструє точний побайтовий `SHA-256` у таблиці `issued_reports`.
     - **Публічний портал перевірки автентичності:** `GET /verify`, `GET /verify/{report_uid}`, `GET /api/v1/reports/verify/{report_uid}` та `POST /api/v1/reports/verify-file` (перевіряє як побайтовий `SHA-256` проти реєстру БД, так і цілісність криптопідпису PAdES; зміна навіть 1 байта виявляється як `TAMPERED`).
     - **Щотижневий Email-звіт у PDF за замовчуванням:** налаштування `email_weekly_report_format` (`pdf` | `xlsx` | `both`, дефолт `pdf`) у `settings_service.py`, `system.py`, `operational_guard_service.py`, `email_service.py` та в адмін-панелі (`#sysEmailWeeklyFormat`); у листі з PDF додаються код документа, короткий SHA-256 та пряме посилання на онлайн-перевірку.
+25. **Адаптація під Android 17 (Edge-to-Edge + FCM Doze Hardening) та косметичні покращення UI (`v6.6.1`):**
+    - **Android 15/16/17 Edge-to-Edge (`MainActivity.java`, `capacitor.config.json`, `AndroidManifest.xml`):** перенесено обробку `WindowInsetsCompat` (`systemBars() | displayCutout() | ime()`) у `MainActivity.java` з `insetsHandling: "disable"` та непрозорим фоном системних панелей (`#0f172a` / `#f8fafc` + `setAppearanceLightNavigationBars/StatusBars` + `setNavigationBarContrastEnforced(false)`), щоб 3-кнопкова та жестова навігація Android 17 ніколи не перекривала текст і кнопки; додано `android:enableOnBackInvokedCallback="true"` для Predictive Back.
+    - **Надійність FCM Push на Android 17 (`fcm_service.py`, `SdgenFirebaseMessagingService.java`, `FcmPushPlugin.java`):** усі Android FCM повідомлення надсилаються з `priority: "HIGH"`, `ttl: "14400s"`, `direct_boot_ok: True`, `visibility: "PUBLIC"`; фонова ротація токена (`onNewToken`) персистентно зберігається у `SharedPreferences` і синхронізується при відкритті/поверненні в додаток; канали сповіщень створюються вже в `MainActivity.onCreate()` із `IMPORTANCE_HIGH` та унікальним `PendingIntent` `requestCode`.
+    - **Косметика UI (`notifications.js`, `views.css`, `admin.html`, `modals-admin.html`, `admin.js`):** автозгортання шторки сповіщень після натискання «Прочитано», вирівнювання карток `.metric-card` по верхньому краю (`justify-content: flex-start; gap: 0.35rem`) у розділі «Паливо» та оновлені тексти модалки/картки щотижневого звіту (PDF/Excel).
 
 ---
 

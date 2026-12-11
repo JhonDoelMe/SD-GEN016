@@ -23,7 +23,10 @@ HIGH_PRIORITY_EVENTS = {
     "CRITICAL_FAULT",
     "GENERATOR_SAFETY_STOP",
     "GENERATOR_AUTO_STOP",
+    "EMPTY_TANK",
     "LOW_FUEL",
+    "WEATHER_WARNING",
+    "YASNO_OUTAGE_SOON",
     "TEST",
 }
 
@@ -167,10 +170,15 @@ async def send_fcm_message(
             },
             "data": str_data,
             "android": {
-                "priority": "HIGH" if is_high else "NORMAL",
+                "priority": "HIGH",
+                "ttl": "14400s",
+                "direct_boot_ok": True,
                 "notification": {
                     "channel_id": channel_id,
                     "sound": "default",
+                    "notification_priority": "PRIORITY_MAX" if is_high else "PRIORITY_HIGH",
+                    "visibility": "PUBLIC",
+                    "default_vibrate_timings": True,
                 },
             },
         }

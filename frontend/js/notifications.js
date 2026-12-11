@@ -1213,6 +1213,7 @@ window.markAllNotificationsRead = async function() {
   try {
     await api('/notifications/read', { method: 'POST' });
     await window.loadBellFeed(false);
+    window.closeNotificationsBell();
   } catch (err) {
     showToast(err?.message || 'Не вдалося позначити прочитаними', 'error');
   }

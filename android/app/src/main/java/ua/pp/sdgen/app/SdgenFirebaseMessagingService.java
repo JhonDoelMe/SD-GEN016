@@ -1,11 +1,13 @@
 package ua.pp.sdgen.app;
 
 import android.Manifest;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -26,6 +28,8 @@ public class SdgenFirebaseMessagingService extends FirebaseMessagingService {
 
     public static final String CHANNEL_ALERTS = "sdgen_alerts";
     public static final String CHANNEL_EVENTS = "sdgen_events";
+    public static final String FCM_PREFS_NAME = "sdgen_fcm_prefs";
+    public static final String KEY_PENDING_TOKEN = "pending_fcm_token";
 
     public static void ensureChannels(Context ctx) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
@@ -44,6 +48,8 @@ public class SdgenFirebaseMessagingService extends FirebaseMessagingService {
             );
             alerts.setDescription("Повітряні тривоги, критичні несправності, аварійні зупинки та низьке паливо");
             alerts.enableVibration(true);
+            alerts.enableLights(true);
+            alerts.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             manager.createNotificationChannel(alerts);
         }
 
@@ -51,9 +57,11 @@ public class SdgenFirebaseMessagingService extends FirebaseMessagingService {
             NotificationChannel events = new NotificationChannel(
                 CHANNEL_EVENTS,
                 "Робота генератора",
-                NotificationManager.IMPORTANCE_DEFAULT
+                NotificationManager.IMPORTANCE_HIGH
             );
-            events.setDescription("Запуск та зупинка генератора, планове ТО та системні сповіщення");
+            events.setDescription("Запуск та зупинка генератора, планове ТО, графіки YASNO та системні сповіщення");
+            events.enableVibration(true);
+            events.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             manager.createNotificationChannel(events);
         }
     }
@@ -61,6 +69,10 @@ public class SdgenFirebaseMessagingService extends FirebaseMessagingService {
     @Override
     public void onNewToken(@NonNull String token) {
         super.onNewToken(token);
+        try {
+            SharedPreferences prefs = getSharedPreferences(FCM_PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putString(KEY_PENDING_TOKEN, token).apply();
+        } catch (Throwable ignored) {}
         FcmPushPlugin.emitTokenRefresh(token);
     }
 
@@ -96,7 +108,16 @@ public class SdgenFirebaseMessagingService extends FirebaseMessagingService {
             || "GENERATOR_AUTO_STOP".equals(eventType)
             || "EMPTY_TANK".equals(eventType)
             || "LOW_FUEL".equals(eventType)
+            || "WEATHER_WARNING".equals(eventType)
+            || "YASNO_OUTAGE_SOON".equals(eventType)
             || "TEST".equals(eventType);
+
+        int notifId;
+        try {
+            notifId = !logIdStr.isEmpty() ? Integer.parseInt(logIdStr) : (int) (System.currentTimeMillis() & 0x7fffffff);
+        } catch (NumberFormatException ignored) {
+            notifId = (int) (System.currentTimeMillis() & 0x7fffffff);
+        }
 
         Intent launchIntent = new Intent(this, MainActivity.class);
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -108,14 +129,7 @@ public class SdgenFirebaseMessagingService extends FirebaseMessagingService {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             pendingFlags |= PendingIntent.FLAG_IMMUTABLE;
         }
-        PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, launchIntent, pendingFlags);
-
-        int notifId;
-        try {
-            notifId = !logIdStr.isEmpty() ? Integer.parseInt(logIdStr) : (int) (System.currentTimeMillis() & 0x7fffffff);
-        } catch (NumberFormatException ignored) {
-            notifId = (int) (System.currentTimeMillis() & 0x7fffffff);
-        }
+        PendingIntent pendingIntent = PendingIntent.getActivity(this, notifId, launchIntent, pendingFlags);
 
         Bitmap largeIcon = BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher_round);
         int accentColor = Color.parseColor(isHigh ? "#EF4444" : "#38BDF8");
@@ -129,7 +143,10 @@ public class SdgenFirebaseMessagingService extends FirebaseMessagingService {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(isHigh ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(isHigh ? NotificationCompat.CATEGORY_ALARM : NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent);
 

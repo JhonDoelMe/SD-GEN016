@@ -3,6 +3,7 @@ package ua.pp.sdgen.app;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.WebView;
@@ -10,17 +11,23 @@ import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private static final int DARK_BAR_BG = Color.parseColor("#0f172a");
+    private static final int LIGHT_BAR_BG = Color.parseColor("#f8fafc");
     private OnBackPressedCallback backCallback;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+        SdgenFirebaseMessagingService.ensureChannels(this);
         boolean hasPendingWebBoot = WebOtaManager.prepareBeforeBridgeCreate(this);
         registerPlugin(OtaUpdaterPlugin.class);
         registerPlugin(FcmPushPlugin.class);
@@ -39,14 +46,27 @@ public class MainActivity extends BridgeActivity {
             WebOtaManager.scheduleRollbackWatchdog(this, bridge);
         }
 
-        // Capacitor 8 SystemBars handles WindowInsets (system bars + IME) on decorView;
-        // do not re-apply IME padding on android.R.id.content or the keyboard gap doubles.
-        View decorView = getWindow().getDecorView();
-        decorView.setBackgroundColor(Color.parseColor("#0f172a"));
-        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), decorView);
-        if (controller != null) {
-            controller.setAppearanceLightStatusBars(false);
-            controller.setAppearanceLightNavigationBars(false);
+        // Android 15/16/17 Edge-to-Edge: keep WebView cleanly inset between status bar/cutout
+        // and 3-button/gesture navigation bar (plus IME when keyboard is open), with opaque
+        // theme-matched bar backdrop so system buttons never overlap app text or buttons.
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
+        applySystemBarAppearance(isSystemNightMode(getResources().getConfiguration()));
+
+        View contentView = findViewById(android.R.id.content);
+        if (contentView != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(contentView, (v, windowInsets) -> {
+                Insets sysBars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                );
+                Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+                int bottomPad = Math.max(sysBars.bottom, ime.bottom);
+                v.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad);
+                return WindowInsetsCompat.CONSUMED;
+            });
+            ViewCompat.requestApplyInsets(contentView);
         }
 
         backCallback = new OnBackPressedCallback(true) {
@@ -83,14 +103,32 @@ public class MainActivity extends BridgeActivity {
         if (backCallback != null) {
             backCallback.setEnabled(true);
         }
+        applySystemBarAppearance(isSystemNightMode(getResources().getConfiguration()));
         syncSystemThemeToWebView(getResources().getConfiguration());
+        FcmPushPlugin.flushPendingToken(this);
         notifyWebViewResume("resume");
     }
 
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        applySystemBarAppearance(isSystemNightMode(newConfig));
         syncSystemThemeToWebView(newConfig);
+    }
+
+    private void applySystemBarAppearance(boolean isDark) {
+        int bgColor = isDark ? DARK_BAR_BG : LIGHT_BAR_BG;
+        View decorView = getWindow().getDecorView();
+        decorView.setBackgroundColor(bgColor);
+        View contentView = findViewById(android.R.id.content);
+        if (contentView != null) {
+            contentView.setBackgroundColor(bgColor);
+        }
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), decorView);
+        if (controller != null) {
+            controller.setAppearanceLightStatusBars(!isDark);
+            controller.setAppearanceLightNavigationBars(!isDark);
+        }
     }
 
     private boolean isSystemNightMode(Configuration config) {
