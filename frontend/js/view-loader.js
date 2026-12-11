@@ -4,7 +4,7 @@
 (function initViewLoader() {
   const selfSrc = document.currentScript?.src || '';
   const vMatch = selfSrc.match(/[?&]v=([^&]+)/);
-  const ASSET_VERSION = vMatch ? vMatch[1] : '6.6.1';
+  const ASSET_VERSION = vMatch ? vMatch[1] : '6.6.2';
 
   const loadedViews = new Set();
   const viewPromises = new Map();
@@ -20,7 +20,7 @@
   const TAB_REGISTRY = {
     'tab-dashboard':   { view: 'dashboard.html',   host: 'viewsHost', scripts: [] },
     'tab-network':     { view: 'network.html',     host: 'viewsHost', scripts: ['network.js'] },
-    'tab-fuel':        { view: 'fuel.html',        host: 'viewsHost', scripts: ['fuel.js'] },
+    'tab-fuel':        { view: 'fuel.html',        host: 'viewsHost', scripts: ['receipt-scanner.js', 'fuel.js'] },
     'tab-maintenance': { view: 'maintenance.html', host: 'viewsHost', scripts: ['operations.js'] },
     'tab-faults':      { view: 'faults.html',      host: 'viewsHost', scripts: ['operations.js'] },
     'tab-runs':        { view: 'runs.html',        host: 'viewsHost', scripts: ['operations.js'] },
@@ -40,9 +40,9 @@
     modalStopGen:            { view: 'modals-ops.html', scripts: [] },
     modalManualRun:          { view: 'modals-ops.html', scripts: [] },
     modalEditRunTimes:       { view: 'modals-ops.html', scripts: ['operations.js'] },
-    modalReceipt:            { view: 'modals-ops.html', scripts: ['fuel.js'] },
+    modalReceipt:            { view: 'modals-ops.html', scripts: ['receipt-scanner.js', 'fuel.js'] },
     modalEditReceipt:        { view: 'modals-ops.html', scripts: ['fuel.js'] },
-    modalReceiptPhotoViewer: { view: 'modals-ops.html', scripts: ['fuel.js'] },
+    modalReceiptPhotoViewer: { view: 'modals-ops.html', scripts: ['receipt-scanner.js', 'fuel.js'] },
     modalTransfer:           { view: 'modals-ops.html', scripts: ['fuel.js'] },
     modalCanisterAction:     { view: 'modals-ops.html', scripts: ['fuel.js'] },
     modalMaintenance:        { view: 'modals-ops.html', scripts: ['operations.js'] },

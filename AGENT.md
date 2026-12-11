@@ -1,4 +1,4 @@
-# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v6.6.1)
+# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v6.6.2)
 
 ## 1. Загальний опис проєкту
 **SD-GEN016** — це спеціалізований експлуатаційний веб-додаток (Service Desk / Fleet Management) для оперативного обліку роботи бензинових та дизельних генераторів на об'єктах інфраструктури (АЗС, склади, офіси, медичні пункти, резиденції тощо).
@@ -127,6 +127,9 @@
     - **Android 15/16/17 Edge-to-Edge (`MainActivity.java`, `capacitor.config.json`, `AndroidManifest.xml`):** перенесено обробку `WindowInsetsCompat` (`systemBars() | displayCutout() | ime()`) у `MainActivity.java` з `insetsHandling: "disable"` та непрозорим фоном системних панелей (`#0f172a` / `#f8fafc` + `setAppearanceLightNavigationBars/StatusBars` + `setNavigationBarContrastEnforced(false)`), щоб 3-кнопкова та жестова навігація Android 17 ніколи не перекривала текст і кнопки; додано `android:enableOnBackInvokedCallback="true"` для Predictive Back.
     - **Надійність FCM Push на Android 17 (`fcm_service.py`, `SdgenFirebaseMessagingService.java`, `FcmPushPlugin.java`):** усі Android FCM повідомлення надсилаються з `priority: "HIGH"`, `ttl: "14400s"`, `direct_boot_ok: True`, `visibility: "PUBLIC"`; фонова ротація токена (`onNewToken`) персистентно зберігається у `SharedPreferences` і синхронізується при відкритті/поверненні в додаток; канали сповіщень створюються вже в `MainActivity.onCreate()` із `IMPORTANCE_HIGH` та унікальним `PendingIntent` `requestCode`.
     - **Косметика UI (`notifications.js`, `views.css`, `admin.html`, `modals-admin.html`, `admin.js`):** автозгортання шторки сповіщень після натискання «Прочитано», вирівнювання карток `.metric-card` по верхньому краю (`justify-content: flex-start; gap: 0.35rem`) у розділі «Паливо» та оновлені тексти модалки/картки щотижневого звіту (PDF/Excel).
+26. **Вбудований «Скан чека» з автокадруванням та оптимізацією у прев'ю (`v6.6.2`):**
+    - Клієнтський Canvas-модуль [`frontend/js/receipt-scanner.js`](frontend/js/receipt-scanner.js) (100% офлайн, працює на Web, PWA, iOS та Android APK через Web-OTA): автоматично знаходить межі чека на фоні столу (яскравість + низька насиченість + Otsu + найбільша зв'язна компонента), обрізає зайвий фон із безпечним запасом, вирівнює тіні/освітлення, підсилює контраст тексту й фіскального QR-коду (Unsharp Mask 3×3) та стискає у компактний WebP/JPEG.
+    - У модалці прийому палива (`modals-ops.html`, `fuel.js`) автоскан спрацьовує одразу в прев'ю з кнопками **`✨ Скан чека` / `🖼️ Оригінал`**, **`✂️ Підрізати`** (4 повзунки меж + `↺ Автокадрування`) та **`↻ 90°`**; автоскан також автоматично застосовується при швидкому прикріпленні/заміні фото наявного чека.
 
 ---
 

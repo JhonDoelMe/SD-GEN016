@@ -1523,55 +1523,208 @@ document.addEventListener('submit', async (e) => {
 // ---------------------------------------------------------------------------
 // 🧾 Fuel Receipt Photo Picker, Attach & Lightbox Viewer
 // ---------------------------------------------------------------------------
+let _rawReceiptPhotoFile = null;
 let _selectedReceiptPhotoFile = null;
 let _recPhotoPreviewObjectUrl = null;
+let _receiptScanMode = 'scan';
+let _receiptRotateDeg = 0;
+let _receiptCropOverride = null;
+let _receiptCropDebounceTimer = null;
+let _receiptScanSeq = 0;
 let _recViewerObjectUrl = null;
 let _recViewerCurrentId = null;
 let _attachPhotoTargetReceiptId = null;
 
-window.handleReceiptPhotoSelect = function (inputEl) {
+function _syncReceiptModeButtons() {
+  const scanBtn = document.getElementById('btnRecModeScan');
+  const origBtn = document.getElementById('btnRecModeOrig');
+  if (scanBtn) {
+    const active = _receiptScanMode === 'scan';
+    scanBtn.style.borderColor = active ? 'rgba(56, 189, 248, 0.85)' : '';
+    scanBtn.style.background = active ? 'rgba(56, 189, 248, 0.18)' : '';
+    scanBtn.style.color = active ? '#38bdf8' : '';
+  }
+  if (origBtn) {
+    const active = _receiptScanMode === 'original';
+    origBtn.style.borderColor = active ? 'rgba(56, 189, 248, 0.85)' : '';
+    origBtn.style.background = active ? 'rgba(56, 189, 248, 0.18)' : '';
+    origBtn.style.color = active ? '#38bdf8' : '';
+  }
+}
+
+function _syncCropSlidersFromBounds(bounds) {
+  if (!bounds) return;
+  const topPct = Math.round((bounds.top || 0) * 100);
+  const botPct = Math.round((1 - (bounds.bottom ?? 1)) * 100);
+  const leftPct = Math.round((bounds.left || 0) * 100);
+  const rightPct = Math.round((1 - (bounds.right ?? 1)) * 100);
+  const pairs = [
+    ['recCropTop', 'recCropTopVal', topPct],
+    ['recCropBottom', 'recCropBottomVal', botPct],
+    ['recCropLeft', 'recCropLeftVal', leftPct],
+    ['recCropRight', 'recCropRightVal', rightPct],
+  ];
+  pairs.forEach(([inId, lblId, val]) => {
+    const el = document.getElementById(inId);
+    const lbl = document.getElementById(lblId);
+    if (el) el.value = String(Math.max(0, Math.min(42, val)));
+    if (lbl) lbl.textContent = `${Math.max(0, Math.min(42, val))}%`;
+  });
+}
+
+async function _runReceiptPhotoProcess() {
   const nameEl = document.getElementById('recPhotoFileName');
   const clearBtn = document.getElementById('btnClearRecPhoto');
   const wrapEl = document.getElementById('recPhotoPreviewWrap');
   const imgEl = document.getElementById('recPhotoPreviewImg');
-  if (_recPhotoPreviewObjectUrl) {
-    try { URL.revokeObjectURL(_recPhotoPreviewObjectUrl); } catch (_) {}
-    _recPhotoPreviewObjectUrl = null;
-  }
-  const file = inputEl?.files?.[0] || null;
-  _selectedReceiptPhotoFile = file;
-  if (!file) {
+  const statusEl = document.getElementById('recPhotoScanStatus');
+
+  if (!_rawReceiptPhotoFile) {
+    _selectedReceiptPhotoFile = null;
     if (nameEl) nameEl.textContent = 'Файл не обрано';
     if (clearBtn) clearBtn.style.display = 'none';
     if (wrapEl) wrapEl.style.display = 'none';
     if (imgEl) imgEl.removeAttribute('src');
     return;
   }
+
+  const seq = ++_receiptScanSeq;
+  _syncReceiptModeButtons();
+  if (clearBtn) clearBtn.style.display = 'inline-flex';
+  if (wrapEl) wrapEl.style.display = 'block';
+  if (statusEl) {
+    statusEl.textContent = _receiptScanMode === 'scan'
+      ? '⏳ Автосканування та оптимізація чека...'
+      : '⏳ Підготовка фото...';
+  }
+
+  let finalFile = _rawReceiptPhotoFile;
+  let statusText = '';
+
+  if (window.ReceiptScanner && typeof window.ReceiptScanner.processFile === 'function') {
+    try {
+      const res = await window.ReceiptScanner.processFile(_rawReceiptPhotoFile, {
+        mode: _receiptScanMode,
+        rotateDeg: _receiptRotateDeg,
+        cropOverride: _receiptCropOverride,
+      });
+      if (seq !== _receiptScanSeq) return;
+      finalFile = res.file;
+      if (!_receiptCropOverride && res.bounds) {
+        _syncCropSlidersFromBounds(res.bounds);
+      }
+      const origKb = Math.max(1, Math.round(res.originalSize / 1024));
+      const newKb = Math.max(1, Math.round(res.finalSize / 1024));
+      const modeTag = _receiptScanMode === 'scan'
+        ? (res.autoDetected && !_receiptCropOverride ? '✨ Автоскан + кадрування' : '✨ Скан чека')
+        : '🖼️ Оригінал';
+      statusText = `${modeTag} • ${res.width}×${res.height} • ${newKb} КБ (було ${origKb} КБ)`;
+    } catch (err) {
+      if (seq !== _receiptScanSeq) return;
+      console.warn('ReceiptScanner fallback to raw file:', err);
+      finalFile = _rawReceiptPhotoFile;
+      statusText = '🖼️ Оригінальне фото';
+    }
+  }
+
+  _selectedReceiptPhotoFile = finalFile;
+  const sizeKb = Math.max(1, Math.round(finalFile.size / 1024));
+  if (nameEl) {
+    nameEl.textContent = `${finalFile.name} (${sizeKb} КБ)`;
+    nameEl.title = finalFile.name;
+  }
+  if (statusEl) statusEl.textContent = statusText;
+
+  if (_recPhotoPreviewObjectUrl) {
+    try { URL.revokeObjectURL(_recPhotoPreviewObjectUrl); } catch (_) {}
+    _recPhotoPreviewObjectUrl = null;
+  }
+  if (imgEl && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    _recPhotoPreviewObjectUrl = URL.createObjectURL(finalFile);
+    imgEl.src = _recPhotoPreviewObjectUrl;
+  }
+}
+
+window.setReceiptScanMode = function (mode) {
+  _receiptScanMode = mode === 'original' ? 'original' : 'scan';
+  _receiptCropOverride = null;
+  _runReceiptPhotoProcess();
+};
+
+window.rotateReceiptPhotoPreview = function () {
+  _receiptRotateDeg = (_receiptRotateDeg + 90) % 360;
+  _receiptCropOverride = null;
+  _runReceiptPhotoProcess();
+};
+
+window.toggleReceiptCropPanel = function () {
+  const panel = document.getElementById('recPhotoCropPanel');
+  if (!panel) return;
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+};
+
+window.onReceiptCropSliderChange = function () {
+  const top = Number(document.getElementById('recCropTop')?.value || 0);
+  const bottom = Number(document.getElementById('recCropBottom')?.value || 0);
+  const left = Number(document.getElementById('recCropLeft')?.value || 0);
+  const right = Number(document.getElementById('recCropRight')?.value || 0);
+  const setLbl = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = `${v}%`; };
+  setLbl('recCropTopVal', top);
+  setLbl('recCropBottomVal', bottom);
+  setLbl('recCropLeftVal', left);
+  setLbl('recCropRightVal', right);
+
+  _receiptCropOverride = {
+    top: top / 100,
+    bottom: 1 - bottom / 100,
+    left: left / 100,
+    right: 1 - right / 100,
+  };
+  if (_receiptCropDebounceTimer) clearTimeout(_receiptCropDebounceTimer);
+  _receiptCropDebounceTimer = setTimeout(() => { _runReceiptPhotoProcess(); }, 120);
+};
+
+window.resetReceiptAutoCrop = function () {
+  _receiptCropOverride = null;
+  _runReceiptPhotoProcess();
+};
+
+window.handleReceiptPhotoSelect = function (inputEl) {
+  if (_recPhotoPreviewObjectUrl) {
+    try { URL.revokeObjectURL(_recPhotoPreviewObjectUrl); } catch (_) {}
+    _recPhotoPreviewObjectUrl = null;
+  }
+  const file = inputEl?.files?.[0] || null;
+  _rawReceiptPhotoFile = file;
+  _receiptScanMode = 'scan';
+  _receiptRotateDeg = 0;
+  _receiptCropOverride = null;
+  const cropPanel = document.getElementById('recPhotoCropPanel');
+  if (cropPanel) cropPanel.style.display = 'none';
+
+  if (!file) {
+    _runReceiptPhotoProcess();
+    return;
+  }
   // Clear the sibling input so re-selecting works cleanly
   const otherId = inputEl?.id === 'recPhotoCameraInput' ? 'recPhotoInput' : 'recPhotoCameraInput';
   const otherInput = document.getElementById(otherId);
   if (otherInput) otherInput.value = '';
-  if (file.size > 10 * 1024 * 1024) {
-    showToast('Розмір фото чека перевищує 10 МБ', 'warning');
+  if (file.size > 15 * 1024 * 1024) {
+    showToast('Розмір фото чека перевищує 15 МБ', 'warning');
     inputEl.value = '';
     window.clearReceiptPhotoSelection();
     return;
   }
-  const sizeKb = Math.max(1, Math.round(file.size / 1024));
-  if (nameEl) {
-    nameEl.textContent = `${file.name} (${sizeKb} КБ)`;
-    nameEl.title = file.name;
-  }
-  if (clearBtn) clearBtn.style.display = 'inline-flex';
-  if (wrapEl && imgEl && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-    _recPhotoPreviewObjectUrl = URL.createObjectURL(file);
-    imgEl.src = _recPhotoPreviewObjectUrl;
-    wrapEl.style.display = 'block';
-  }
+  _runReceiptPhotoProcess();
 };
 
 window.clearReceiptPhotoSelection = function () {
+  _rawReceiptPhotoFile = null;
   _selectedReceiptPhotoFile = null;
+  _receiptScanMode = 'scan';
+  _receiptRotateDeg = 0;
+  _receiptCropOverride = null;
   const inputEl = document.getElementById('recPhotoInput');
   const camEl = document.getElementById('recPhotoCameraInput');
   if (inputEl) inputEl.value = '';
@@ -1592,18 +1745,29 @@ window.triggerAttachReceiptPhoto = async function (receiptId, useCamera = false)
 };
 
 window.handleAttachReceiptPhotoFile = async function (inputEl) {
-  const file = inputEl?.files?.[0];
+  const rawFile = inputEl?.files?.[0];
   const receiptId = _attachPhotoTargetReceiptId;
   _attachPhotoTargetReceiptId = null;
-  if (!file || !receiptId) return;
-  if (file.size > 10 * 1024 * 1024) {
-    showToast('Розмір фото чека перевищує 10 МБ', 'warning');
+  if (!rawFile || !receiptId) return;
+  if (rawFile.size > 15 * 1024 * 1024) {
+    showToast('Розмір фото чека перевищує 15 МБ', 'warning');
     inputEl.value = '';
     return;
   }
   try {
+    let uploadFile = rawFile;
+    let scanned = false;
+    if (window.ReceiptScanner && typeof window.ReceiptScanner.processFile === 'function') {
+      try {
+        const res = await window.ReceiptScanner.processFile(rawFile, { mode: 'scan' });
+        uploadFile = res.file;
+        scanned = true;
+      } catch (scanErr) {
+        console.warn('ReceiptScanner attach fallback:', scanErr);
+      }
+    }
     const fd = new FormData();
-    fd.append('file', file);
+    fd.append('file', uploadFile);
     const updated = await api(`/fuel/receipts/${encodeURIComponent(receiptId)}/photo`, {
       method: 'POST',
       body: fd,
@@ -1611,7 +1775,7 @@ window.handleAttachReceiptPhotoFile = async function (inputEl) {
     if (window._fuelReceiptsMap && updated?.id) {
       window._fuelReceiptsMap[updated.id] = updated;
     }
-    showToast('Фото чека успішно збережено!', 'success');
+    showToast(scanned ? '✨ Чек відскановано та збережено!' : 'Фото чека успішно збережено!', 'success');
     await loadFuelData();
     if (_recViewerCurrentId === receiptId) {
       await window.openReceiptPhotoViewer(receiptId);

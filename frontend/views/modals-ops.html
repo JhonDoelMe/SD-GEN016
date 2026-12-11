@@ -151,8 +151,40 @@
             <span id="recPhotoFileName" style="font-size: 0.8rem; color: var(--text-muted); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Файл не обрано</span>
             <button type="button" id="btnClearRecPhoto" class="btn-action" style="display: none; padding: 0.3rem 0.55rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearReceiptPhotoSelection()" title="Прибрати фото">✕</button>
           </div>
-          <div id="recPhotoPreviewWrap" style="display: none; margin-top: 0.5rem;">
-            <img id="recPhotoPreviewImg" alt="Прев'ю чека" style="max-height: 120px; max-width: 100%; border-radius: 8px; border: 1px solid var(--border-color); object-fit: contain;">
+          <div id="recPhotoPreviewWrap" style="display: none; margin-top: 0.55rem; padding: 0.6rem; border-radius: 10px; border: 1px solid var(--border-color); background: rgba(15, 23, 42, 0.35);">
+            <div style="text-align: center; position: relative;">
+              <img id="recPhotoPreviewImg" alt="Прев'ю чека" style="max-height: 220px; max-width: 100%; border-radius: 8px; border: 1px solid var(--border-color); object-fit: contain; background: #fff;">
+            </div>
+            <div id="recPhotoScanStatus" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.4rem; text-align: center;"></div>
+            <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: center; margin-top: 0.45rem;">
+              <button type="button" id="btnRecModeScan" class="btn-action" style="padding: 0.32rem 0.65rem; min-height: auto; flex-direction: row; font-size: 0.78rem;" onclick="setReceiptScanMode('scan')">✨ Скан чека</button>
+              <button type="button" id="btnRecModeOrig" class="btn-action" style="padding: 0.32rem 0.65rem; min-height: auto; flex-direction: row; font-size: 0.78rem;" onclick="setReceiptScanMode('original')">🖼️ Оригінал</button>
+              <button type="button" id="btnRecToggleCrop" class="btn-action" style="padding: 0.32rem 0.65rem; min-height: auto; flex-direction: row; font-size: 0.78rem;" onclick="toggleReceiptCropPanel()">✂️ Підрізати</button>
+              <button type="button" class="btn-action" style="padding: 0.32rem 0.6rem; min-height: auto; flex-direction: row; font-size: 0.78rem;" onclick="rotateReceiptPhotoPreview()" title="Повернути на 90°">↻ 90°</button>
+            </div>
+            <div id="recPhotoCropPanel" style="display: none; margin-top: 0.55rem; padding-top: 0.5rem; border-top: 1px dashed var(--border-color);">
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 0.75rem; font-size: 0.76rem; color: var(--text-muted);">
+                <label style="display: flex; flex-direction: column; gap: 0.15rem;">
+                  <span>Верх: <strong id="recCropTopVal">0%</strong></span>
+                  <input type="range" id="recCropTop" min="0" max="42" step="1" value="0" oninput="onReceiptCropSliderChange()">
+                </label>
+                <label style="display: flex; flex-direction: column; gap: 0.15rem;">
+                  <span>Низ: <strong id="recCropBottomVal">0%</strong></span>
+                  <input type="range" id="recCropBottom" min="0" max="42" step="1" value="0" oninput="onReceiptCropSliderChange()">
+                </label>
+                <label style="display: flex; flex-direction: column; gap: 0.15rem;">
+                  <span>Ліво: <strong id="recCropLeftVal">0%</strong></span>
+                  <input type="range" id="recCropLeft" min="0" max="42" step="1" value="0" oninput="onReceiptCropSliderChange()">
+                </label>
+                <label style="display: flex; flex-direction: column; gap: 0.15rem;">
+                  <span>Право: <strong id="recCropRightVal">0%</strong></span>
+                  <input type="range" id="recCropRight" min="0" max="42" step="1" value="0" oninput="onReceiptCropSliderChange()">
+                </label>
+              </div>
+              <div style="text-align: right; margin-top: 0.35rem;">
+                <button type="button" class="btn-action" style="padding: 0.25rem 0.6rem; min-height: auto; flex-direction: row; font-size: 0.75rem;" onclick="resetReceiptAutoCrop()">↺ Автокадрування</button>
+              </div>
+            </div>
           </div>
         </div>
 
