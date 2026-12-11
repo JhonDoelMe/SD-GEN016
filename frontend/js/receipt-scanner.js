@@ -106,6 +106,11 @@
   /**
    * Detects the receipt paper bounding box in normalized [0..1] coordinates:
    * { left, top, right, bottom, detected }
+   *
+   * Uses row-wise (left↔right edge) and column-wise (top↔bottom edge) local
+   * background interpolation + color/brightness/coolness contrast + Otsu
+   * thresholding + projection profile trimming. This cancels top-to-bottom
+   * lighting gradients and cleanly separates thermal paper from light/wooden/dark desks.
    */
   function detectReceiptBounds(srcCanvas) {
     const scale = Math.min(1, DETECT_MAX_SIDE / Math.max(srcCanvas.width, srcCanvas.height));
@@ -119,23 +124,82 @@
     ctx.drawImage(srcCanvas, 0, 0, w, h);
     const data = ctx.getImageData(0, 0, w, h).data;
 
-    const total = w * h;
-    const scores = new Uint8Array(total);
-    for (let i = 0; i < total; i++) {
-      const p = i * 4;
-      const r = data[p];
-      const g = data[p + 1];
-      const b = data[p + 2];
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
-      const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
-      const sat = maxC - minC;
-      // Thermal paper is bright and neutral (low saturation)
-      const val = Math.max(0, Math.min(255, Math.round(lum - 0.65 * sat)));
-      scores[i] = val;
+    // 1. Sample left & right 5% border strips per row y
+    const stripX = Math.max(2, Math.round(w * 0.05));
+    const rowLR = new Float32Array(h), rowLG = new Float32Array(h), rowLB = new Float32Array(h);
+    const rowRR = new Float32Array(h), rowRG = new Float32Array(h), rowRB = new Float32Array(h);
+    for (let y = 0; y < h; y++) {
+      let lr = 0, lg = 0, lb = 0, rr = 0, rg = 0, rb = 0;
+      const rowOff = y * w * 4;
+      for (let x = 0; x < stripX; x++) {
+        const lp = rowOff + x * 4;
+        lr += data[lp]; lg += data[lp + 1]; lb += data[lp + 2];
+        const rp = rowOff + (w - 1 - x) * 4;
+        rr += data[rp]; rg += data[rp + 1]; rb += data[rp + 2];
+      }
+      rowLR[y] = lr / stripX; rowLG[y] = lg / stripX; rowLB[y] = lb / stripX;
+      rowRR[y] = rr / stripX; rowRG[y] = rg / stripX; rowRB[y] = rb / stripX;
     }
 
-    const threshold = Math.max(70, Math.min(220, computeOtsuThreshold(scores) - 6));
+    // 2. Sample top & bottom 5% border strips per column x
+    const stripY = Math.max(2, Math.round(h * 0.05));
+    const colTR = new Float32Array(w), colTG = new Float32Array(w), colTB = new Float32Array(w);
+    const colBR = new Float32Array(w), colBG = new Float32Array(w), colBB = new Float32Array(w);
+    for (let x = 0; x < w; x++) {
+      let tr = 0, tg = 0, tb = 0, br = 0, bg = 0, bb = 0;
+      for (let y = 0; y < stripY; y++) {
+        const tp = (y * w + x) * 4;
+        tr += data[tp]; tg += data[tp + 1]; tb += data[tp + 2];
+        const bp = ((h - 1 - y) * w + x) * 4;
+        br += data[bp]; bg += data[bp + 1]; bb += data[bp + 2];
+      }
+      colTR[x] = tr / stripY; colTG[x] = tg / stripY; colTB[x] = tb / stripY;
+      colBR[x] = br / stripY; colBG[x] = bg / stripY; colBB[x] = bb / stripY;
+    }
+
+    // 3. Per-pixel paper-over-background score (immune to lighting gradients)
+    const total = w * h;
+    const scores = new Uint8Array(total);
+    const invWm1 = 1 / Math.max(1, w - 1);
+    const invHm1 = 1 / Math.max(1, h - 1);
+
+    for (let y = 0; y < h; y++) {
+      const ty = y * invHm1;
+      const lr = rowLR[y], lg = rowLG[y], lb = rowLB[y];
+      const rr = rowRR[y], rg = rowRG[y], rb = rowRB[y];
+
+      for (let x = 0; x < w; x++) {
+        const tx = x * invWm1;
+        const idx = y * w + x;
+        const p = idx * 4;
+        const r = data[p], g = data[p + 1], b = data[p + 2];
+
+        // Row-interpolated background difference
+        const rbr = lr * (1 - tx) + rr * tx;
+        const rbg = lg * (1 - tx) + rg * tx;
+        const rbb = lb * (1 - tx) + rb * tx;
+        const rdr = r - rbr, rdg = g - rbg, rdb = b - rbb;
+        const rDist = Math.sqrt(rdr * rdr + rdg * rdg + rdb * rdb);
+        const rLum = 0.299 * rdr + 0.587 * rdg + 0.114 * rdb;
+        const rBlue = (rdb - rdr) * 1.4;
+        const rowScore = Math.max(0, rLum * 0.9 + rBlue + rDist * 0.45);
+
+        // Column-interpolated background difference
+        const cbr = colTR[x] * (1 - ty) + colBR[x] * ty;
+        const cbg = colTG[x] * (1 - ty) + colBG[x] * ty;
+        const cbb = colTB[x] * (1 - ty) + colBB[x] * ty;
+        const cdr = r - cbr, cdg = g - cbg, cdb = b - cbb;
+        const cDist = Math.sqrt(cdr * cdr + cdg * cdg + cdb * cdb);
+        const cLum = 0.299 * cdr + 0.587 * cdg + 0.114 * cdb;
+        const cBlue = (cdb - cdr) * 1.4;
+        const colScore = Math.max(0, cLum * 0.9 + cBlue + cDist * 0.45);
+
+        const combined = Math.max(rowScore, colScore);
+        scores[idx] = combined > 255 ? 255 : combined | 0;
+      }
+    }
+
+    const threshold = Math.max(20, computeOtsuThreshold(scores));
     const mask = new Uint8Array(total);
     let fgCount = 0;
     for (let i = 0; i < total; i++) {
@@ -145,85 +209,62 @@
       }
     }
 
-    // If almost everything or almost nothing is foreground, keep full frame
     const fgRatio = fgCount / total;
-    if (fgRatio < 0.08 || fgRatio > 0.93) {
+    if (fgRatio < 0.06 || fgRatio > 0.92) {
       return { left: 0, top: 0, right: 1, bottom: 1, detected: false };
     }
 
-    // Largest connected component (4-neighbor BFS)
-    const visited = new Uint8Array(total);
-    const queue = new Int32Array(total);
-    let bestArea = 0;
-    let bestBox = null;
-
-    for (let idx = 0; idx < total; idx++) {
-      if (!mask[idx] || visited[idx]) continue;
-      let head = 0;
-      let tail = 0;
-      queue[tail++] = idx;
-      visited[idx] = 1;
-
-      let minX = w;
-      let maxX = 0;
-      let minY = h;
-      let maxY = 0;
-      let area = 0;
-
-      while (head < tail) {
-        const cur = queue[head++];
-        const cx = cur % w;
-        const cy = (cur - cx) / w;
-        area++;
-        if (cx < minX) minX = cx;
-        if (cx > maxX) maxX = cx;
-        if (cy < minY) minY = cy;
-        if (cy > maxY) maxY = cy;
-
-        if (cx > 0) {
-          const n = cur - 1;
-          if (mask[n] && !visited[n]) { visited[n] = 1; queue[tail++] = n; }
-        }
-        if (cx + 1 < w) {
-          const n = cur + 1;
-          if (mask[n] && !visited[n]) { visited[n] = 1; queue[tail++] = n; }
-        }
-        if (cy > 0) {
-          const n = cur - w;
-          if (mask[n] && !visited[n]) { visited[n] = 1; queue[tail++] = n; }
-        }
-        if (cy + 1 < h) {
-          const n = cur + w;
-          if (mask[n] && !visited[n]) { visited[n] = 1; queue[tail++] = n; }
+    // 4. Projection profile trimming (removes isolated desk glare or thin streaks)
+    const rowDensity = new Float32Array(h);
+    const colDensity = new Float32Array(w);
+    let maxRowD = 0;
+    let maxColD = 0;
+    for (let y = 0; y < h; y++) {
+      let rs = 0;
+      const rowOff = y * w;
+      for (let x = 0; x < w; x++) {
+        if (mask[rowOff + x]) {
+          rs++;
+          colDensity[x]++;
         }
       }
-
-      if (area > bestArea) {
-        bestArea = area;
-        bestBox = { minX, maxX, minY, maxY };
-      }
+      rowDensity[y] = rs / w;
+      if (rowDensity[y] > maxRowD) maxRowD = rowDensity[y];
+    }
+    for (let x = 0; x < w; x++) {
+      colDensity[x] /= h;
+      if (colDensity[x] > maxColD) maxColD = colDensity[x];
     }
 
-    if (!bestBox) {
+    if (maxRowD < 0.12 || maxColD < 0.12) {
       return { left: 0, top: 0, right: 1, bottom: 1, detected: false };
     }
 
-    const boxW = (bestBox.maxX - bestBox.minX + 1) / w;
-    const boxH = (bestBox.maxY - bestBox.minY + 1) / h;
+    let minY = 0;
+    while (minY < h && rowDensity[minY] < maxRowD * 0.32) minY++;
+    let maxY = h - 1;
+    while (maxY > minY && rowDensity[maxY] < maxRowD * 0.32) maxY--;
+
+    let minX = 0;
+    while (minX < w && colDensity[minX] < maxColD * 0.28) minX++;
+    let maxX = w - 1;
+    while (maxX > minX && colDensity[maxX] < maxColD * 0.28) maxX--;
+
+    const boxW = (maxX - minX + 1) / w;
+    const boxH = (maxY - minY + 1) / h;
     const boxAreaRatio = boxW * boxH;
 
-    // Guard against tiny highlights or full-image false crops
-    if (boxAreaRatio < 0.12 || boxAreaRatio > 0.94 || boxW < 0.18 || boxH < 0.18) {
+    if (boxAreaRatio < 0.10 || boxAreaRatio > 0.94 || boxW < 0.16 || boxH < 0.16) {
       return { left: 0, top: 0, right: 1, bottom: 1, detected: false };
     }
 
-    // Add gentle safe margin around detected receipt edges so no text/QR is ever clipped
-    const padX = Math.max(0.025, boxW * 0.045);
-    const padY = Math.max(0.02, boxH * 0.03);
-    const left = Math.max(0, bestBox.minX / w - padX);
-    const right = Math.min(1, (bestBox.maxX + 1) / w + padX);
-    const top = Math.max(0, bestBox.minY / h - padY);
-    const bottom = Math.min(1, (bestBox.maxY + 1) / h + padY);
+    // Tight, safe 2% margin around the receipt edges
+    const padX = Math.max(0.015, boxW * 0.025);
+    const padY = Math.max(0.012, boxH * 0.018);
+    const left = Math.max(0, minX / w - padX);
+    const right = Math.min(1, (maxX + 1) / w + padX);
+    const top = Math.max(0, minY / h - padY);
+    const bottom = Math.min(1, (maxY + 1) / h + padY);
 
     return { left, top, right, bottom, detected: true };
   }
