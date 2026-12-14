@@ -442,6 +442,27 @@
   <div id="toast" class="toast">Повідомлення</div>
 
   <!-- Core Application Scripts (Heavy Modules Lazy-Loaded via ViewLoader) -->
+  <script src="/frontend/js/tracebox.js?v=6.6.4"></script>
+  <script>
+    (function() {
+      try {
+        fetch('/api/tracebox-config', { credentials: 'same-origin' })
+          .then(function(r) { return r.ok ? r.json() : null; })
+          .then(function(cfg) {
+            if (cfg && cfg.enabled && window.TraceBox) {
+              window.TraceBox.init({
+                url: cfg.url,
+                apiKey: cfg.api_key,
+                environment: cfg.environment || 'production',
+                release: cfg.release || '6.6.4',
+                platform: window.Capacitor ? 'android' : 'javascript'
+              });
+            }
+          })
+          .catch(function() {});
+      } catch (_) {}
+    })();
+  </script>
   <script src="/frontend/js/core.js?v=6.6.4"></script>
   <script src="/frontend/js/demo-mode.js?v=6.6.4"></script>
   <script src="/frontend/js/view-loader.js?v=6.6.4"></script>

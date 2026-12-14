@@ -30,6 +30,7 @@ from backend.app.services.settings_service import (
     get_runtime_timezone,
 )
 from backend.app.api.v1 import api_v1_router
+from backend.app.core import tracebox as tracebox_sdk
 
 
 from sqlalchemy import func, inspect, select, text
@@ -357,6 +358,15 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+if settings.TRACEBOX_URL and settings.TRACEBOX_API_KEY:
+    tracebox_sdk.init(
+        url=settings.TRACEBOX_URL,
+        api_key=settings.TRACEBOX_API_KEY,
+        environment=settings.APP_ENV,
+        release=app.version,
+    )
+tracebox_sdk.install_fastapi(app)
+
 class DynamicTrustedHostMiddleware(TrustedHostMiddleware):
     """TrustedHostMiddleware that refreshes allowed_hosts dynamically from runtime DB settings."""
 
@@ -406,6 +416,18 @@ app.add_middleware(
 )
 
 
+def _tracebox_csp_origin() -> str:
+    raw = (settings.TRACEBOX_URL or "").strip()
+    if not raw:
+        return ""
+    from urllib.parse import urlparse
+
+    parsed = urlparse(raw)
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        return f" {parsed.scheme}://{parsed.netloc}"
+    return ""
+
+
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
     response = await call_next(request)
@@ -414,19 +436,36 @@ async def add_security_headers(request: Request, call_next):
     # MAIN-09: Removed obsolete X-XSS-Protection header in favor of CSP
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    connect_src = f"'self'{_tracebox_csp_origin()}"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline'; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com data:; "
         "img-src 'self' data: blob:; "
-        "connect-src 'self'; "
+        f"connect-src {connect_src}; "
         "object-src 'none'; "
         "frame-ancestors 'none'; "
         "base-uri 'self'; "
         "form-action 'self'"
     )
     return response
+
+
+@app.get("/api/tracebox-config", tags=["Health"])
+async def tracebox_client_config():
+    """Public browser config for optional TraceBox error reporting (never exposes server key)."""
+    url = (settings.TRACEBOX_URL or "").strip().rstrip("/")
+    browser_key = (settings.TRACEBOX_BROWSER_API_KEY or "").strip()
+    if not url or not browser_key:
+        return {"enabled": False}
+    return {
+        "enabled": True,
+        "url": url,
+        "api_key": browser_key,
+        "environment": settings.APP_ENV,
+        "release": app.version,
+    }
 
 
 # API routes

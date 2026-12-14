@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     FIREBASE_SERVICE_ACCOUNT_PATH: str = "/app/firebase/firebase-service-account.json"
     FIREBASE_SERVICE_ACCOUNT_JSON: str = ""
 
+    # TraceBox Error Tracker (optional, decoupled external service)
+    TRACEBOX_URL: str = ""
+    TRACEBOX_API_KEY: str = ""
+    TRACEBOX_BROWSER_API_KEY: str = ""
+
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def sanitize_database_url(cls, v: str) -> str:
