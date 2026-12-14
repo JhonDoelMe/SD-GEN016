@@ -1,6 +1,6 @@
 # Документація REST API (/api/v1 та /ota/)
 
-**Версія API:** 6.5.2 (Off-Hours Run Time Editing 48h, CORS `PATCH` for Android APK, Work-Hours YASNO Fuel Calc, Google OAuth 2.0 PKCE S256, Telegram Bot Auth/Control/APK & Smart Open-App, Interactive Demo Mode, Per-User Activity Analytics, Quiet Mode, Open-Meteo/Yr.no Weather & Fuel Receipt Photos)  
+**Версія API:** 6.6.4 (PDF Electronic Seal PAdES + QR Verify Portal `/verify`, Weekly Email PDF Digest Format Selector, Android 17 FCM `HIGH` & Edge-to-Edge, Smart Receipt Scanner, Modular Refactoring, Off-Hours Run Time Editing 48h, CORS `PATCH`, Google OAuth 2.0 PKCE S256 & Telegram Bot)  
 **Дата набрання чинності:** 8 грудня 2026 року  
 
 Усі маршрути API згруповані за доменними модулями та захищені за допомогою JWT Bearer токенів або HTTP-only Cookie.
@@ -490,9 +490,17 @@
   *(Журнал операційного аудиту вилучено з загального бізнес-звіту та перенесено до окремого аудиторського експорту Суперадміністратора).*
 - **Потрібен дозвіл**: `reports:export`.
 
-### `GET /api/v1/reports/export-pdf` *(v6.0.0)*
+### `GET /api/v1/reports/export-pdf` *(v6.0.0–v6.6.0)*
 - **Опис**: Генерація та вивантаження багатосторінкового офіційного операційного звіту у форматі **PDF (A4 Landscape)** за стандартом ДСТУ 4163:2020 (кирилиця, повторення шапок таблиць, нумерація сторінок, паспорт об'єкта/генератора, KPI + вартість мотогодини, журнал пусків без тестових, рух палива, ТО, несправності, акти замірів та блок підпису).
+- **Електронна печатка PAdES (`v6.6.0`)**: кожен PDF-звіт автоматично підписується сертифікаційним підписом **PAdES-B-B (`DocMDP NO_CHANGES`)**, отримує візуальну печатку з QR-кодом, реєструється в таблиці `issued_reports` та повертає заголовки `X-Report-UID` і `X-Report-SHA256`.
 - **Потрібен дозвіл**: `reports:export`.
+
+### `GET /api/v1/reports/verify/{report_uid}`, `POST /api/v1/reports/verify-file` та `GET /verify/{report_uid}` *(v6.6.0)*
+- **Опис**: Публічна (без авторизації) перевірка автентичності виданих PDF-звітів SD-GEN016.
+  - `GET /api/v1/reports/verify/{report_uid}` — повертає еталонні реквізити документа з реєстру `issued_reports` (об'єкт, генератор, період, дата формування, ініціатор, підсумки, `sha256_hash`).
+  - `POST /api/v1/reports/verify-file` (`multipart/form-data`: `file` PDF до 20 МБ + опційний `report_uid`) — перевіряє побайтовий `SHA-256` проти реєстру БД та криптографічну цілісність PAdES (`status`: `VALID` | `TAMPERED` | `MISMATCH_UID` | `NOT_FOUND`).
+  - `GET /verify` та `GET /verify/{report_uid}` — веб-портал перевірки з drag-and-drop завантаженням PDF.
+- **Щотижневий Email-звіт (`email_weekly_report_format`, `v6.6.0`)**: системне налаштування приймає `pdf` (за замовчуванням), `xlsx` або `both` і використовується як у планувальнику, так і в `POST /api/v1/system/email/weekly-digest/send`.
 
 ---
 

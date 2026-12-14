@@ -5,6 +5,47 @@
 
 ---
 
+## [v6.6.4] — 2026-12-11
+### 🧱 Модульний рефакторинг ключових підсистем (понад 8 100 рядків → 10 компактних модулів)
+- **Фронтенд адміністрування ([`view-loader.js`](frontend/js/view-loader.js), [`sw.js`](frontend/sw.js))**:
+  - Монолітний `admin.js` (3 095 рядків) розділено на 4 доменні модулі з адресним лінивим підвантаженням під кожну модалку: [`admin-users.js`](frontend/js/admin-users.js) (користувачі, аватари, аналітика, прив'язка зовнішніх акаунтів), [`admin-facilities.js`](frontend/js/admin-facilities.js) (об'єкти, генератори, YASNO), [`admin-settings.js`](frontend/js/admin-settings.js) (налаштування, тарифи АЗК, SMTP, щотижневі звіти, Clean DB) та [`admin-server.js`](frontend/js/admin-server.js) (сервер, ключі інтеграцій, OTA/ZIP).
+- **Бекенд звітності ([`report_service.py`](backend/app/services/report_service.py))**:
+  - `report_service.py` (2 521 рядок) розділено на [`report_service.py`](backend/app/services/report_service.py) (форматери ДСТУ 4163:2020 та агрегація KPI), [`audit_format_service.py`](backend/app/services/audit_format_service.py) (українізація аудиту та коригувань) і [`excel_report_service.py`](backend/app/services/excel_report_service.py) (білдер 6- та 2-аркушевих книг Excel) зі 100% зворотно сумісними ре-експортами.
+- **Бекенд генераторів ([`generator_service.py`](backend/app/services/generator_service.py))**:
+  - `generator_service.py` (2 564 рядки) розділено на [`generator_service.py`](backend/app/services/generator_service.py) (пуск/зупинка, статуси, cooldown/idle), [`generator_crud_service.py`](backend/app/services/generator_crud_service.py) (CRUD парку, архів, перенесення між об'єктами) та [`generator_runs_service.py`](backend/app/services/generator_runs_service.py) (ручні зміни, тестові пуски, редагування часу змін) зі 100% зворотно сумісними ре-експортами.
+
+## [v6.6.2–v6.6.3] — 2026-12-11
+### 📄 Вбудований клієнтський автосканер чеків у прев'ю (`ReceiptScanner`)
+- **Офлайн Canvas-рушій ([`receipt-scanner.js`](frontend/js/receipt-scanner.js), [`modals-ops.html`](frontend/views/modals-ops.html), [`fuel.js`](frontend/js/fuel.js))**:
+  - Автоматично спрацьовує одразу в прев'ю після фото з камери або вибору з галереї (а також при швидкому додаванні/заміні фото наявного чека в таблиці) — 100% локально на Web, PWA, iOS та Android APK через Web-OTA.
+  - **Посилене автокадрування (`v6.6.3`):** порядкове (ліво↔право) та поколонкове (верх↔низ) віднімання фону по краях + Otsu + проєкційне обрізання точно виділяють прямокутник термопаперу навіть на світлому дерев'яному столі за нерівномірного освітлення.
+  - **Оптимізація «як зі сканера»:** вирівнювання тіней, контрастна крива (зі збереженням читабельності фіскального QR-коду), 3×3 Unsharp Mask і стиснення у компактний `WebP`/`JPEG`.
+  - **Керування під прев'ю:** перемикач **`✨ Скан чека` / `🖼️ Оригінал`**, ручне підрізання **`✂️ Підрізати`** (4 повзунки країв + `↺ Автокадрування`) та поворот **`↻ 90°`**.
+
+## [v6.6.1] — 2026-12-11
+### 🤖 Адаптація під Android 17 (Edge-to-Edge + FCM Doze Hardening) та косметичні покращення UI
+- **Android 15/16/17 Edge-to-Edge ([`MainActivity.java`](android/app/src/main/java/ua/pp/sdgen/app/MainActivity.java), [`capacitor.config.json`](capacitor.config.json), [`AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml))**:
+  - Перенесено обробку `WindowInsetsCompat` (`systemBars() | displayCutout() | ime()`) у `MainActivity.java` з `insetsHandling: "disable"`, непрозорим фоном системних панелей (`#0f172a` / `#f8fafc`), `setNavigationBarContrastEnforced(false)` та автоконтрастом іконок — 3-кнопкова і жестова навігація Android 17 більше не перекривають текст і кнопки додатка.
+  - Додано `android:enableOnBackInvokedCallback="true"` (Predictive Back) та `WAKE_LOCK`.
+- **Надійність доставки FCM Push на Android 17 ([`fcm_service.py`](backend/app/services/fcm_service.py), [`SdgenFirebaseMessagingService.java`](android/app/src/main/java/ua/pp/sdgen/app/SdgenFirebaseMessagingService.java), [`FcmPushPlugin.java`](android/app/src/main/java/ua/pp/sdgen/app/FcmPushPlugin.java))**:
+  - Усі Android FCM-сповіщення надсилаються з `priority: "HIGH"`, `ttl: "14400s"`, `direct_boot_ok: True`, `visibility: "PUBLIC"`; `EMPTY_TANK`, `WEATHER_WARNING` і `YASNO_OUTAGE_SOON` додані до `HIGH_PRIORITY_EVENTS`.
+  - Фонова ротація FCM-токена (`onNewToken`) зберігається в `SharedPreferences` і синхронізується при відкритті/поверненні в додаток; обидва канали створюються вже в `MainActivity.onCreate()` із `IMPORTANCE_HIGH` та унікальним `PendingIntent` `requestCode`.
+- **Косметичні покращення UI ([`notifications.js`](frontend/js/notifications.js), [`views.css`](frontend/css/views.css), [`admin.html`](frontend/views/admin.html), [`modals-admin.html`](frontend/views/modals-admin.html))**:
+  - Автозгортання шторки сповіщень після натискання **«Прочитано»**.
+  - Вирівнювання карток `.metric-card` по верхньому краю (`justify-content: flex-start; gap: 0.35rem`) у розділі «Паливо».
+  - Оновлено тексти модалки та картки щотижневого звіту (PDF з печаткою / Excel).
+
+## [v6.6.0] — 2026-12-08
+### 🛡️ Криптографічна електронна печатка PAdES на всіх PDF-звітах, портал перевірки `/verify` та щотижневий Email-звіт у PDF
+- **Криптографічний підпис PAdES + QR-код ([`pdf_signing_service.py`](backend/app/services/pdf_signing_service.py), [`issued_report.py`](backend/app/models/issued_report.py), міграція [`019_issued_reports.py`](backend/alembic/versions/019_issued_reports.py))**:
+  - Автоматично генерується й зберігається зашифрований (`Fernet enc:v1:`) X.509 RSA-2048 сертифікат електронної печатки в `system_settings`.
+  - Усі експлуатаційні PDF-звіти ([`pdf_report_service.py`](backend/app/services/pdf_report_service.py)) та комісійні PDF-відомості інвентаризації ([`measurement_service.py`](backend/app/services/measurement_service.py)) підписуються сертифікаційним підписом **PAdES-B-B (`DocMDP NO_CHANGES`)** через `pyHanko`, отримують візуальну печатку з QR-кодом (`segno`) та реєструються в таблиці `issued_reports` із точним побайтовим `SHA-256`.
+- **Публічний портал перевірки автентичності ([`main.py`](backend/app/main.py), [`reports.py`](backend/app/api/v1/reports.py))**:
+  - Додано публічні сторінки `GET /verify` та `GET /verify/{report_uid}`, а також API `GET /api/v1/reports/verify/{report_uid}` і `POST /api/v1/reports/verify-file` (перевіряє побайтовий `SHA-256` та криптографічну цілісність PAdES; модифікація навіть 1 байта миттєво виявляється як `TAMPERED`).
+- **Щотижневий Email-звіт у PDF за замовчуванням ([`settings_service.py`](backend/app/services/settings_service.py), [`email_service.py`](backend/app/services/email_service.py), [`operational_guard_service.py`](backend/app/services/operational_guard_service.py), [`system.py`](backend/app/api/v1/system.py))**:
+  - Додано налаштування `email_weekly_report_format` (`pdf` | `xlsx` | `both`, за замовчуванням **`pdf`**) із вибором в адмін-панелі (`#sysEmailWeeklyFormat`); у листі з PDF додаються код документа, короткий SHA-256 і пряме посилання на онлайн-перевірку.
+  - Додано інтеграційні тести [`test_pdf_electronic_seal_and_digest.py`](backend/tests/test_pdf_electronic_seal_and_digest.py) (разом **276 тестів** Backend + OTA).
+
 ## [v6.5.2] — 2026-12-07
 ### 🎨 Візуальна індикація скоригованих змін у журналі та фікс CORS `PATCH` для Android APK
 - **Підсвічування скоригованих змін у журналі циклів ([`operations.js`](frontend/js/operations.js), [`views.css`](frontend/css/views.css))**:

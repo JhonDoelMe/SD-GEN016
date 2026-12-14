@@ -1,4 +1,4 @@
-# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v6.6.2)
+# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v6.6.4)
 
 ## 1. Загальний опис проєкту
 **SD-GEN016** — це спеціалізований експлуатаційний веб-додаток (Service Desk / Fleet Management) для оперативного обліку роботи бензинових та дизельних генераторів на об'єктах інфраструктури (АЗС, склади, офіси, медичні пункти, резиденції тощо).
@@ -130,14 +130,18 @@
 26. **Вбудований «Скан чека» з автокадруванням та оптимізацією у прев'ю (`v6.6.2`):**
     - Клієнтський Canvas-модуль [`frontend/js/receipt-scanner.js`](frontend/js/receipt-scanner.js) (100% офлайн, працює на Web, PWA, iOS та Android APK через Web-OTA): автоматично знаходить межі чека на фоні столу (яскравість + низька насиченість + Otsu + найбільша зв'язна компонента), обрізає зайвий фон із безпечним запасом, вирівнює тіні/освітлення, підсилює контраст тексту й фіскального QR-коду (Unsharp Mask 3×3) та стискає у компактний WebP/JPEG.
     - У модалці прийому палива (`modals-ops.html`, `fuel.js`) автоскан спрацьовує одразу в прев'ю з кнопками **`✨ Скан чека` / `🖼️ Оригінал`**, **`✂️ Підрізати`** (4 повзунки меж + `↺ Автокадрування`) та **`↻ 90°`**; автоскан також автоматично застосовується при швидкому прикріпленні/заміні фото наявного чека.
+27. **Модульний рефакторинг монолітів (`v6.6.4`):**
+    - `admin.js` (3 095 рядків) розділено на `admin-users.js`, `admin-facilities.js`, `admin-settings.js`, `admin-server.js` (з адресним лінивим підвантаженням у `view-loader.js` та кешуванням у `sw.js`).
+    - `report_service.py` (2 521 рядок) розділено на `report_service.py`, `audit_format_service.py` та `excel_report_service.py` зі 100% зворотно сумісними ре-експортами.
+    - `generator_service.py` (2 564 рядки) розділено на `generator_service.py`, `generator_crud_service.py` та `generator_runs_service.py` зі 100% зворотно сумісними ре-експортами.
 
 ---
 
 ## 2. Технологічний стек
-- **Бекенд:** Python 3.11+ / 3.14+, FastAPI, SQLAlchemy 2.0 (asyncio), SQLite (`aiosqlite`) / PostgreSQL (`asyncpg`), Alembic, OpenPyXL, fpdf2, Pillow (аватари `.webp` + фото чеків), cryptography (`Fernet`), Pydantic v2, PyJWT, bcrypt, pywebpush, firebase-admin (FCM HTTP v1), httpx, BeautifulSoup4 (WOG та OKKO парсери).
-- **Фронтенд:** Vanilla JavaScript (ES6+ модульна архітектура), HTML5 (`frontend/views/` парціали), CSS3 (`frontend/css/`, Flexbox/Grid, Safe Area Insets), IndexedDB (`offline-queue.js`), Service Worker PWA (`sw.js`).
-- **Мобільний клієнт та OTA:** Capacitor Android APK (`android/`) + окремий FastAPI сервіс оновлень (`ota-server/`).
-- **Тестування:** `pytest`, `pytest-asyncio`, `httpx` (набір із **273** тестів у `backend/tests/` та `ota-server/tests/`).
+- **Бекенд:** Python 3.11+ / 3.14+, FastAPI, SQLAlchemy 2.0 (asyncio), SQLite (`aiosqlite`) / PostgreSQL (`asyncpg`), Alembic, OpenPyXL, fpdf2, pyHanko (PAdES X.509), segno (QR), Pillow (аватари `.webp` + фото чеків), cryptography (`Fernet`), Pydantic v2, PyJWT, bcrypt, pywebpush, firebase-admin (FCM HTTP v1), httpx, BeautifulSoup4 (WOG та OKKO парсери).
+- **Фронтенд:** Vanilla JavaScript (ES6+ модульна архітектура), HTML5 (`frontend/views/` парціали), CSS3 (`frontend/css/`, Flexbox/Grid, Safe Area Insets), Canvas (`receipt-scanner.js`), IndexedDB (`offline-queue.js`), Service Worker PWA (`sw.js`).
+- **Мобільний клієнт та OTA:** Capacitor Android APK (`android/`, Android 15–17 Edge-to-Edge + Predictive Back) + окремий FastAPI сервіс оновлень (`ota-server/`).
+- **Тестування:** `pytest`, `pytest-asyncio`, `httpx` (набір із **276** тестів у `backend/tests/` та `ota-server/tests/`).
 
 ---
 
@@ -145,7 +149,7 @@
 ```
 SD-GEN016/
 ├── backend/
-│   ├── alembic/              # 18 міграцій бази даних (001–018, остання 018_telegram_notifications.py)
+│   ├── alembic/              # 19 міграцій бази даних (001–019, остання 019_issued_reports.py)
 │   ├── app/
 │   │   ├── api/v1/           # 17 REST контролерів (auth, users, facilities, generator, fuel, maintenance, faults, audit, adjustments, reports, system, notifications, backups, measurement, email_public, setup, telegram)
 │   │   ├── core/             # Безпека (JWT, bcrypt, Fernet secrets, Zero-.env bootstrap), часовий пояс Києва (timezone.py)
@@ -155,7 +159,7 @@ SD-GEN016/
 │   │   ├── config.py         # Налаштування pydantic-settings + CMS RUNTIME_SETTINGS
 │   │   ├── database.py       # Асинхронний рушій БД та сесії
 │   │   └── main.py           # Точка входу FastAPI + DynamicCORSMiddleware (GET/POST/PUT/PATCH/DELETE/OPTIONS) + /api/health/* + /privacy + /terms + /uploads/*
-│   └── tests/                # Асинхронні інтеграційні та модульні тести (268 backend + 5 OTA = 273)
+│   └── tests/                # Асинхронні інтеграційні та модульні тести (269 backend + 7 OTA = 276)
 ├── frontend/
 │   ├── index.html            # Головна оболонка PWA (header, drawer, bottom nav, placeholder-и представлень)
 │   ├── views/                # 15 HTML-фрагментів (dashboard, network, runs, fuel, maintenance, faults, measurement, reports, audit, admin, modals-*)

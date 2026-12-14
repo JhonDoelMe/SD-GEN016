@@ -1,6 +1,6 @@
 # Розгортання на VPS / Shared Hosting, Zero-`.env` Setup Wizard, PWA, Android APK (OTA) та FCM Push
 
-**Версія документа:** 6.5.2 (Zero-`.env` Install Archive, CLI Updater `update.py`, Web Setup Wizard `/setup`, Encrypted DB Config, Telegram Bot Webhook, Google OAuth 2.0 PKCE, Android `WorkManager` + Web-OTA + CORS `PATCH`)  
+**Версія документа:** 6.6.4 (Zero-`.env` Install Archive, CLI Updater `update.py`, Web Setup Wizard `/setup`, Encrypted DB Config, Telegram Bot Webhook, Google OAuth 2.0 PKCE, Android `WorkManager` + Web-OTA + CORS `PATCH`)  
 **Дата набрання чинності:** 8 грудня 2026 року  
 
 Цей документ описує розгортання **SD-GEN016** як із готового інсталяційного ZIP-архіву без `.env` (через одноразовий Web Setup Wizard `/setup`), так і на виділеному VPS під керуванням Docker Compose, Nginx SSL, Firebase FCM HTTP v1 та OTA-сервісу Android APK (`/ota/`).
@@ -27,7 +27,7 @@
 - **Через адмін-панель:** у `🖥️ Сервер та Інтеграції → 🔄 Оновлення системи` натисніть *«Перевірити оновлення на OTA»* → *«Завантажити та встановити»* або завантажте `sd-gen016-v*-install.zip` вручну.
 - **Через CLI (1 команда по SSH):**
   ```bash
-  python update.py sd-gen016-v6.5.2-install.zip   # або: python update.py --from-ota
+  python update.py sd-gen016-v6.6.4-install.zip   # або: python update.py --from-ota
   ```
   Обидва способи автоматично створюють бекап `data/` у `backups/`, оновлюють лише код і міграції (`alembic upgrade head`), не чіпаючи `data/`, `uploads/`, `.env` і `.venv/`.
 
@@ -165,6 +165,6 @@ curl -sS https://sdgen.pp.ua/api/health/ready
 ```
 
 > [!NOTE]
-> - Усі міграції Alembic (`001–018`) застосовуються автоматично при старті контейнера `app` до запуску `uvicorn`.
+> - Усі міграції Alembic (`001–019`) застосовуються автоматично при старті контейнера `app` до запуску `uvicorn`.
 > - `DynamicCORSMiddleware` у [`backend/app/main.py`](../backend/app/main.py) автоматично дозволяє методи `GET, POST, PUT, PATCH, DELETE, OPTIONS` для крос-доменних запитів із Android Capacitor APK (`https://localhost` → `https://sdgen.pp.ua`).
 > - Якщо оновлювався лише фронтенд/JS/CSS, додатково опублікуйте Web-OTA (`.\scripts\release_web_ota.ps1`), щоб користувачі Android APK отримали зміни без перевстановлення APK.

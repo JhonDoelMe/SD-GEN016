@@ -1,7 +1,7 @@
 # Система ролей та дозволів (RBAC)
 **SD-GEN016: Role-Based Access Control Specification**
 
-**Версія документа:** 6.5.2 (Multi-site Scoped RBAC, Off-Hours Run Time Editing 48h, Telegram Bot RBAC `generator:operate` / `faults:create`, Zero-Trust Demo Mode for Pending Viewers, Per-User Activity Analytics, Operational PDF Export, Test Runs & Measurement Mode — 25 дозволів)  
+**Версія документа:** 6.6.4 (Multi-site Scoped RBAC, Off-Hours Run Time Editing 48h, Telegram Bot RBAC `generator:operate` / `faults:create`, Zero-Trust Demo Mode for Pending Viewers, Per-User Activity Analytics, Operational PDF Export, Test Runs & Measurement Mode — 25 дозволів)  
 **Дата набрання чинності:** 8 грудня 2026 року  
 **Розробник комплексу:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 

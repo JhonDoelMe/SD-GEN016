@@ -4,14 +4,14 @@
 
 # SERVICE DESK ДЛЯ ЕКСПЛУАТАЦІЇ БЕНЗИНОВИХ ТА ДИЗЕЛЬНИХ ГЕНЕРАТОРІВ (SD-GEN016)
 
-[![Release](https://img.shields.io/badge/Release-v6.5.2-blue.svg)](https://github.com/JhonDoelMe/SD-GEN016/releases)
+[![Release](https://img.shields.io/badge/Release-v6.6.4-blue.svg)](https://github.com/JhonDoelMe/SD-GEN016/releases)
 [![Python](https://img.shields.io/badge/Python-3.14-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
 [![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0+-red.svg)](https://www.sqlalchemy.org/)
-[![Tests](https://img.shields.io/badge/Tests-273%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-276%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
 [![Auth](https://img.shields.io/badge/Auth-Telegram%20Bot%20%2B%20Google%20OAuth%202.0%20PKCE-229ED9.svg)]()
-[![Email](https://img.shields.io/badge/Email-SMTP%20Failover%20%2B%20RFC%208058%20Unsubscribe-blue.svg)]()
-[![PWA](https://img.shields.io/badge/PWA-v6.5.2%20(Offline%20IndexedDB)-purple.svg)]()
+[![Email](https://img.shields.io/badge/Email-PDF%20PAdES%20Digest%20%2B%20SMTP%20Failover-blue.svg)]()
+[![PWA](https://img.shields.io/badge/PWA-v6.6.4%20(Offline%20IndexedDB)-purple.svg)]()
 [![Android APK](https://img.shields.io/badge/Android%20APK-WorkManager%20%2B%20SQLite%20%2B%20Web--OTA%20%2B%20FCM-3DDC84.svg)]()
 [![Config](https://img.shields.io/badge/Setup-Zero--.env%20CMS%20Wizard%20%2B%20Fernet%20DB-orange.svg)]()
 [![Web Push](https://img.shields.io/badge/Push-VAPID%20Web%20%2B%20FCM%20v1-blue.svg)]()
@@ -71,7 +71,7 @@
 - **Єдиний фірмовий HTML-шаблон листів**: адаптивна верстка з круглим логотипом продукту `SD-GEN016`, акцентованими картками подій та кнопкою переходу до панелі.
 - **Миттєва відписка (RFC 8058)**: усі сервісні та дайджест-листи містять заголовки `List-Unsubscribe` / `List-Unsubscribe-Post` та безпечне підписане посилання `/api/v1/email/unsubscribe` (1-click) з можливістю повернення (`/resubscribe`).
 - **Одноразове відновлення пароля (Forgot Password Flow)**: 32-байтовий криптографічний токен (20 хв TTL), зберігання лише SHA-256 хешу, Rate Limit 3/15 хв, миттєва інвалідація всіх активних сесій.
-- **Щотижневий звіт (Weekly Excel Digest)** на **6 аркушів** та оповіщення безпеки при зміні пароля.
+- **Щотижневий звіт (Weekly Digest)** у форматі **PDF з електронною печаткою PAdES та QR-перевіркою за замовчуванням** (з вибором `PDF` / `Excel 6 аркушів` / `PDF + Excel` в адмін-панелі, `v6.6.0`) та оповіщення безпеки при зміні пароля.
 
 ### 6. Контроль робочого графіка та часу (Europe/Kyiv)
 - Контроль дозволеного інтервалу роботи генератора на сервері (наприклад, 08:00–20:00).
@@ -126,7 +126,7 @@
 
 ### 14. Експлуатаційна звітність, вартість мотогодини (`₴/год`) та експорт (Excel .xlsx 6 аркушів + А4 PDF)
 - Зведені метрики за довільний діапазон дат або швидкі періоди (*Сьогодні, Тиждень, Місяць, 3 Місяці, Весь час*), включно з **собівартістю 1 мотогодини (`₴/год`)** з розбивкою на паливну складову та витрати на ТО (`v5.9.0`), а для адміністратора — окремою плиткою **«🔥 Фактична середня витрата (місяць)»** для планування закупівель (`v6.0.0`).
-- **Багатосторінковий операційний PDF-звіт (A4 Landscape, `v6.0.0`)**: експорт повного звіту однією кнопкою (`GET /api/v1/reports/export-pdf`) з кирилицею, повторенням шапок таблиць, нумерацією сторінок, паспортом генератора, KPI, пусками, рухом палива, ТО, несправностями, актами замірів і блоком підпису.
+- **Багатосторінковий операційний PDF-звіт (A4 Landscape, `v6.0.0`–`v6.6.0`)**: експорт повного звіту однією кнопкою (`GET /api/v1/reports/export-pdf`) з кирилицею, повторенням шапок таблиць, нумерацією сторінок, паспортом генератора, KPI, пусками, рухом палива, ТО, несправностями, актами замірів, **криптографічною електронною печаткою PAdES (`DocMDP NO_CHANGES`)**, **QR-кодом** та публічним порталом побайтової перевірки автентичності **`/verify`**.
 - Багатосторінковий професійний звіт у форматі **Excel (.xlsx, 6 аркушів)** (із чистим форматуванням `"—"` для порожніх клітинок):
   - **Вкладка 1: Зведення (KPI)** — ключові показники роботи, витрати палива та параметри генераторів;
   - **Вкладка 2: Напрацювання по днях** — щоденні підсумки та хронометраж запусків (`BR-REPORT-05`);
@@ -295,7 +295,7 @@ python -m pytest backend/tests ota-server/tests -q
 
 Повний комплект документації доступний у директорії [`docs/`](docs/) та історії релізів ([`CHANGELOG.md`](CHANGELOG.md)):
 - 📘 **[`docs/USER_AND_ADMIN_MANUAL.md`](docs/USER_AND_ADMIN_MANUAL.md) — Повний посібник із початкового налаштування системи та щоденного користування (для адміністраторів та операторів)**;
-- [`CHANGELOG.md`](CHANGELOG.md) — Повна історія релізів проєкту до **`v6.5.2`** (коригування часу завершених змін у неробочий час + візуальна червона обводка + фікс CORS `PATCH`, новий векторний логотип `SD`, нативна автотема й аватари Android APK, «Про додаток», YASNO в межах робочого часу, Telegram-бот `@sdgen_bot`, Google OAuth 2.0 PKCE `S256`, Демо-режим, 2-плитковий Dashboard, Тихий режим, фото чеків, Web-OTA та Zero-`.env`);
+- [`CHANGELOG.md`](CHANGELOG.md) — Повна історія релізів проєкту до **`v6.6.4`** (модульний рефакторинг `admin-*` / `report` / `generator`, вбудований автосканер чеків `ReceiptScanner`, адаптація під Android 17 Edge-to-Edge + FCM `HIGH`, криптографічна електронна печатка PAdES + QR-портал `/verify`, щотижневий Email-звіт у PDF за замовчуванням, коригування часу змін, новий векторний логотип `SD`, Telegram-бот `@sdgen_bot`, Google OAuth 2.0 PKCE `S256`, Демо-режим, Web-OTA та Zero-`.env`);
 - [`RELEASE_NOTES_v6.5.0.md`](RELEASE_NOTES_v6.5.0.md) — **Глобальний реліз v6.5.0: новий плоский векторний логотип (`SD`), фікс автотеми та аватарів в Android APK, «ℹ️ Про додаток», розрахунок палива YASNO у межах робочого графіка, 100% українізація аналітики та UI-поліровка**;
 - [`RELEASE_NOTES_v6.4.5.md`](RELEASE_NOTES_v6.4.5.md) — **Консолідований реліз v6.1.0–v6.4.5: чистий 2-плитковий Dashboard (`< 2 год` / `< 10 год`), ізольований Демо-режим, функціональний Telegram-бот (`📲 Скачати APK` + `/api/v1/auth/open-app`), Google OAuth 2.0 PKCE, Тихий режим, безключова погода, фото чеків та оновлення політик**;
 - [`RELEASE_NOTES_v6.0.0.md`](RELEASE_NOTES_v6.0.0.md) — **Реліз v6.0.0: чесні рівні повітряних тривог, експорт звіту в PDF (A4 Landscape), спрощена зупинка при дефіциті пального, динамічні черги YASNO та живий резерв цін WOG/OKKO**;

@@ -1,6 +1,6 @@
 # Архітектура системи: Service Desk Генератора (SD-GEN016)
 
-**Версія архітектури:** 6.5.2 (Off-Hours Run Time Editing, CORS `PATCH`, Flat Vector `SD` Brand, Native Android DayNight & Authenticated Avatars, Work-Hours YASNO, Clean 2-Tile Dashboard, Zero-Trust Demo Sandbox, Telegram Bot `@sdgen_bot`, Google OAuth 2.0 PKCE `S256`, Quiet Mode, Keyless Weather, Receipt Photos, Migrations `001–018`, Web-OTA & Zero-`.env` CMS Bootstrap)  
+**Версія архітектури:** 6.6.4 (PDF Electronic Seal PAdES + `/verify`, Weekly PDF Digest, Android 17 Edge-to-Edge & FCM `HIGH`, Client-Side Receipt Auto-Scanner, Modular Split `admin-*` / `excel_report` / `audit_format` / `generator_crud` / `generator_runs`, Migrations `001–019`, Web-OTA & Zero-`.env` CMS Bootstrap)  
 **Дата оновлення:** 8 грудня 2026 року  
 **Розробник комплексу:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 
@@ -118,7 +118,12 @@
 16. **AuditLog (`audit_logs`)**, **SystemAdjustment (`system_adjustments`)**, **PasswordResetToken (`password_resets`)**, **RevokedToken (`revoked_tokens`)**, **AuthAttempt (`auth_attempts`)**: незмінні реєстри українізованого аудиту, коригувань, відновлення паролів та персистентної безпеки (`010`).
 17. **Міграції Alembic (`001`–`018`)**: включаючи `010_security_persistence`, `011_canister_pools`, `012_offline_idempotency`, `013_fuel_measurements`, `014_user_avatar`, `015_user_quiet_mode`, `016_fuel_receipt_photo`, `017_telegram_auth` та `018_telegram_notifications`.
 
-## 4. Фонові служби, інтеграції та оптимізації продуктивності (`v6.0.0`–`v6.5.2`)
+## 4. Фонові служби, інтеграції та оптимізації продуктивності (`v6.0.0`–`v6.6.4`)
+
+- **Криптографічна електронна печатка PDF (`v6.6.0`):** `pdf_signing_service.py` (автогенерований RSA-2048 X.509 сертифікат у `system_settings` через `Fernet enc:v1:`, підпис PAdES-B-B `DocMDP NO_CHANGES` через `pyHanko`, QR-коди `segno`, реєстр `issued_reports` у міграції `019_issued_reports.py`, публічний портал `/verify`).
+- **Клієнтський автосканер чеків (`v6.6.2`–`v6.6.3`):** `frontend/js/receipt-scanner.js` (порядкове/поколонкове віднімання фону по краях + Otsu + проєкційне кадрування + вирівнювання тіней + 3×3 Unsharp Mask + WebP/JPEG).
+- **Android 17 Edge-to-Edge & FCM Doze Hardening (`v6.6.1`):** нативна обробка `WindowInsetsCompat` у `MainActivity.java` (`insetsHandling: "disable"`), Predictive Back (`enableOnBackInvokedCallback="true"`), FCM `priority: "HIGH"` + `ttl: "14400s"` + персистентна фонова ротація токенів у `SharedPreferences`.
+- **Модульна декомпозиція (`v6.6.4`):** `admin.js` розділено на `admin-users.js`, `admin-facilities.js`, `admin-settings.js`, `admin-server.js`; `report_service.py` — на `report_service.py`, `audit_format_service.py`, `excel_report_service.py`; `generator_service.py` — на `generator_service.py`, `generator_crud_service.py`, `generator_runs_service.py`.
 
 - **`settings_service.py` та `run_fuel_prices_refresh_loop` (парсери WOG/OKKO + Minfin fallback)**: асинхронні `httpx` парсери роздрібних цін мереж WOG (`__NEXT_DATA__`) та OKKO (`window.__NUXT__`) із 3-годинним фоновим автооновленням, автоматичним живим резервним джерелом `index.minfin.com.ua` (при `HTTP 204/403` із дата-центру) та ручним оновленням через API.
 - **`backup_service.py` та `run_backup_scheduler`**: автобекапи із 15-хвилинним вікном (`0 <= diff_minutes <= 15`) та `backup_last_auto_run_date`, контрольними сумами `.sha256` та pre-restore snapshot.

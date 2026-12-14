@@ -1,7 +1,7 @@
 # Політика управління даними, аудиту та інвентаризації
 **SD-GEN016: Data Governance, Audit Trail & Inventory Policy**
 
-**Версія документа:** 6.5.2 (Off-Hours Run Time Editing & `GENERATOR_RUN_TIME_EDITED` Audit, 100% UA User Activity Analytics, Google OAuth 2.0 PKCE S256, Telegram Bot Auth/Control/APK, Zero-Trust Demo Mode, Quiet Mode & Fuel Receipt Photos)  
+**Версія документа:** 6.6.4 (Off-Hours Run Time Editing & `GENERATOR_RUN_TIME_EDITED` Audit, 100% UA User Activity Analytics, Google OAuth 2.0 PKCE S256, Telegram Bot Auth/Control/APK, Zero-Trust Demo Mode, Quiet Mode & Fuel Receipt Photos)  
 **Дата набрання чинності:** 8 грудня 2026 року  
 **Розробник та правовласник:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 **Цільова аудиторія:** головні бухгалтери, начальники СБ, фінансові директори, IT-адміністратори, інженери  
