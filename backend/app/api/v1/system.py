@@ -1135,7 +1135,7 @@ async def test_server_integration(
         try:
             async with httpx.AsyncClient(timeout=8.0) as client:
                 resp = await client.get(f"{tb_url}/health/ready")
-            ms = int((time.perf_counter() - t0) * 1000)
+            ms = int((time.time() - start_t) * 1000)
             if resp.status_code == 200:
                 srv_set = bool(get_effective_str_setting("tracebox_api_key", "TRACEBOX_API_KEY", ""))
                 brw_set = bool(get_effective_str_setting("tracebox_browser_api_key", "TRACEBOX_BROWSER_API_KEY", ""))
