@@ -27,6 +27,7 @@ from backend.app.services.settings_service import (
     get_effective_allowed_hosts,
     get_effective_cors_origins,
     get_effective_primary_domain,
+    get_effective_str_setting,
     get_runtime_timezone,
 )
 from backend.app.api.v1 import api_v1_router
@@ -311,6 +312,9 @@ async def lifespan(app: FastAPI):
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
     os.makedirs(settings.BACKUP_DIR, exist_ok=True)
 
+    # 3.1. Sync TraceBox SDK from effective DB/env settings (supports Zero-.env installs)
+    sync_tracebox_runtime()
+
     # 4. Start background backup scheduler and notification loops
     from backend.app.services.alert_service import run_air_alert_checker_loop
     from backend.app.services.weather_service import run_weather_warning_checker_loop
@@ -358,13 +362,19 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-if settings.TRACEBOX_URL and settings.TRACEBOX_API_KEY:
+def sync_tracebox_runtime() -> None:
+    """Initialize or disable TraceBox backend SDK from effective DB/.env settings."""
+    tb_url = get_effective_str_setting("tracebox_url", "TRACEBOX_URL", "").strip().rstrip("/")
+    tb_key = get_effective_str_setting("tracebox_api_key", "TRACEBOX_API_KEY", "").strip()
     tracebox_sdk.init(
-        url=settings.TRACEBOX_URL,
-        api_key=settings.TRACEBOX_API_KEY,
+        url=tb_url,
+        api_key=tb_key,
         environment=settings.APP_ENV,
         release=app.version,
     )
+
+
+sync_tracebox_runtime()
 tracebox_sdk.install_fastapi(app)
 
 class DynamicTrustedHostMiddleware(TrustedHostMiddleware):
@@ -417,7 +427,7 @@ app.add_middleware(
 
 
 def _tracebox_csp_origin() -> str:
-    raw = (settings.TRACEBOX_URL or "").strip()
+    raw = get_effective_str_setting("tracebox_url", "TRACEBOX_URL", "").strip()
     if not raw:
         return ""
     from urllib.parse import urlparse
@@ -455,8 +465,8 @@ async def add_security_headers(request: Request, call_next):
 @app.get("/api/tracebox-config", tags=["Health"])
 async def tracebox_client_config():
     """Public browser config for optional TraceBox error reporting (never exposes server key)."""
-    url = (settings.TRACEBOX_URL or "").strip().rstrip("/")
-    browser_key = (settings.TRACEBOX_BROWSER_API_KEY or "").strip()
+    url = get_effective_str_setting("tracebox_url", "TRACEBOX_URL", "").strip().rstrip("/")
+    browser_key = get_effective_str_setting("tracebox_browser_api_key", "TRACEBOX_BROWSER_API_KEY", "").strip()
     if not url or not browser_key:
         return {"enabled": False}
     return {

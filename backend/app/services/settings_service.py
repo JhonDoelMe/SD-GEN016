@@ -214,6 +214,9 @@ DEFAULT_SYSTEM_SETTINGS: Dict[str, Any] = {
     "google_auth_enabled": True,
     "allow_external_self_registration": True,
     "allow_demo_mode_for_pending": True,
+    "tracebox_url": "",
+    "tracebox_api_key": "",
+    "tracebox_browser_api_key": "",
 }
 
 # Settings strictly restricted to SuperAdmin server-config endpoints/UI
@@ -239,6 +242,9 @@ SERVER_ONLY_SETTING_KEYS: frozenset[str] = frozenset({
     "google_auth_enabled",
     "allow_external_self_registration",
     "allow_demo_mode_for_pending",
+    "tracebox_url",
+    "tracebox_api_key",
+    "tracebox_browser_api_key",
 })
 
 # Secret values encrypted at rest inside `system_settings` using Fernet (`enc:v1:`)
@@ -252,6 +258,8 @@ SECRET_SETTING_KEYS: frozenset[str] = frozenset({
     "telegram_bot_token",
     "telegram_webhook_secret",
     "google_client_secret",
+    "tracebox_api_key",
+    "tracebox_browser_api_key",
 })
 
 # Mapping from DB key -> .env attribute name for seamless migration / fallback
@@ -273,6 +281,9 @@ SERVER_ENV_ATTR_MAP: Dict[str, str] = {
     "telegram_webhook_secret": "TELEGRAM_WEBHOOK_SECRET",
     "google_client_id": "GOOGLE_CLIENT_ID",
     "google_client_secret": "GOOGLE_CLIENT_SECRET",
+    "tracebox_url": "TRACEBOX_URL",
+    "tracebox_api_key": "TRACEBOX_API_KEY",
+    "tracebox_browser_api_key": "TRACEBOX_BROWSER_API_KEY",
 }
 
 # In-memory cache of runtime settings for fast synchronous reads (e.g. timezone.py)

@@ -1111,6 +1111,49 @@
           </div>
         </details>
 
+        <!-- Collapsible Card 3.7: TraceBox Error Tracker -->
+        <details class="admin-spoiler" id="spoilerTraceBoxConfig" style="margin-bottom: 1.25rem;">
+          <summary class="admin-spoiler-summary">
+            <div class="admin-spoiler-heading">
+              <span class="admin-spoiler-title settings-title-cyan">🐞 TraceBox (Збір помилок бекенду та фронтенду)</span>
+              <span class="admin-spoiler-sub">Збереження URL та API-ключів у зашифрованій БД без прив'язки до .env (працює миттєво без перезапуску)</span>
+            </div>
+            <div class="admin-spoiler-meta">
+              <span class="admin-spoiler-badge badge-muted" id="badgeTraceBoxStatus">Не налаштовано</span>
+              <span class="admin-spoiler-chevron" aria-hidden="true">▾</span>
+            </div>
+          </summary>
+          <div class="admin-spoiler-body">
+            <div class="form-group" style="margin-bottom: 0.65rem;">
+              <label class="smtp-field-label" for="srvTraceBoxUrl">URL сервера TraceBox</label>
+              <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                <input type="url" id="srvTraceBoxUrl" placeholder="https://fix.sdgen.pp.ua" style="flex: 1; min-width: 220px; font-family: monospace; font-size: 0.85rem;">
+                <button type="button" class="btn-action" style="padding: 0.45rem 0.85rem; min-height: auto; flex-direction: row;" onclick="testServerIntegration('tracebox', this)" title="Перевірити доступність сервера TraceBox (/health/ready)">🧪 Тест</button>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 0.65rem;">
+              <label class="smtp-field-label" for="srvTraceBoxApiKey">Backend API Key (server, шифрується у БД)</label>
+              <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                <input type="password" id="srvTraceBoxApiKey" autocomplete="new-password" placeholder="tbx_... (ключ типу server для Python-бекенду)" style="flex: 1; min-width: 220px;">
+                <button type="button" class="btn-action" style="padding: 0.45rem 0.7rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearServerSecretKey('tracebox_api_key', 'TraceBox Backend API Key')" title="Очистити ключ із БД">🗑️</button>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 0.65rem;">
+              <label class="smtp-field-label" for="srvTraceBoxBrowserApiKey">Browser API Key (browser, шифрується у БД)</label>
+              <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                <input type="password" id="srvTraceBoxBrowserApiKey" autocomplete="new-password" placeholder="tbx_... (ключ типу browser для Web/PWA/APK)" style="flex: 1; min-width: 220px;">
+                <button type="button" class="btn-action" style="padding: 0.45rem 0.7rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearServerSecretKey('tracebox_browser_api_key', 'TraceBox Browser API Key')" title="Очистити ключ із БД">🗑️</button>
+              </div>
+            </div>
+            <div id="srvTestRes-tracebox" style="display: none; margin-bottom: 0.6rem; font-size: 0.82rem;"></div>
+            <div class="settings-card-actions" style="margin-top: 0.5rem;">
+              <button type="button" class="btn-primary" style="width: auto;" onclick="saveAdminServerConfig(this)">
+                💾 Зберегти параметри TraceBox
+              </button>
+            </div>
+          </div>
+        </details>
+
         <!-- Collapsible Card 4: Read-only Runtime / Storage Status -->
         <details class="admin-spoiler" id="spoilerRuntimeInfra" style="margin-bottom: 1.25rem;">
           <summary class="admin-spoiler-summary">

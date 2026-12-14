@@ -688,11 +688,14 @@ class ServerConfigUpdateRequest(BaseModel):
     google_auth_enabled: Optional[bool] = None
     allow_external_self_registration: Optional[bool] = None
     allow_demo_mode_for_pending: Optional[bool] = None
+    tracebox_url: Optional[str] = Field(None, max_length=512)
+    tracebox_api_key: Optional[str] = Field(None, max_length=256)
+    tracebox_browser_api_key: Optional[str] = Field(None, max_length=256)
     clear_keys: List[str] = Field(default_factory=list)
 
 
 class IntegrationTestRequest(BaseModel):
-    provider: Literal["openweather", "open_meteo", "met_no", "weather_auto", "alerts_in_ua", "ukraine_alarm", "firebase", "telegram", "google"]
+    provider: Literal["openweather", "open_meteo", "met_no", "weather_auto", "alerts_in_ua", "ukraine_alarm", "firebase", "telegram", "google", "tracebox"]
     value: Optional[str] = Field(None, max_length=65536)
 
 
@@ -719,6 +722,9 @@ def _build_server_config_payload() -> Dict[str, Any]:
     tg_user_val = get_effective_str_setting("telegram_bot_username", "TELEGRAM_BOT_USERNAME", "")
     g_cid_val = get_effective_str_setting("google_client_id", "GOOGLE_CLIENT_ID", "")
     g_csec_val = get_effective_str_setting("google_client_secret", "GOOGLE_CLIENT_SECRET", "")
+    tb_url_val = get_effective_str_setting("tracebox_url", "TRACEBOX_URL", "").strip().rstrip("/")
+    tb_srv_val = get_effective_str_setting("tracebox_api_key", "TRACEBOX_API_KEY", "")
+    tb_brw_val = get_effective_str_setting("tracebox_browser_api_key", "TRACEBOX_BROWSER_API_KEY", "")
 
     config = {
         "primary_domain": get_effective_primary_domain(),
@@ -761,6 +767,10 @@ def _build_server_config_payload() -> Dict[str, Any]:
         "google_redirect_uri": get_google_redirect_uri(),
         "allow_external_self_registration": bool(get_runtime_setting("allow_external_self_registration", True)),
         "allow_demo_mode_for_pending": bool(get_runtime_setting("allow_demo_mode_for_pending", True)),
+        "tracebox_url": tb_url_val,
+        "tracebox_api_key": SECRET_MASK if tb_srv_val else "",
+        "tracebox_browser_api_key": SECRET_MASK if tb_brw_val else "",
+        "tracebox_configured": bool(tb_url_val and (tb_srv_val or tb_brw_val)),
     }
 
     sources = {
@@ -780,6 +790,9 @@ def _build_server_config_payload() -> Dict[str, Any]:
         "firebase_service_account_json": fb_source,
         "telegram_bot_token": get_setting_source("telegram_bot_token"),
         "google_client_secret": get_setting_source("google_client_secret"),
+        "tracebox_url": get_setting_source("tracebox_url"),
+        "tracebox_api_key": get_setting_source("tracebox_api_key"),
+        "tracebox_browser_api_key": get_setting_source("tracebox_browser_api_key"),
     }
 
     from backend.app.core.bootstrap import has_env_file, instance_config_exists, is_setup_completed
@@ -875,6 +888,11 @@ async def update_server_config(
             updates[key] = dom
         elif key in ("allowed_hosts", "cors_origins"):
             updates[key] = str(val or "").strip()
+        elif key == "tracebox_url":
+            tb_url = str(val or "").strip().rstrip("/")
+            if tb_url and not tb_url.startswith(("http://", "https://")):
+                tb_url = f"https://{tb_url}"
+            updates[key] = tb_url
         else:
             updates[key] = val
 
@@ -891,6 +909,10 @@ async def update_server_config(
     if any(k in updates for k in ("weather_provider", "openweather_api_key", "weather_cache_minutes")):
         from backend.app.services.weather_service import clear_weather_cache
         clear_weather_cache()
+
+    if any(k in updates for k in ("tracebox_url", "tracebox_api_key", "tracebox_browser_api_key")):
+        from backend.app.main import sync_tracebox_runtime
+        sync_tracebox_runtime()
 
     audit_fields = {
         k: ("[REDACTED]" if k in secret_server_keys and updates[k] else updates[k])
@@ -1103,6 +1125,38 @@ async def test_server_integration(
             "message": "Не вдалося отримати OAuth2 токен Firebase (перевірте private_key або мережу)",
             "duration_ms": ms,
         }
+
+    if payload.provider == "tracebox":
+        tb_url = (raw_val or get_effective_str_setting("tracebox_url", "TRACEBOX_URL", "")).strip().rstrip("/")
+        if not tb_url:
+            return {"status": "error", "message": "URL сервера TraceBox не задано"}
+        if not tb_url.startswith(("http://", "https://")):
+            tb_url = f"https://{tb_url}"
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                resp = await client.get(f"{tb_url}/health/ready")
+            ms = int((time.perf_counter() - t0) * 1000)
+            if resp.status_code == 200:
+                srv_set = bool(get_effective_str_setting("tracebox_api_key", "TRACEBOX_API_KEY", ""))
+                brw_set = bool(get_effective_str_setting("tracebox_browser_api_key", "TRACEBOX_BROWSER_API_KEY", ""))
+                parts = []
+                if srv_set:
+                    parts.append("бекенд-ключ ✓")
+                if brw_set:
+                    parts.append("браузер-ключ ✓")
+                suffix = f" ({', '.join(parts)})" if parts else " (ключі ще не збережені)"
+                return {
+                    "status": "ok",
+                    "message": f"TraceBox доступний ({tb_url}){suffix}",
+                    "duration_ms": ms,
+                }
+            return {
+                "status": "error",
+                "message": f"TraceBox повернув HTTP {resp.status_code}",
+                "duration_ms": ms,
+            }
+        except Exception as exc:
+            return {"status": "error", "message": f"Помилка з'єднання з TraceBox: {exc}"}
 
     raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Невідомий провайдер")
 

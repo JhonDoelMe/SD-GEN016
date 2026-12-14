@@ -40,6 +40,7 @@ function _renderServerConfigUI(res) {
   setVal('srvUkraineAlarmCacheSec', cfg.ukraine_alarm_cache_seconds ?? 60);
   setVal('srvGoogleClientId', cfg.google_client_id || '');
   setVal('srvGoogleRedirectUri', cfg.google_redirect_uri || 'https://sdgen.pp.ua/api/v1/auth/google/callback');
+  setVal('srvTraceBoxUrl', cfg.tracebox_url || '');
 
   // Secret password fields: never reveal existing secrets, show hint placeholder when active
   const secretFields = [
@@ -47,7 +48,9 @@ function _renderServerConfigUI(res) {
     ['srvAlertsInUaToken', cfg.alerts_in_ua_token, 'Токен Bearer alerts.in.ua'],
     ['srvUkraineAlarmKey', cfg.ukraine_alarm_api_key, 'API ключ api.ukrainealarm.com'],
     ['srvTelegramBotToken', cfg.telegram_bot_token, 'Токен Telegram-бота з @BotFather'],
-    ['srvGoogleClientSecret', cfg.google_client_secret, 'GOCSPX-... (Google OAuth Client Secret)']
+    ['srvGoogleClientSecret', cfg.google_client_secret, 'GOCSPX-... (Google OAuth Client Secret)'],
+    ['srvTraceBoxApiKey', cfg.tracebox_api_key, 'tbx_... (ключ типу server для Python-бекенду)'],
+    ['srvTraceBoxBrowserApiKey', cfg.tracebox_browser_api_key, 'tbx_... (ключ типу browser для Web/PWA/APK)']
   ];
   secretFields.forEach(([id, maskedVal, defaultPh]) => {
     const inp = document.getElementById(id);
@@ -118,6 +121,20 @@ function _renderServerConfigUI(res) {
     } else {
       gBadge.textContent = 'Не налаштовано';
       gBadge.className = 'admin-spoiler-badge badge-muted';
+    }
+  }
+
+  const tbBadge = document.getElementById('badgeTraceBoxStatus');
+  if (tbBadge) {
+    if (cfg.tracebox_configured) {
+      const tbParts = [];
+      if (cfg.tracebox_api_key) tbParts.push('бекенд');
+      if (cfg.tracebox_browser_api_key) tbParts.push('браузер');
+      tbBadge.textContent = `Підключено (${tbParts.join(' + ')})`;
+      tbBadge.className = 'admin-spoiler-badge badge-ok';
+    } else {
+      tbBadge.textContent = 'Не налаштовано';
+      tbBadge.className = 'admin-spoiler-badge badge-muted';
     }
   }
 
@@ -228,6 +245,12 @@ window.saveAdminServerConfig = async function (btnEl = null) {
   if (selfRegEl) payload.allow_external_self_registration = Boolean(selfRegEl.checked);
   const demoModeEl = document.getElementById('srvAllowDemoModeForPending');
   if (demoModeEl) payload.allow_demo_mode_for_pending = Boolean(demoModeEl.checked);
+  const tbUrlEl = document.getElementById('srvTraceBoxUrl');
+  if (tbUrlEl) payload.tracebox_url = tbUrlEl.value.trim();
+  const tbSrvKey = document.getElementById('srvTraceBoxApiKey')?.value.trim();
+  if (tbSrvKey) payload.tracebox_api_key = tbSrvKey;
+  const tbBrwKey = document.getElementById('srvTraceBoxBrowserApiKey')?.value.trim();
+  if (tbBrwKey) payload.tracebox_browser_api_key = tbBrwKey;
 
   try {
     const res = await api('/system/server-config', {
@@ -287,7 +310,8 @@ window.testServerIntegration = async function (provider, btnEl = null, resBoxIdO
     ukraine_alarm: 'srvUkraineAlarmKey',
     firebase: 'srvFirebaseJsonText',
     telegram: 'srvTelegramBotToken',
-    google: 'srvGoogleClientSecret'
+    google: 'srvGoogleClientSecret',
+    tracebox: 'srvTraceBoxUrl'
   };
   const inputId = inputMap[provider];
   const candidateVal = inputId ? (document.getElementById(inputId)?.value.trim() || '') : '';
