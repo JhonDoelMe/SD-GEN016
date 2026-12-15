@@ -73,7 +73,7 @@
   - Додано ендпоінт **`PATCH /api/v1/generator/runs/{run_id}/times`** для виправлення часу початку та зупинки завершеної зміни (на випадок, якщо оператор забув вчасно натиснути «Стоп»).
   - **Суворі запобіжники цілісності:** доступно лише для **Admin** (у межах свого об'єкта) та **SuperAdmin**; виключно в **неробочий час** (поза `work_schedule_start–work_schedule_end` — діє однаково для Admin і SuperAdmin); генератор має бути зупинений; відсутнє блокування режиму вимірювання (`HTTP 423`); лише завершена (`COMPLETED`) нетестова зміна у **48-годинному вікні**; перевірка відсутності перетину з іншими змінами (`HTTP 409`).
   - **Атомарний перерахунок:** автоматично перераховуються тривалість, мотогодини генератора, статус і `next_due_hours` графіка ТО, залишок у баку (`fuel_tank_level_l`), а надлишок палива понад місткість бака (`tank_capacity_l`) автоматично повертається на відповідний склад `FuelStock` та у резерв пулу каністр `CanisterPool.reserve_liters` (із автопереведенням порожніх каністр у повні при досягненні `canister_volume_l` та транзакцією `RUN_EDIT_REFUND`), з обов'язковим записом `GENERATOR_RUN_TIME_EDITED` у журнал аудиту.
-- **Інтерфейс редагування ([`modals-ops.html`](frontend/views/modals-ops.html), [`view-loader.js`](frontend/js/view-loader.js), [`operations.js`](frontend/js/operations.js), [`admin.js`](frontend/js/admin.js))**:
+- **Інтерфейс редагування ([`modals-ops.html`](frontend/views/modals-ops.html), [`view-loader.js`](frontend/js/view-loader.js), [`operations.js`](frontend/js/operations.js), `admin.js`)**:
   - Додано кнопку **`✏️`** у журналі циклів для відповідних змін, модальне вікно `#modalEditRunTimes` із полями нового часу запуску/зупинки та обов'язковою причиною коригування, а також україномовний переклад події `GENERATOR_RUN_TIME_EDITED` в аудиті й аналітиці користувача.
 
 ## [v6.5.0] — 2026-12-05
@@ -82,15 +82,15 @@
   - Замінено логотип всюди по системі на лаконічний плоский вектор **`SD`** (темно-синій `#0F172A`, блакитне кільце `#29B6F6`, жовта блискавка `#F59E0B`, білий напис `SD`): веб-шапка, логін, бокове меню, векторний фавікон + `favicon.ico`, PWA-іконки (`icon-192/512`, `maskable`), `apple-touch-icon`, круглий логотип для Email-звітів (`email-logo.png`), усі 15 `mipmap-*` іконок і 11 `splash.png` для Android APK.
 - **Автоматична темна тема у WebApp, PWA та Android APK ([`index.html`](frontend/index.html), [`theme-format.js`](frontend/js/theme-format.js), [`MainActivity.java`](android/app/src/main/java/ua/pp/sdgen/app/MainActivity.java), [`styles.xml`](android/app/src/main/res/values/styles.xml))**:
   - Додано `<meta name="color-scheme" content="dark light">`, переведено Android Activity на `Theme.AppCompat.DayNight.*` + `MODE_NIGHT_FOLLOW_SYSTEM`, додано пряму передачу `Configuration.UI_MODE_NIGHT_MASK` → `window.__nativeSystemDark` у `onCreate` / `onResume` / `onConfigurationChanged`, а також повторну перевірку теми на `visibilitychange`, `focus`, `pageshow` і таймер 60 с.
-- **Аватари користувачів в Android APK ([`core.js`](frontend/js/core.js), [`admin.js`](frontend/js/admin.js))**:
+- **Аватари користувачів в Android APK ([`core.js`](frontend/js/core.js), `admin.js`)**:
   - Додано `window.loadAuthenticatedImage()` з in-memory кешем `Blob URL` та авторизованим `fetch` (`Authorization: Bearer`) — аватари коректно відображаються у шапці, меню акаунта, профілі та таблиці користувачів в Android APK (крос-доменний `https://localhost` → `https://sdgen.pp.ua`).
 - **Нативний UX Android APK — «ℹ️ Про додаток» ([`index.html`](frontend/index.html), [`modals-legal.html`](frontend/views/modals-legal.html), [`view-loader.js`](frontend/js/view-loader.js), [`layout.css`](frontend/css/layout.css))**:
   - Виключно в Android APK (`html.native-apk`) приховано підвал із посиланнями на політики й копірайт та перенесено їх у пункт бокового меню **«ℹ️ Про додаток»** (`#modalAboutApp`). Веб-версія та PWA залишились без змін.
 - **Розрахунок палива YASNO строго в межах робочого часу ([`facilities.py`](backend/app/api/v1/facilities.py), [`dashboard.js`](frontend/js/dashboard.js))**:
   - Ендпоінт `GET /api/v1/facilities/{id}/yasno` повертає `work_schedule_start`, `work_schedule_end` та `enforce_work_schedule`; усі слоти відключень (поточний, наступний, залишок сьогодні та завтра) обрізаються строго по робочому інтервалу (напр. `08:00–20:00`), ігноруючи нічні години.
-- **100% українізація аналітики дій користувача ([`admin.js`](frontend/js/admin.js))**:
+- **100% українізація аналітики дій користувача (`admin.js`)**:
   - Перекладено понад 80 кодів подій (`FACILITY_UPDATED`, `USER_DELETED`, `FUEL_PRICES_REFRESHED`, `GENERATOR_FUEL_DEFICIT` тощо) із резервним пошуком у `AUDIT_ACTION_MAP_UA`, а також причини зупинки (`MANUAL` → `Вручну`, `AUTO_SCHEDULE` → `Автостоп (кінець зміни)` тощо).
-- **UI-поліровка ([`base.css`](frontend/css/base.css), [`views.css`](frontend/css/views.css), [`admin.js`](frontend/js/admin.js))**:
+- **UI-поліровка ([`base.css`](frontend/css/base.css), [`views.css`](frontend/css/views.css), `admin.js`)**:
   - У темній темі `--table-th-bg` замінено на непрозорий `#131c2e` (усунено просвічування тексту під липкою шапкою таблиць у звітах).
   - Вирівняно розміри та висоту бейджа статусу (`ЗУПИНЕНО`) і чіпа мотогодин (`⏱`).
   - У блоці перевірки серверних оновлень OTA виводиться фактична встановлена версія сервера + окремим рядком версія останнього опублікованого серверного пакета на OTA.
@@ -143,7 +143,7 @@
   - **IP Rate-Limiting** на публічні OAuth-ендпоінти (`15/хв` на `/start`, `120/хв` на `/poll` → `HTTP 429`).
 - **Розумне повернення в Android APK (`сайт → сайт / додаток → додаток`)**:
   - Після підтвердження Google або Telegram із Android APK браузер автоматично повертає користувача назад у запущений додаток (`ua.pp.sdgen.app`), а при вході з веб-версії — на сайт; додано `sdgen016://` deep-link у `AndroidManifest.xml`.
-- **UI-поліровка ([`admin.js`](frontend/js/admin.js), [`components.css`](frontend/css/components.css), [`layout.css`](frontend/css/layout.css))**:
+- **UI-поліровка (`admin.js`, [`components.css`](frontend/css/components.css), [`layout.css`](frontend/css/layout.css))**:
   - Компактні 18×18px SVG-іконки Telegram та Google без тексту у таблиці користувачів + `onerror`-fallback для аватарів.
   - Єдині симетрично заокруглені 4 кути для всіх модалок на мобільних і ПК + фікс sticky `.modal-header`.
 - **Повне оновлення документації та правових політик ([`PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md), [`TERMS_OF_SERVICE.md`](docs/TERMS_OF_SERVICE.md), [`DATA_GOVERNANCE_AND_AUDIT.md`](docs/DATA_GOVERNANCE_AND_AUDIT.md), [`API_REFERENCE.md`](docs/API_REFERENCE.md), [`ENV_VARS.md`](docs/ENV_VARS.md), [`modals-legal.html`](frontend/views/modals-legal.html), [`README.md`](README.md))**:
@@ -159,9 +159,9 @@
   - Автоматична підв'язка до існуючого активного співробітника за підтвердженим email (`email_verified: true`) або створення нового Спостерігача за Варіантом Б.
   - Публічні сторінки `https://sdgen.pp.ua/privacy` та `https://sdgen.pp.ua/terms` із прозорим описом Google OAuth 2.0 / Telegram.
   - Керування ключами Telegram і Google OAuth (шифрування `Fernet enc:v1:` у БД, тест з'єднання, Redirect URI) у розділі `🖥️ Сервер та Інтеграції` (`admin.html`), а також самостійна прив'язка/відв'язка у `👤 Мій обліковий запис`.
-- **Об'єднання та призначення зовнішніх акаунтів адмінами ([`users.py`](backend/app/api/v1/users.py), [`modals-admin.html`](frontend/views/modals-admin.html), [`admin.js`](frontend/js/admin.js))**:
+- **Об'єднання та призначення зовнішніх акаунтів адмінами ([`users.py`](backend/app/api/v1/users.py), [`modals-admin.html`](frontend/views/modals-admin.html), `admin.js`)**:
   - Кнопка `🔗` у списку користувачів дозволяє Адміну / Суперадміну прив'язати зовнішній акаунт (Telegram / Google) до існуючого робочого профілю співробітника або призначити об'єкт і роль новому користувачу.
-- **Персональна аналітика активності користувачів ([`users.py`](backend/app/api/v1/users.py), [`modals-admin.html`](frontend/views/modals-admin.html), [`admin.js`](frontend/js/admin.js))**:
+- **Персональна аналітика активності користувачів ([`users.py`](backend/app/api/v1/users.py), [`modals-admin.html`](frontend/views/modals-admin.html), `admin.js`)**:
   - Новий ендпоінт `GET /api/v1/users/{id}/analytics` та модальне вікно `📊` в адмінці: входи/виходи, останні IP-адреси, активні пристрої, KPI по діях (генератор, паливо, ТО/несправності) та фільтрований таймлайн подій без витоку токенів чи секретів.
   - Суворий RBAC: Суперадмін бачить усіх, Адмін — лише співробітників свого об'єкта (без експорту).
 
@@ -205,13 +205,13 @@
   - Банер офлайн-режиму, підказка пігулки у шапці та модалка черги тепер коректно визначають нативний плагін `OfflineSync` і показують **SQLite** у Android-додатку (замість хардкоду `IndexedDB`, який залишено для Web/PWA).
   - Додано нормалізацію ключів офлайн-кешу (`normalizeCacheKey` — відкидає `_t`, `force`, `force_refresh`), завдяки чому запити графіка YASNO (`/facilities/{id}/outage-schedule?_t=...`) та інші віджети миттєво знаходяться в кеші. Розширено перелік кешованих ендпоінтів (`/notifications/feed`, `/measurement/status`, `/measurements`).
   - Для `GET`-запитів у стані `!navigator.onLine` дані повертаються з кешу миттєво без очікування мережевого таймауту; при відсутності кешу сирі браузерні повідомлення (`Failed to fetch` / `NetworkError` / `Load failed`) замінюються на зрозуміле українське повідомлення, а фонові офлайн-`GET` помилки більше не спамлять червоними тостами поверх банера.
-- **Адмін-панель — естетичний вибір ZIP-пакету та виправлення `FormData` ([`admin.html`](frontend/views/admin.html), [`admin.js`](frontend/js/admin.js), [`core.js`](frontend/js/core.js))**:
+- **Адмін-панель — естетичний вибір ZIP-пакету та виправлення `FormData` ([`admin.html`](frontend/views/admin.html), `admin.js`, [`core.js`](frontend/js/core.js))**:
   - Сирий системний `<input type="file">` у блоці **«🔄 Оновлення системи (OTA / ZIP-пакет)»** замінено на стилізовану кнопку `📂 Обрати ZIP-файл`, акуратну плашку з назвою/розміром обраного архіву та кнопку `📦 Встановити з ZIP-файлу`.
   - У `api()` ([`core.js`](frontend/js/core.js)) виправлено передачу `FormData` (не підставляється `Content-Type: application/json`, щоб коректно формувався `multipart/form-data` boundary при завантаженні ZIP).
 
 ## [v6.1.0] — 2026-11-28
 ### 🔄 Автовизначення середовища, Самооновлення Shared Hosting (OTA / ZIP / `update.py`) та Очищений інстал-пакет
-- **Сервіс самооновлення системи ([`system_update_service.py`](backend/app/services/system_update_service.py), [`system.py`](backend/app/api/v1/system.py), [`admin.html`](frontend/views/admin.html), [`admin.js`](frontend/js/admin.js))**:
+- **Сервіс самооновлення системи ([`system_update_service.py`](backend/app/services/system_update_service.py), [`system.py`](backend/app/api/v1/system.py), [`admin.html`](frontend/views/admin.html), `admin.js`)**:
   - Система автоматично визначає середовище розгортання (`shared_hosting` vs `docker`).
   - Для Shared Hosting / Standalone у вкладці `🖥️ Сервер та Інтеграції` додано блок **«🔄 Оновлення системи (OTA / ZIP-пакет)»**: перевірка `/ota/api/server/latest`, встановлення в 1 клік із OTA (із SHA-256) або завантаження ZIP-файлу вручну, автоматичний pre-update бекап `data/`, оновлення лише коду за білим списком (`data/`, `uploads/`, `backups/`, `.env`, `.venv/` недоторканні), автооновлення залежностей при зміні `requirements.txt`, `alembic upgrade head` та підтримка Passenger `tmp/restart.txt`.
   - Для Docker (VPS) блок чесно показує стан `read-only` та команду оновлення `git pull && docker compose up -d --build app`.
@@ -247,7 +247,7 @@
 - **Парсери WOG та OKKO ([`settings_service.py`](backend/app/services/settings_service.py))**:
   - Виявлено, що `wog.ua` блокує запити з IP-адреси VPS-сервера порожньою відповіддю `HTTP 204 No Content`.
   - Додано автоматичне резервне живе джерело **`index.minfin.com.ua/ua/markets/fuel/tm/{wog|okko}/`**, яке коректно працює з дата-центрів (із парсингом актуальних роздрібних цін ДП, А-95, А-95 Mustang/Pulls, ГАЗ) при отриманні `204/403` або помилці основного сайту.
-- **Динамічні черги YASNO ([`yasno_service.py`](backend/app/services/yasno_service.py), [`facilities.py`](backend/app/api/v1/facilities.py), [`modals-admin.html`](frontend/views/modals-admin.html), [`admin.js`](frontend/js/admin.js))**:
+- **Динамічні черги YASNO ([`yasno_service.py`](backend/app/services/yasno_service.py), [`facilities.py`](backend/app/api/v1/facilities.py), [`modals-admin.html`](frontend/views/modals-admin.html), `admin.js`)**:
   - Додано ендпоінт `GET /api/v1/facilities/yasno/options` для автоматичного отримання актуальних регіонів, ОСР та живого списку черг безпосередньо з API YASNO (підтримує нові формати нумерації на кшталт `1.1..18.1` для ДнЕМ, `1.1..6.2` для ЦЕК, `1.1..60.1` для Києва).
   - Виправлено прив'язку `yasno_region_id` до ОСР (`301`/`303` → `3`, `902` Київ → `25`).
   - У модалках створення та редагування об'єкта прибрано жорстко зашитий список черг: черги завантажуються автоматично з API YASNO (із кнопкою `🔄 з YASNO`), а також доступний ручний ввід будь-якої черги (`✏️ Ввести чергу вручну...`).
@@ -336,9 +336,9 @@
 
 ## [v5.8.3] — 2026-11-20
 ### 🔧 Узгодження інтервалу ТО генераторів та індивідуальне редагування регламенту
-- **Редагування інтервалу ТО на рівні генератора ([`generator.py` (схеми)](backend/app/schemas/generator.py), [`generator.py`](backend/app/api/v1/generator.py), [`generator_service.py`](backend/app/services/generator_service.py), [`modals-admin.html`](frontend/views/modals-admin.html), [`admin.js`](frontend/js/admin.js))**:
+- **Редагування інтервалу ТО на рівні генератора ([`generator.py` (схеми)](backend/app/schemas/generator.py), [`generator.py`](backend/app/api/v1/generator.py), [`generator_service.py`](backend/app/services/generator_service.py), [`modals-admin.html`](frontend/views/modals-admin.html), `admin.js`)**:
   - Додано поле `maintenance_interval_hours` (мін. 10 год) у модалку редагування генератора (`#modalQuickEditGenerator`), схему `GeneratorUpdate`/`GeneratorOut` та `PUT /api/v1/generator/{id}` з автоматичним перерахунком `next_due_hours` і статусу ТО.
-- **Усунення захардкодженого `300.0` та прозорість масової синхронізації ([`maintenance_service.py`](backend/app/services/maintenance_service.py), [`admin.js`](frontend/js/admin.js))**:
+- **Усунення захардкодженого `300.0` та прозорість масової синхронізації ([`maintenance_service.py`](backend/app/services/maintenance_service.py), `admin.js`)**:
   - `maintenance_service.py` та форма створення генератора беруть `default_maintenance_interval_hours` із системних налаштувань замість `300.0`.
   - При збереженні розділу «Робочий регламент, ТО та Прогрів» із вимкненою галкою масової синхронізації інтерфейс явно запитує підтвердження застосування змін до існуючих генераторів і повідомляє точну кількість оновлених генераторів.
 - **Мобільний відступ ([`layout.css`](frontend/css/layout.css))**: збільшено нижній безпечний відступ футера для комфортної прокрутки над 3-кнопковою навігацією Android.
@@ -406,7 +406,7 @@
   - На чистій інсталяції без `.env` та користувачів у БД (`user_count == 0`) система не створює обліковий запис зі слабким дефолтним паролем, а відкриває захищений 4-кроковий майстер за адресою `/setup` (з автоматичним редиректом із `/`).
   - Підтримує налаштування організації/домену/часового поясу, вибір `SQLite` або `PostgreSQL` із live-тестом підключення (`POST /api/v1/setup/test-db`), створення `SuperAdmin` та опційний ввід API-ключів (шифруються у БД).
   - Одразу після завершення (`POST /api/v1/setup/complete`) майстер незворотно блокується (`403 Forbidden`), а `DynamicTrustedHostMiddleware` вмикає сувору перевірку доменів.
-- **Міграція існуючого сервера від `.env` та безпечне перемикання БД ([`system.py`](backend/app/api/v1/system.py), [`database.py`](backend/app/database.py), [`init_service.py`](backend/app/services/init_service.py), [`docker-compose.yml`](docker-compose.yml), [`admin.html`](frontend/views/admin.html), [`admin.js`](frontend/js/admin.js), [`test_setup_wizard.py`](backend/tests/test_setup_wizard.py))**:
+- **Міграція існуючого сервера від `.env` та безпечне перемикання БД ([`system.py`](backend/app/api/v1/system.py), [`database.py`](backend/app/database.py), [`init_service.py`](backend/app/services/init_service.py), [`docker-compose.yml`](docker-compose.yml), [`admin.html`](frontend/views/admin.html), `admin.js`, [`test_setup_wizard.py`](backend/tests/test_setup_wizard.py))**:
   - Додано `POST /api/v1/system/server-config/migrate-zero-env` та кнопку в **Інфраструктурі**, яка фіксує всі активні параметри в зашифровану БД і `data/instance.config.json`; `env_file` у Docker Compose зроблено необов'язковим (`required: false`).
   - Додано `get_engine()` для коректного оновлення активного рушія БД після `reinit_database_engine()`.
 
@@ -417,7 +417,7 @@
   - Явні змінні `.env` та середовища завжди зберігають пріоритет над `instance.config.json`, гарантуючи 100% сумісність з існуючими інсталяціями.
 - **Динамічний рушій БД та тестування підключення ([`database.py`](backend/app/database.py))**:
   - Додано `build_async_engine()`, `reinit_database_engine()` (перепідключення пулу SQLite/PostgreSQL без перезапуску інтерпретатора) і `probe_database_connection()` (перевірка DSN з автоматичним приховуванням пароля в помилках).
-- **Docker та інфраструктурна готовність ([`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml), [`system.py`](backend/app/api/v1/system.py), [`admin.js`](frontend/js/admin.js), [`test_bootstrap.py`](backend/tests/test_bootstrap.py))**:
+- **Docker та інфраструктурна готовність ([`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml), [`system.py`](backend/app/api/v1/system.py), `admin.js`, [`test_bootstrap.py`](backend/tests/test_bootstrap.py))**:
   - У Docker додано постійний том `data_storage:/app/data` (права `700` для `appuser`), а у вкладці `🖥️ Сервер та Інтеграції` відображається режим конфігурації (`env` або `instance_config`).
 
 ## [v5.7.22] — 2026-11-16
@@ -429,7 +429,7 @@
   - Посилено редагування аудит-логів і Excel-експортів для `api_key`, `service_account` і `firebase_service_account`.
 - **Динамічні runtime-налаштування без перезапуску ([`weather_service.py`](backend/app/services/weather_service.py), [`alert_service.py`](backend/app/services/alert_service.py), [`fcm_service.py`](backend/app/services/fcm_service.py), [`security.py`](backend/app/core/security.py), [`auth_security_service.py`](backend/app/services/auth_security_service.py), [`auth.py`](backend/app/api/v1/auth.py), [`email_service.py`](backend/app/services/email_service.py), [`main.py`](backend/app/main.py))**:
   - Погода, мапа тривог, Firebase Push (FCM v1), домен (`PRIMARY_DOMAIN`), `ALLOWED_HOSTS`, CORS, JWT TTL та ліміти блокування входу зчитують активні значення з БД з прозорим fallback на `.env`.
-- **Новий пункт адміністрування (тільки `SuperAdmin`) ([`system.py`](backend/app/api/v1/system.py), [`admin.html`](frontend/views/admin.html), [`admin.js`](frontend/js/admin.js), [`auth-nav.js`](frontend/js/auth-nav.js), [`test_server_config.py`](backend/tests/test_server_config.py))**:
+- **Новий пункт адміністрування (тільки `SuperAdmin`) ([`system.py`](backend/app/api/v1/system.py), [`admin.html`](frontend/views/admin.html), `admin.js`, [`auth-nav.js`](frontend/js/auth-nav.js), [`test_server_config.py`](backend/tests/test_server_config.py))**:
   - Додано API `GET/PUT /api/v1/system/server-config` та `POST /api/v1/system/server-config/test-integration` (захищені `get_current_superadmin`, маскування `"********"`), а також вкладку `🖥️ Сервер та Інтеграції` із живим тестуванням API та завантаженням Firebase JSON.
 
 ## [v5.7.21] — 2026-11-16
@@ -485,7 +485,7 @@
   - **🔔 Сповіщення та Пошта** (`notifications`): поруч із Push-правилами винесено картку `#emailReportsAdminCard` (компактна 2-колонкова сітка `.settings-toggle-grid-2` та параметри щотижневого Excel-звіту) і згорнутий спойлер `#spoilerSmtpGateways` («Поштові шлюзи Primary & Fallback SMTP») із живим статусом `#badgeSmtpStatus`.
   - **⚙️ Регламент та Система** (`system`): залишено розгорнуту картку `#regulationSettingsCard` (графік зміни, інтервал ТО, режим 24/7 та налаштування профілактичного прогріву) і згорнутий спойлер `#spoilerOrgPassport` («Паспорт підприємства та Часовий пояс») із бейджем `#badgeOrgPassport`.
   - Додано стилі `.admin-spoiler`, `.admin-spoiler-badge`, `.settings-toggle-grid-2` та `.settings-card-actions` для темної й світлої тем.
-- **Незалежне часткове збереження та RBAC ([`admin.js`](frontend/js/admin.js), [`auth-nav.js`](frontend/js/auth-nav.js), [`core.js`](frontend/js/core.js))**:
+- **Незалежне часткове збереження та RBAC (`admin.js`, [`auth-nav.js`](frontend/js/auth-nav.js), [`core.js`](frontend/js/core.js))**:
   - Замінено загальний `submit`-обробник `#systemSettingsForm` на `saveSystemSection(sectionKey, btnEl)`, що надсилає часткові `PUT /api/v1/system/settings` лише для відповідної секції та оновлює живі бейджі через `updateAdminSpoilerBadges()`.
   - Оновлено `switchAdminSubtab()` для завантаження системних налаштувань на підвкладках `facilities`, `fuel-admin`, `notifications` і `system` (лише за наявності адмін-прав), а `applyRolePermissionsUI()` тепер приховує адмін-картки `#spoilerDefaultChain`, `#fuelTariffsAdminCard`, `#emailReportsAdminCard`, `#spoilerSmtpGateways` від користувачів без `settings:manage`.
 
@@ -494,7 +494,7 @@
 - **Мобільний та десктопний макет блоку дій ([`dashboard.html`](frontend/views/dashboard.html), [`views.css`](frontend/css/views.css))**:
   - Замінено `.btn-action` для кнопок `#btnWarmupStart` та `#btnOpenManualRun` на окремий компактний клас `.btn-hero-sec` у контейнері `#heroSecondaryActions` (`.hero-secondary-actions`).
   - На мобільних екранах (`<= 640px`), коли видимі обидві кнопки, блок автоматично перемикається на рівну 2-колонкову сітку `50% / 50%` в один рядок (`.has-warmup`), усуваючи перекіс «сходинкою».
-- **Умовне відображення та авто-зникнення після прогріву ([`settings_service.py`](backend/app/services/settings_service.py), [`system.py`](backend/app/api/v1/system.py), [`generator.py`](backend/app/schemas/generator.py), [`generator_service.py`](backend/app/services/generator_service.py), [`api/v1/generator.py`](backend/app/api/v1/generator.py), [`operational_guard_service.py`](backend/app/services/operational_guard_service.py), [`dashboard.js`](frontend/js/dashboard.js), [`weather-alerts.js`](frontend/js/weather-alerts.js), [`admin.html`](frontend/views/admin.html), [`admin.js`](frontend/js/admin.js), [`test_operational_safeguards.py`](backend/tests/test_operational_safeguards.py))**:
+- **Умовне відображення та авто-зникнення після прогріву ([`settings_service.py`](backend/app/services/settings_service.py), [`system.py`](backend/app/api/v1/system.py), [`generator.py`](backend/app/schemas/generator.py), [`generator_service.py`](backend/app/services/generator_service.py), [`api/v1/generator.py`](backend/app/api/v1/generator.py), [`operational_guard_service.py`](backend/app/services/operational_guard_service.py), [`dashboard.js`](frontend/js/dashboard.js), [`weather-alerts.js`](frontend/js/weather-alerts.js), [`admin.html`](frontend/views/admin.html), `admin.js`, [`test_operational_safeguards.py`](backend/tests/test_operational_safeguards.py))**:
   - Додано налаштування `warmup_cold_temp_c` (за замовчуванням `-10.0°C`) та `warmup_trigger_mode` (`any` — «Простій або мороз», `idle`, `cold`, `both`) у Блоці 4 Адмін-панелі та системних налаштуваннях.
   - Кнопка `#btnWarmupStart` і банер `#genWarmupDueBanner` з'являються виключно за обраною умовою (простій або мороз ≤ порогу) та автоматично приховуються на 12 годин (`warmup_recently_done`) одразу після виконаного прогріву або робочого циклу.
   - Фонова перевірка `GENERATOR_WARMUP_DUE` враховує погоду об'єкта та обраний режим тригера, а також поважає 12-годинну паузу після запуску.
@@ -505,7 +505,7 @@
   - У функціях `_sumYasnoTodayRemMinutes()` і `_sumYasnoTomorrowMinutes()`, а також у резервному пошуку слота в `updateFuelAssessmentBlock()` додано фільтрацію слотів строго за типами відключень (`Definite` / `Probable`). Раніше враховувалися й зелені інтервали `"NotPlanned"`, що завищувало добовий план до 24–38 год.
   - Поточний час доби для слотів YASNO тепер обчислюється у таймзоні об'єкта/генератора (`Europe/Kyiv` через `Intl.DateTimeFormat`), а не за локальним годинником браузера.
   - Замінено `|| 2.2` у калькуляторі автономності та таймері на `_getNominalConsumption()`, щоб явне нульове значення номінальної витрати не підмінялося на `2,2 л/год`.
-- **Новий функціонал «Профілактичний прогрів» ([`settings_service.py`](backend/app/services/settings_service.py), [`system.py`](backend/app/api/v1/system.py), [`generator.py`](backend/app/api/v1/generator.py), [`generator_service.py`](backend/app/services/generator_service.py), [`operational_guard_service.py`](backend/app/services/operational_guard_service.py), [`notification_service.py`](backend/app/services/notification_service.py), [`dashboard.html`](frontend/views/dashboard.html), [`admin.html`](frontend/views/admin.html), [`admin.js`](frontend/js/admin.js), [`views.css`](frontend/css/views.css), [`test_operational_safeguards.py`](backend/tests/test_operational_safeguards.py))**:
+- **Новий функціонал «Профілактичний прогрів» ([`settings_service.py`](backend/app/services/settings_service.py), [`system.py`](backend/app/api/v1/system.py), [`generator.py`](backend/app/api/v1/generator.py), [`generator_service.py`](backend/app/services/generator_service.py), [`operational_guard_service.py`](backend/app/services/operational_guard_service.py), [`notification_service.py`](backend/app/services/notification_service.py), [`dashboard.html`](frontend/views/dashboard.html), [`admin.html`](frontend/views/admin.html), `admin.js`, [`views.css`](frontend/css/views.css), [`test_operational_safeguards.py`](backend/tests/test_operational_safeguards.py))**:
   - Відстеження днів простою (`days_since_last_run`, `last_run_at`, `warmup_recommended`, `warmup_duration_minutes` у `GeneratorOut`) без зміни структури БД (`ALTER TABLE` не виконувався).
   - Кнопка запуску профілактичного прогріву (`#btnWarmupStart`), банер рекомендації при простої (`#genWarmupDueBanner`), бейдж активного прогріву (`#activeRunWarmupBadge`) та збереження тегу `Профілактичний прогрів` у примітці робочого циклу після зупинки.
   - Налаштування в Адмін-панелі Блок 4 (`warmup_reminder_enabled`, `warmup_idle_days`, `warmup_duration_minutes`) + push-сповіщення `GENERATOR_WARMUP_DONE` (по завершенні заданих хвилин) і `GENERATOR_WARMUP_DUE` (при простої з 7-денним захистом від спаму).
@@ -646,7 +646,7 @@
 - **Клієнтський офлайн-рушій `IndexedDB` ([`frontend/js/offline-queue.js`](frontend/js/offline-queue.js), [`core.js`](frontend/js/core.js), [`auth-nav.js`](frontend/js/auth-nav.js), [`sw.js`](frontend/sw.js))**:
   - Зберігає останній актуальний знімок даних у `read_cache` (зокрема `/auth/me`, об'єкти, генератори, склади, пули каністр, графіки ТО), щоб перезапуск PWA без інтернету не скидав сесію й дозволяв переглядати об'єкт і створювати операції.
   - Постановляє операції запуску/зупинки/ручного журналу, заправки, прийому/відправки/повернення каністр, ТО та несправностей у чергу `mutation_queue` з оптимістичним локальним перерахунком залишків у кеші та автоматичною FIFO-синхронізацією при відновленні зв'язку (`online` / автозапуск).
-- **Індикатор зв'язку та ручне вирішення конфліктів ([`frontend/index.html`](frontend/index.html), [`frontend/styles.css`](frontend/styles.css))**:
+- **Індикатор зв'язку та ручне вирішення конфліктів ([`frontend/index.html`](frontend/index.html), `frontend/styles.css`)**:
   - У шапці додано статус-пігулку `#headerOfflineSyncBadge` та банер `#offlineSyncBanner`; у модалці `#modalOfflineQueue` реалізовано зведені плитки статусу, вирівняні кнопки дій (`.btn-secondary`, `.btn-oq-chip`), перегляд черги, завантаження актуального стану з сервера при конфлікті (`HTTP 400/404/409/422`), вбудоване редагування полів із генерацією нового `idempotency_key` і повторною відправкою, повтор «як є» або видалення застарілого запису (`sd-gen016-v5.5.1`).
 
 ## [v5.4.4] — 2026-11-11
@@ -657,12 +657,12 @@
 - **Системні коригування аудиту для каністр ([`api/v1/adjustments.py`](backend/app/api/v1/adjustments.py), [`canister_service.py`](backend/app/services/canister_service.py), [`frontend/js/audit-reports.js`](frontend/js/audit-reports.js))**:
   - Коригування `FuelStock.current_balance_l` суперадміністратором автоматично розкладає новий залишок на повні каністри (`full_count`) та резерв (`reserve_liters`) з жорстким обмеженням фізичної місткості закріплених каністр і журналюванням операції `POOL_ADJUSTMENT`.
   - Додано сутність `CanisterPool` («Пул каністр») безпосередньо в `POST /api/v1/adjustments` та інтерфейс аудиту (`full_count`, `empty_count`, `away_refill_count`, `reserve_liters`) з автоматичною синхронізацією `FuelStock.current_balance_l`.
-- **Виправлення верстки модальних вікон ([`frontend/styles.css`](frontend/styles.css), [`frontend/index.html`](frontend/index.html), [`frontend/sw.js`](frontend/sw.js))**:
+- **Виправлення верстки модальних вікон (`frontend/styles.css`, [`frontend/index.html`](frontend/index.html), [`frontend/sw.js`](frontend/sw.js))**:
   - Додано `.modal-compact`, вирівнювання `.form-row-2` / `.form-row-3` (`align-items: end`, колапс у 1 колонку на вузьких екранах), фіксований `.modal-header` при прокрутці, стилі `.checkbox-row` та оновлено Service Worker кеш до `sd-gen016-v5.4.4`.
 
 ## [v5.4.3] — 2026-11-11
 ### 📊 Етап 3: Єдиний блок оцінки та запасу палива на Дашборді
-- **Виділений блок «⛽ Оцінка та запас палива» (`#fuelAssessmentPanel`, [`index.html`](frontend/index.html), [`dashboard.js`](frontend/js/dashboard.js), [`styles.css`](frontend/styles.css))**:
+- **Виділений блок «⛽ Оцінка та запас палива» (`#fuelAssessmentPanel`, [`index.html`](frontend/index.html), [`dashboard.js`](frontend/js/dashboard.js), `styles.css`)**:
   - Відображає в одному місці автономність у баку генератора (`~год`), сукупний запас об'єкта (бак + повні каністри + резервна ємність / склад ГСМ) та готовність до поточного/найближчого відключення і сумарного добового навантаження YASNO (залишок сьогодні + завтра).
 - **Усунення дублювання в інших картках ([`dashboard.js`](frontend/js/dashboard.js), [`yasno.js`](frontend/js/yasno.js), [`fuel.js`](frontend/js/fuel.js), [`sw.js`](frontend/sw.js))**:
   - У картці «Бак генератора» залишено лише фактичний рівень і відсоток заповнення (`#cardTankCapSub`) без повтору прогнозних годин;
