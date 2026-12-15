@@ -19,6 +19,7 @@ from backend.app.services.telegram.client import (
     _is_admin_or_super,
     _smart_open_app_url,
     _user_has_permission,
+    report_telegram_error,
     send_telegram_document,
 )
 
@@ -175,4 +176,5 @@ async def _send_signed_pdf_report_to_chat(
             return False, "⚠️ Не вдалося доставити PDF-файл у Telegram. Спробуйте завантажити у веб-інтерфейсі."
         return True, f"✅ Підписаний PDF-звіт <code>{_esc_html(signed.report_uid)}</code> надіслано в чат!"
     except Exception as exc:
+        report_telegram_error(exc, action="pdf_report", user=user, extra={"days": days})
         return False, f"⚠️ Помилка формування PDF: {_esc_html(str(exc))}"

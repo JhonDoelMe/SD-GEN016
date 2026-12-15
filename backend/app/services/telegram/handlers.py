@@ -22,6 +22,7 @@ from backend.app.services.telegram.client import (
     call_telegram_api,
     clear_pending_draft,
     pop_pending_draft,
+    report_telegram_error,
     send_telegram_dm,
     set_pending_draft,
 )
@@ -206,6 +207,12 @@ async def handle_telegram_update(db: AsyncSession, update: Dict[str, Any]) -> Di
                 res_txt = f"⚠️ <b>Не вдалося виконати дію:</b>\n{_esc_html(he.detail)}"
             except Exception as exc:
                 await db.rollback()
+                report_telegram_error(
+                    exc,
+                    action="gen_start" if is_start else "gen_stop",
+                    user=linked_user,
+                    extra={"generator_id": gen.id},
+                )
                 res_txt = f"⚠️ <b>Помилка:</b> {_esc_html(str(exc))}"
             await _edit_or_send(
                 res_txt,

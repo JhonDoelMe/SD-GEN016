@@ -116,6 +116,34 @@ def _resolve_api_caller():
     return telegram_api_call
 
 
+def report_telegram_error(
+    exc: BaseException,
+    *,
+    action: str,
+    tg_id: Optional[int] = None,
+    user: Optional[User] = None,
+    extra: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Передає несподівані помилки Telegram-бота в опціональний TraceBox SDK (без пробросу винятків)."""
+    try:
+        from backend.app.core import tracebox as tracebox_sdk
+
+        user_ctx: Optional[Dict[str, Any]] = None
+        if user is not None:
+            user_ctx = {"id": str(user.id), "username": str(user.login)}
+        elif tg_id is not None:
+            user_ctx = {"id": f"tg:{tg_id}"}
+
+        tracebox_sdk.capture_exception(
+            exc,
+            tags={"component": "telegram-bot", "action": str(action)[:64]},
+            user=user_ctx,
+            extra=extra,
+        )
+    except Exception:
+        pass
+
+
 async def telegram_api_call(
     method: str,
     payload: Optional[Dict[str, Any]] = None,
@@ -135,6 +163,7 @@ async def telegram_api_call(
             return data
     except Exception as exc:
         logger.warning("Telegram API %s error: %s", method, exc)
+        report_telegram_error(exc, action=f"api:{method}", extra={"method": method})
         return {"ok": False, "description": str(exc)}
 
 
@@ -220,6 +249,7 @@ async def send_telegram_document(
             return bool(isinstance(data, dict) and data.get("ok"))
     except Exception as exc:
         logger.warning("Telegram sendDocument error: %s", exc)
+        report_telegram_error(exc, action="api:sendDocument", extra={"filename": filename})
         return False
 
 

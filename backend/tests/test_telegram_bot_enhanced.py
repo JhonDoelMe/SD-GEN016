@@ -292,3 +292,55 @@ async def test_actionable_notification_keyboard_rbac(db_session: AsyncSession):
     kb_start_admin = tgs.build_notification_keyboard("GENERATOR_START", user=sup_full, generator_id=3, facility_id=1)
     flat_start = [b.get("callback_data") for r in kb_start_admin["inline_keyboard"] for b in r if b.get("callback_data")]
     assert "gen_ask_stop:3" in flat_start
+
+
+@pytest.mark.asyncio
+async def test_telegram_errors_forwarded_to_tracebox(
+    client: AsyncClient,
+    superadmin_auth: dict,
+    db_session: AsyncSession,
+    monkeypatch,
+):
+    await _configure_bot(db_session, monkeypatch)
+
+    admin_user = (await db_session.execute(select(User).where(User.login == "superadmin"))).scalars().first()
+    admin_user.telegram_id = 999001
+    await db_session.commit()
+
+    captured = []
+    import backend.app.core.tracebox as tb_sdk
+
+    def fake_capture(exc=None, **kwargs):
+        captured.append((exc, kwargs))
+        return "evt-test-1"
+
+    monkeypatch.setattr(tb_sdk, "capture_exception", fake_capture)
+
+    # 1. Unexpected exception inside PDF generation is reported with action="pdf_report"
+    import backend.app.services.telegram.reports as tg_reports
+
+    async def boom_pdf(*args, **kwargs):
+        raise RuntimeError("Synthetic PDF crash for TraceBox test")
+
+    monkeypatch.setattr(tg_reports, "generate_signed_pdf_report", boom_pdf)
+    await _send_cb(client, 999001, "rep_pdf:7")
+
+    assert len(captured) == 1
+    assert isinstance(captured[0][0], RuntimeError)
+    assert captured[0][1]["tags"] == {"component": "telegram-bot", "action": "pdf_report"}
+    assert captured[0][1]["user"]["username"] == "superadmin"
+
+    # 2. Unhandled exception in top-level webhook returns HTTP 200 ok=True AND forwards to TraceBox
+    import backend.app.api.v1.telegram as tg_router
+
+    async def boom_webhook(*args, **kwargs):
+        raise ValueError("Synthetic unhandled webhook crash")
+
+    monkeypatch.setattr(tg_router, "handle_telegram_update", boom_webhook)
+    await _send_cb(client, 999001, "gen_status")
+
+    assert len(captured) == 2
+    assert isinstance(captured[1][0], ValueError)
+    assert captured[1][1]["tags"] == {"component": "telegram-bot", "action": "webhook"}
+    assert captured[1][1]["extra"] == {"update_type": "callback_query", "callback_action": "gen_status"}
+    assert captured[1][1]["user"] == {"id": "tg:999001"}

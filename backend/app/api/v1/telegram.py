@@ -30,6 +30,22 @@ async def telegram_webhook(
         return {"ok": True}
     try:
         return await handle_telegram_update(db, update)
-    except Exception:
+    except Exception as exc:
         logger.exception("Unhandled error while processing Telegram webhook update")
+        from backend.app.services.telegram.client import report_telegram_error
+
+        update_type = "callback_query" if "callback_query" in (update or {}) else (
+            "message" if "message" in (update or {}) else "unknown"
+        )
+        cb_obj = (update or {}).get("callback_query") or {}
+        msg_obj = (update or {}).get("message") or {}
+        from_obj = cb_obj.get("from") or msg_obj.get("from") or {}
+        tg_uid = from_obj.get("id")
+        cb_action = str(cb_obj.get("data") or "").split(":", 1)[0][:48] if cb_obj else None
+        report_telegram_error(
+            exc,
+            action="webhook",
+            tg_id=int(tg_uid) if isinstance(tg_uid, int) else None,
+            extra={"update_type": update_type, "callback_action": cb_action},
+        )
         return {"ok": True}

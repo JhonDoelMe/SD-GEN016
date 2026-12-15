@@ -31,6 +31,7 @@ from backend.app.services.telegram.client import (
     _is_admin_or_super,
     _smart_open_app_url,
     _user_has_permission,
+    report_telegram_error,
     set_pending_draft,
 )
 
@@ -233,6 +234,7 @@ async def _execute_refuel(
         txt = f"⚠️ <b>Не вдалося заправити бак:</b>\n{_esc_html(he.detail)}"
     except Exception as exc:
         await db.rollback()
+        report_telegram_error(exc, action="refuel", user=user, extra={"generator_id": gen.id, "liters": liters})
         txt = f"⚠️ <b>Помилка заправки:</b> {_esc_html(str(exc))}"
 
     kb = {
@@ -390,6 +392,7 @@ async def _execute_fault_resolve(
         txt = f"⚠️ Помилка закриття: {_esc_html(he.detail)}"
     except Exception as exc:
         await db.rollback()
+        report_telegram_error(exc, action="fault_resolve", user=user, extra={"fault_id": fault.id})
         txt = f"⚠️ Помилка: {_esc_html(str(exc))}"
 
     return txt, {
