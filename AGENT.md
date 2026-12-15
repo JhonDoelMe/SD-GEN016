@@ -1,4 +1,4 @@
-# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v6.6.4)
+# AGENT.md - Інструкція та Архітектура для ШІ-Агентів (SD-GEN016 v6.6.5)
 
 ## 1. Загальний опис проєкту
 **SD-GEN016** — це спеціалізований експлуатаційний веб-додаток (Service Desk / Fleet Management) для оперативного обліку роботи бензинових та дизельних генераторів на об'єктах інфраструктури (АЗС, склади, офіси, медичні пункти, резиденції тощо).
@@ -134,6 +134,10 @@
     - `admin.js` (3 095 рядків) розділено на `admin-users.js`, `admin-facilities.js`, `admin-settings.js`, `admin-server.js` (з адресним лінивим підвантаженням у `view-loader.js` та кешуванням у `sw.js`).
     - `report_service.py` (2 521 рядок) розділено на `report_service.py`, `audit_format_service.py` та `excel_report_service.py` зі 100% зворотно сумісними ре-експортами.
     - `generator_service.py` (2 564 рядки) розділено на `generator_service.py`, `generator_crud_service.py` та `generator_runs_service.py` зі 100% зворотно сумісними ре-експортами.
+28. **Опціональна інтеграція TraceBox та Zero-`.env` налаштування (`v6.6.5`, `versionCode: 63`):**
+    - Вбудовано автономні мікро-SDK без залежностей: [`backend/app/core/tracebox.py`](backend/app/core/tracebox.py) (фоновий ASGI-перехоплювач винятків, `sync_tracebox_runtime()`) та [`frontend/js/tracebox.js`](frontend/js/tracebox.js) (перехоплення `error` / `unhandledrejection`, ініціалізація через публічний `GET /api/tracebox-config` лише з `browser`-ключем).
+    - Параметри `tracebox_url`, `tracebox_api_key` та `tracebox_browser_api_key` зберігаються в `system_settings` із шифруванням ключів `Fernet enc:v1:` (`settings_service.py`, `system.py`), керуються в **Адміністрування → 🖥️ Сервер та Інтеграції** (`admin.html`, `admin-server.js`) із живою перевіркою з'єднання (`provider: "tracebox"`), а домен TraceBox динамічно додається до `Content-Security-Policy: connect-src` (`main.py`).
+    - У `docker/nginx.conf` додано окремий HTTPS vhost для автономного сервісу TraceBox (`fix.sdgen.pp.ua` → `tracebox_server`); інтеграцію покрито тестами у [`backend/tests/test_tracebox_integration.py`](backend/tests/test_tracebox_integration.py).
 
 ---
 
@@ -141,7 +145,7 @@
 - **Бекенд:** Python 3.11+ / 3.14+, FastAPI, SQLAlchemy 2.0 (asyncio), SQLite (`aiosqlite`) / PostgreSQL (`asyncpg`), Alembic, OpenPyXL, fpdf2, pyHanko (PAdES X.509), segno (QR), Pillow (аватари `.webp` + фото чеків), cryptography (`Fernet`), Pydantic v2, PyJWT, bcrypt, pywebpush, firebase-admin (FCM HTTP v1), httpx, BeautifulSoup4 (WOG та OKKO парсери).
 - **Фронтенд:** Vanilla JavaScript (ES6+ модульна архітектура), HTML5 (`frontend/views/` парціали), CSS3 (`frontend/css/`, Flexbox/Grid, Safe Area Insets), Canvas (`receipt-scanner.js`), IndexedDB (`offline-queue.js`), Service Worker PWA (`sw.js`).
 - **Мобільний клієнт та OTA:** Capacitor Android APK (`android/`, Android 15–17 Edge-to-Edge + Predictive Back) + окремий FastAPI сервіс оновлень (`ota-server/`).
-- **Тестування:** `pytest`, `pytest-asyncio`, `httpx` (набір із **276** тестів у `backend/tests/` та `ota-server/tests/`).
+- **Тестування:** `pytest`, `pytest-asyncio`, `httpx` (набір із **278** тестів у `backend/tests/` та `ota-server/tests/`).
 
 ---
 

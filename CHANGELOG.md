@@ -5,6 +5,20 @@
 
 ---
 
+## [v6.6.5] — 2026-12-15
+### 🐞 Опціональна інтеграція TraceBox (Збір помилок бекенду та фронтенду, Zero-`.env`)
+- **Керування через Адмін-панель без `.env` ([`backend/app/api/v1/system.py`](backend/app/api/v1/system.py), [`backend/app/services/settings_service.py`](backend/app/services/settings_service.py), [`frontend/views/admin.html`](frontend/views/admin.html), [`frontend/js/admin-server.js`](frontend/js/admin-server.js))**:
+  - Додано налаштування `tracebox_url`, `tracebox_api_key` та `tracebox_browser_api_key` у таблиці `system_settings` із симетричним шифруванням API-ключів (`Fernet enc:v1:`) і маскуванням на виході (`"********"`).
+  - У розділі **Адміністрування → 🖥️ Сервер та Інтеграції** додано картку **«🐞 TraceBox (Збір помилок бекенду та фронтенду)»** зі статусом підключення, окремим збереженням/очищенням ключів та кнопкою живої перевірки з'єднання (`POST /api/v1/system/server-config/test-integration`, `provider: "tracebox"`).
+  - Збереження параметрів миттєво оновлює активний бекенд-SDK (`sync_tracebox_runtime()`) без перезапуску сервера; змінні `.env` (`TRACEBOX_URL`, `TRACEBOX_API_KEY`, `TRACEBOX_BROWSER_API_KEY`) підтримуються лише як опціональний fallback.
+- **Мікро-SDK бекенду та браузера (0 залежностей, [`backend/app/core/tracebox.py`](backend/app/core/tracebox.py), [`frontend/js/tracebox.js`](frontend/js/tracebox.js), [`backend/app/main.py`](backend/app/main.py))**:
+  - На бекенді підключено неблокуючий ASGI-перехоплювач необроблених винятків (`tracebox_sdk.install_fastapi(app)`) із санітизацією секретів.
+  - На фронтенді (Web / PWA / Android APK) реалізовано публічний ендпоінт `GET /api/tracebox-config` (ніколи не розкриває серверний ключ), клієнтський SDK `frontend/js/tracebox.js` (перехоплення `error` / `unhandledrejection` + breadcrumbs) і динамічне додавання домену TraceBox до директиви CSP `connect-src`.
+- **Інфраструктура, реліз та тести ([`docker/nginx.conf`](docker/nginx.conf), [`backend/tests/test_tracebox_integration.py`](backend/tests/test_tracebox_integration.py))**:
+  - Додано Nginx reverse proxy vhost для автономного сервісу TraceBox (`fix.sdgen.pp.ua` → `tracebox_server`).
+  - Оновлено версію системи та кеш-бастинг до **`v6.6.5` (`versionCode: 63`, `web_build: 63`)** у `version.json`, `package.json`, `android/app/build.gradle`, `frontend/index.html`, `frontend/sw.js`, `frontend/js/view-loader.js`.
+  - Виправлено змінну таймера `start_t` у тестовому ендпоінті інтеграції TraceBox та додано інтеграційні тести (`test_tracebox_integration.py`).
+
 ## [v6.6.4] — 2026-12-11
 ### 🧱 Модульний рефакторинг ключових підсистем (понад 8 100 рядків → 10 компактних модулів)
 - **Фронтенд адміністрування ([`view-loader.js`](frontend/js/view-loader.js), [`sw.js`](frontend/sw.js))**:

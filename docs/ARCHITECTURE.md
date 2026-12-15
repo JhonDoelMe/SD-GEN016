@@ -1,7 +1,7 @@
 # Архітектура системи: Service Desk Генератора (SD-GEN016)
 
-**Версія архітектури:** 6.6.4 (PDF Electronic Seal PAdES + `/verify`, Weekly PDF Digest, Android 17 Edge-to-Edge & FCM `HIGH`, Client-Side Receipt Auto-Scanner, Modular Split `admin-*` / `excel_report` / `audit_format` / `generator_crud` / `generator_runs`, Migrations `001–019`, Web-OTA & Zero-`.env` CMS Bootstrap)  
-**Дата оновлення:** 8 грудня 2026 року  
+**Версія архітектури:** 6.6.5 (Optional TraceBox Observability & Zero-`.env` Config, PDF Electronic Seal PAdES + `/verify`, Weekly PDF Digest, Android 17 Edge-to-Edge & FCM `HIGH`, Client-Side Receipt Auto-Scanner, Modular Split `admin-*` / `excel_report` / `audit_format` / `generator_crud` / `generator_runs`, Migrations `001–019`, Web-OTA & Zero-`.env` CMS Bootstrap)  
+**Дата оновлення:** 15 грудня 2026 року  
 **Розробник комплексу:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 
 ---
@@ -116,9 +116,11 @@
 14. **IdempotencyRecord (`idempotency_records`)**: реєстр ідемпотентних записів для безпечної офлайн-синхронізації без дублювання (міграція `012`).
 15. **FuelMeasurement (`fuel_measurements`)**: життєвий цикл вимірювання витрат палива «від повного до повного» та комісійних інвентаризацій (міграція `013`).
 16. **AuditLog (`audit_logs`)**, **SystemAdjustment (`system_adjustments`)**, **PasswordResetToken (`password_resets`)**, **RevokedToken (`revoked_tokens`)**, **AuthAttempt (`auth_attempts`)**: незмінні реєстри українізованого аудиту, коригувань, відновлення паролів та персистентної безпеки (`010`).
-17. **Міграції Alembic (`001`–`018`)**: включаючи `010_security_persistence`, `011_canister_pools`, `012_offline_idempotency`, `013_fuel_measurements`, `014_user_avatar`, `015_user_quiet_mode`, `016_fuel_receipt_photo`, `017_telegram_auth` та `018_telegram_notifications`.
+17. **Міграції Alembic (`001`–`019`)**: включаючи `010_security_persistence`, `011_canister_pools`, `012_offline_idempotency`, `013_fuel_measurements`, `014_user_avatar`, `015_user_quiet_mode`, `016_fuel_receipt_photo`, `017_telegram_auth`, `018_telegram_notifications` та `019_issued_reports`.
 
-## 4. Фонові служби, інтеграції та оптимізації продуктивності (`v6.0.0`–`v6.6.4`)
+## 4. Фонові служби, інтеграції та оптимізації продуктивності (`v6.0.0`–`v6.6.5`)
+
+- **Опціональна обсервабільність через TraceBox (`v6.6.5`):** розв'язана інтеграція з автономним self-hosted багтрекером **TraceBox** (`backend/app/core/tracebox.py` ASGI-перехоплювач + `frontend/js/tracebox.js` браузерний SDK + `GET /api/tracebox-config`). URL та API-ключі (`tracebox_url`, `tracebox_api_key`, `tracebox_browser_api_key`) зберігаються в зашифрованій таблиці `system_settings` (`Fernet enc:v1:`) без прив'язки до `.env`, синхронізуються на льоту через `sync_tracebox_runtime()`, автоматично додають origin TraceBox до заголовка `Content-Security-Policy: connect-src`, а `docker/nginx.conf` містить окремий vhost для автономного сервісу `fix.sdgen.pp.ua`.
 
 - **Криптографічна електронна печатка PDF (`v6.6.0`):** `pdf_signing_service.py` (автогенерований RSA-2048 X.509 сертифікат у `system_settings` через `Fernet enc:v1:`, підпис PAdES-B-B `DocMDP NO_CHANGES` через `pyHanko`, QR-коди `segno`, реєстр `issued_reports` у міграції `019_issued_reports.py`, публічний портал `/verify`).
 - **Клієнтський автосканер чеків (`v6.6.2`–`v6.6.3`):** `frontend/js/receipt-scanner.js` (порядкове/поколонкове віднімання фону по краях + Otsu + проєкційне кадрування + вирівнювання тіней + 3×3 Unsharp Mask + WebP/JPEG).

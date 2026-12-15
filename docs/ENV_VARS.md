@@ -1,10 +1,10 @@
 # Змінні середовища та Конфігурація (Environment Variables & Zero-`.env`)
 
-**Версія документа:** 6.6.4 (Zero-`.env` CMS Bootstrap, Encrypted DB Settings `Fernet enc:v1:`, Telegram/Google OAuth & Demo Mode Flags)  
-**Дата набрання чинності:** 8 грудня 2026 року
+**Версія документа:** 6.6.5 (Zero-`.env` CMS Bootstrap, Encrypted DB Settings `Fernet enc:v1:`, Optional TraceBox Observability, Telegram/Google OAuth & Demo Mode Flags)  
+**Дата набрання чинності:** 15 грудня 2026 року
 
-Конфігурація системи **SD-GEN016 v6.6.4** побудована за трирівневою CMS-моделлю без обов'язкової залежності від ручного редагування `.env`:
-1. **Рівень 1 — Зашифрована база даних (`system_settings`):** домен (`PRIMARY_DOMAIN`), `ALLOWED_HOSTS`, `CORS_ORIGINS`, JWT TTL, ліміти входу, API-ключі інтеграцій (`OpenWeatherMap`, `alerts.in.ua`, `UkraineAlarm`), JSON сервісного акаунту Firebase та бізнес-регламенти. Секретні поля шифруються симетрично (`Fernet enc:v1:`) і керуються через вкладку **«Адміністрування → 🖥️ Сервер та Інтеграції»** (`SuperAdmin Only`).
+Конфігурація системи **SD-GEN016 v6.6.5** побудована за трирівневою CMS-моделлю без обов'язкової залежності від ручного редагування `.env`:
+1. **Рівень 1 — Зашифрована база даних (`system_settings`):** домен (`PRIMARY_DOMAIN`), `ALLOWED_HOSTS`, `CORS_ORIGINS`, JWT TTL, ліміти входу, API-ключі інтеграцій (`OpenWeatherMap`, `alerts.in.ua`, `UkraineAlarm`, `Telegram`, `Google OAuth`, `TraceBox`), JSON сервісного акаунту Firebase та бізнес-регламенти. Секретні поля шифруються симетрично (`Fernet enc:v1:`) і керуються через вкладку **«Адміністрування → 🖥️ Сервер та Інтеграції»** (`SuperAdmin Only`).
 2. **Рівень 2 — Bootstrap-конфігурація (`data/instance.config.json`, `0o600`):** автогенерований криптографічний `app_secret_key`, рядок `database_url`, `app_env` та прапорець `setup_completed`, створений під час проходження **Web Setup Wizard (`/setup`)** або міграції через панель адміністратора.
 3. **Рівень 3 — Змінні середовища / `.env` (Опційний резерв або Docker Compose):** використовуються як fallback (якщо параметр ще не заданий у БД), або як мінімальний набір інфраструктурних змінних для Docker Compose (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `PRIMARY_DOMAIN` для Nginx). При чистій інсталяції без Docker файл `.env` не потрібен узагалі.
 
@@ -42,6 +42,9 @@
 | `UKRAINE_ALARM_CACHE_SECONDS` | Період глобального кешування запитів до `api.ukrainealarm.com` | `60` | Не менше `60` секунд згідно з лімітом API UkraineAlarm |
 | `FIREBASE_SERVICE_ACCOUNT_PATH` | Шлях до JSON-ключа сервісного акаунта Firebase (FCM HTTP v1) | `/app/firebase/firebase-service-account.json` | Змонтований read-only файл `./docker/firebase/firebase-service-account.json` |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Альтернативний спосіб передачі Firebase Service Account у вигляді JSON-рядка | `""` (порожній) | Використовувати у хмарних оточеннях без файлового монтування |
+| `TRACEBOX_URL` | Опціональний fallback URL зовнішнього сервера TraceBox для збору помилок | `""` (порожній) | Рекомендовано задавати в Адмін-панелі (БД), а не у `.env` |
+| `TRACEBOX_API_KEY` | Опціональний fallback серверний API-ключ TraceBox (`key_type: server`) | `""` (порожній) | Рекомендовано зберігати зашифрованим у БД через Адмін-панель |
+| `TRACEBOX_BROWSER_API_KEY` | Опціональний fallback браузерний API-ключ TraceBox (`key_type: browser`) | `""` (порожній) | Рекомендовано зберігати зашифрованим у БД через Адмін-панель |
 
 > [!IMPORTANT]
 > **Незмінність пароля SuperAdmin при рестартах**:
@@ -76,6 +79,7 @@
 - **`google_client_id`, `google_client_secret` (Fernet `enc:v1:`), `google_auth_enabled`**: Параметри Google OAuth 2.0 / OIDC (з PKCE S256) для входу на Web, PWA та Android APK.
 - **`allow_external_self_registration`**: Глобальний тумблер безпеки (`True/False`) — дозволяє або повністю блокує самореєстрацію нових користувачів через Telegram / Google (залишаючи вхід лише вже прив'язаним співробітникам).
 - **`allow_demo_mode_for_pending`**: Прапорець (`True/False`, за замовчуванням `True`) — дозволяє новим користувачам у статусі очікування прив'язки (`pending viewer`) запускати ізольований інтерактивний Демо-режим у пам'яті браузера без записів у БД.
+- **`tracebox_url`, `tracebox_api_key` (Fernet `enc:v1:`), `tracebox_browser_api_key` (Fernet `enc:v1:`)** *(v6.6.5)*: Опціональна інтеграція з автономним сервісом відстеження помилок **TraceBox**. Усі параметри керуються через **«Адміністрування → 🖥️ Сервер та Інтеграції»** без `.env` та застосовуються миттєво без перезапуску сервера.
 
 ---
 

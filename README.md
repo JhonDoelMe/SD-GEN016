@@ -4,14 +4,14 @@
 
 # SERVICE DESK ДЛЯ ЕКСПЛУАТАЦІЇ БЕНЗИНОВИХ ТА ДИЗЕЛЬНИХ ГЕНЕРАТОРІВ (SD-GEN016)
 
-[![Release](https://img.shields.io/badge/Release-v6.6.4-blue.svg)](https://github.com/JhonDoelMe/SD-GEN016/releases)
+[![Release](https://img.shields.io/badge/Release-v6.6.5-blue.svg)](https://github.com/JhonDoelMe/SD-GEN016/releases)
 [![Python](https://img.shields.io/badge/Python-3.14-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
 [![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0+-red.svg)](https://www.sqlalchemy.org/)
-[![Tests](https://img.shields.io/badge/Tests-276%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-278%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
 [![Auth](https://img.shields.io/badge/Auth-Telegram%20Bot%20%2B%20Google%20OAuth%202.0%20PKCE-229ED9.svg)]()
 [![Email](https://img.shields.io/badge/Email-PDF%20PAdES%20Digest%20%2B%20SMTP%20Failover-blue.svg)]()
-[![PWA](https://img.shields.io/badge/PWA-v6.6.4%20(Offline%20IndexedDB)-purple.svg)]()
+[![PWA](https://img.shields.io/badge/PWA-v6.6.5%20(Offline%20IndexedDB)-purple.svg)]()
 [![Android APK](https://img.shields.io/badge/Android%20APK-WorkManager%20%2B%20SQLite%20%2B%20Web--OTA%20%2B%20FCM-3DDC84.svg)]()
 [![Config](https://img.shields.io/badge/Setup-Zero--.env%20CMS%20Wizard%20%2B%20Fernet%20DB-orange.svg)]()
 [![Web Push](https://img.shields.io/badge/Push-VAPID%20Web%20%2B%20FCM%20v1-blue.svg)]()
@@ -283,7 +283,7 @@ uvicorn backend.app.main:app --reload --port 8000
 
 ## 🧪 Тестування
 
-Для запуску повного набору тестів бекенду та OTA-сервісу (`273` автотести):
+Для запуску повного набору тестів бекенду та OTA-сервісу (`278` автотестів):
 
 ```bash
 python -m pytest backend/tests ota-server/tests -q
@@ -295,7 +295,7 @@ python -m pytest backend/tests ota-server/tests -q
 
 Повний комплект документації доступний у директорії [`docs/`](docs/) та історії релізів ([`CHANGELOG.md`](CHANGELOG.md)):
 - 📘 **[`docs/USER_AND_ADMIN_MANUAL.md`](docs/USER_AND_ADMIN_MANUAL.md) — Повний посібник із початкового налаштування системи та щоденного користування (для адміністраторів та операторів)**;
-- [`CHANGELOG.md`](CHANGELOG.md) — Повна історія релізів проєкту до **`v6.6.4`** (модульний рефакторинг `admin-*` / `report` / `generator`, вбудований автосканер чеків `ReceiptScanner`, адаптація під Android 17 Edge-to-Edge + FCM `HIGH`, криптографічна електронна печатка PAdES + QR-портал `/verify`, щотижневий Email-звіт у PDF за замовчуванням, коригування часу змін, новий векторний логотип `SD`, Telegram-бот `@sdgen_bot`, Google OAuth 2.0 PKCE `S256`, Демо-режим, Web-OTA та Zero-`.env`);
+- [`CHANGELOG.md`](CHANGELOG.md) — Повна історія релізів проєкту до **`v6.6.5`** (опціональна інтеграція TraceBox із Zero-`.env` зашифрованими налаштуваннями в Адмін-панелі, модульний рефакторинг `admin-*` / `report` / `generator`, вбудований автосканер чеків `ReceiptScanner`, адаптація під Android 17 Edge-to-Edge + FCM `HIGH`, криптографічна електронна печатка PAdES + QR-портал `/verify`, щотижневий Email-звіт у PDF за замовчуванням, коригування часу змін, новий векторний логотип `SD`, Telegram-бот `@sdgen_bot`, Google OAuth 2.0 PKCE `S256`, Демо-режим, Web-OTA та Zero-`.env`);
 - [`RELEASE_NOTES_v6.5.0.md`](RELEASE_NOTES_v6.5.0.md) — **Глобальний реліз v6.5.0: новий плоский векторний логотип (`SD`), фікс автотеми та аватарів в Android APK, «ℹ️ Про додаток», розрахунок палива YASNO у межах робочого графіка, 100% українізація аналітики та UI-поліровка**;
 - [`RELEASE_NOTES_v6.4.5.md`](RELEASE_NOTES_v6.4.5.md) — **Консолідований реліз v6.1.0–v6.4.5: чистий 2-плитковий Dashboard (`< 2 год` / `< 10 год`), ізольований Демо-режим, функціональний Telegram-бот (`📲 Скачати APK` + `/api/v1/auth/open-app`), Google OAuth 2.0 PKCE, Тихий режим, безключова погода, фото чеків та оновлення політик**;
 - [`RELEASE_NOTES_v6.0.0.md`](RELEASE_NOTES_v6.0.0.md) — **Реліз v6.0.0: чесні рівні повітряних тривог, експорт звіту в PDF (A4 Landscape), спрощена зупинка при дефіциті пального, динамічні черги YASNO та живий резерв цін WOG/OKKO**;
@@ -303,8 +303,8 @@ python -m pytest backend/tests ota-server/tests -q
 - [`RELEASE_NOTES_v5.7.8.md`](RELEASE_NOTES_v5.7.8.md) — **Реліз v5.7.5–v5.7.8: навігація кнопкою «Назад» на Android, виправлення OTA-ініціалізації й допуску повної заправки 60 л (`0.050 л`), SystemBars IME, фірмові іконки Android та посилення production-безпеки**;
 - [`RELEASE_NOTES_v5.7.4.md`](RELEASE_NOTES_v5.7.4.md) — **Консолідований реліз v5.5.0–v5.7.4: Offline IndexedDB черга, Режим вимірювання витрат, Модульний Service Desk UI, Профілі/Аватари, Android APK/OTA/FCM Push, Центр сповіщень (🔔) та Фірмові Email + 1-click відписка**;
 - [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) — Повний довідник усіх ендпоінтів REST API (включно з Telegram Bot, Google OAuth 2.0 PKCE, `/auth/open-app`, `/auth/return-app`, User Analytics, Quiet Mode, Receipt Photos, Measurement, Offline Idempotency, FCM та OTA);
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Архітектура, модульний фронтенд (`views/` + `js/` + `css/` + `demo-mode.js`), Telegram-бот, Google OAuth, Capacitor APK, OTA-сервер та БД (`001–018`);
-- [`docs/BACKUP_AND_RESTORE.md`](docs/BACKUP_AND_RESTORE.md) — Регламент резервного копіювання (`001–018` міграцій, фото чеків, аватарів, зашифрованих ключів) та захист від атак на архіви;
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Архітектура, модульний фронтенд (`views/` + `js/` + `css/` + `demo-mode.js`), опціональна обсервабільність TraceBox, Telegram-бот, Google OAuth, Capacitor APK, OTA-сервер та БД (`001–019`);
+- [`docs/BACKUP_AND_RESTORE.md`](docs/BACKUP_AND_RESTORE.md) — Регламент резервного копіювання (`001–019` міграцій, фото чеків, аватарів, зашифрованих ключів) та захист від атак на архіви;
 - [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md) — Бізнес-правила, лічильники, пороги `< 2 год` / `< 10 год`, Демо-режим (Zero-Trust), заміри «від повного до повного», ТО та інваріанти;
 - [`docs/CANISTER_FUEL_ARCHITECTURE.md`](docs/CANISTER_FUEL_ARCHITECTURE.md) — Архітектурна специфікація обліку пулів каністр і резерву;
 - [`docs/DATA_GOVERNANCE_AND_AUDIT.md`](docs/DATA_GOVERNANCE_AND_AUDIT.md) — Управління даними, інвентаризації, українізований незмінний аудит, персональна аналітика та офлайн-ідемпотентність;

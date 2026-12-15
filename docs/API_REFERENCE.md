@@ -1,7 +1,7 @@
 # Документація REST API (/api/v1 та /ota/)
 
-**Версія API:** 6.6.4 (PDF Electronic Seal PAdES + QR Verify Portal `/verify`, Weekly Email PDF Digest Format Selector, Android 17 FCM `HIGH` & Edge-to-Edge, Smart Receipt Scanner, Modular Refactoring, Off-Hours Run Time Editing 48h, CORS `PATCH`, Google OAuth 2.0 PKCE S256 & Telegram Bot)  
-**Дата набрання чинності:** 8 грудня 2026 року  
+**Версія API:** 6.6.5 (Optional TraceBox Error Tracking & Zero-`.env` Encrypted Admin Config, PDF Electronic Seal PAdES + QR Verify Portal `/verify`, Weekly Email PDF Digest Format Selector, Android 17 FCM `HIGH` & Edge-to-Edge, Smart Receipt Scanner, Modular Refactoring, Off-Hours Run Time Editing 48h, CORS `PATCH`, Google OAuth 2.0 PKCE S256 & Telegram Bot)  
+**Дата набрання чинності:** 15 грудня 2026 року  
 
 Усі маршрути API згруповані за доменними модулями та захищені за допомогою JWT Bearer токенів або HTTP-only Cookie.
 Інтерактивна документація OpenAPI/Swagger доступна за адресою: `http://localhost:8000/docs` (або `http://localhost:8000/redoc`) у режимах розробки/тестування; у бойовому оточенні (`APP_ENV=production`) `/docs`, `/redoc` та `/openapi.json` вимкнені з міркувань безпеки (`v5.7.5`).
@@ -709,13 +709,14 @@
 
 ---
 
-## 17. Налаштування сервера та інтеграцій (`/api/v1/system/server-config`, SuperAdmin Only, v5.7.22–v5.7.24)
+## 17. Налаштування сервера та інтеграцій (`/api/v1/system/server-config`, SuperAdmin Only, v5.7.22–v6.6.5)
 
 Усі маршрути доступні **виключно Головному адміністратору (`get_current_superadmin`)**; секрети шифруються `Fernet enc:v1:` у БД і маскуються як `"********"` на виході:
-- **`GET /api/v1/system/server-config`**: Отримання активних параметрів домену (`primary_domain`, `allowed_hosts`, `cors_origins`), безпеки (`access_token_expire_minutes`, `login_max_attempts`, `login_lockout_seconds`), замаскованих API-ключів (`openweather_api_key`, `alerts_in_ua_token`, `ukraine_alarm_api_key`), статусу Firebase Service Account, джерел (`db` / `env` / `file` / `default`) і read-only стану інфраструктури (`bootstrap_mode`, `database_dialect`, `env_file_present`).
-- **`PUT /api/v1/system/server-config`**: Оновлення параметрів на льоту (`DynamicTrustedHostMiddleware`, `DynamicCORSMiddleware`, погода, тривоги, FCM), завантаження/валідація Firebase Service Account JSON і явне очищення ключів (`clear_keys`).
-- **`POST /api/v1/system/server-config/test-integration`**: Перевірка з'єднання для `openweather`, `alerts_in_ua`, `ukraine_alarm` або OAuth2-авторизації `firebase`.
+- **`GET /api/v1/system/server-config`**: Отримання активних параметрів домену (`primary_domain`, `allowed_hosts`, `cors_origins`), безпеки (`access_token_expire_minutes`, `login_max_attempts`, `login_lockout_seconds`), замаскованих API-ключів (`openweather_api_key`, `alerts_in_ua_token`, `ukraine_alarm_api_key`, `telegram_bot_token`, `google_client_secret`, `tracebox_api_key`, `tracebox_browser_api_key`), URL TraceBox (`tracebox_url`, прапорець `tracebox_configured`), статусу Firebase Service Account, джерел (`db` / `env` / `file` / `default`) і read-only стану інфраструктури (`bootstrap_mode`, `database_dialect`, `env_file_present`).
+- **`PUT /api/v1/system/server-config`**: Оновлення параметрів на льоту (`DynamicTrustedHostMiddleware`, `DynamicCORSMiddleware`, погода, тривоги, FCM, Telegram, Google OAuth, **TraceBox** із миттєвим викликом `sync_tracebox_runtime()`), завантаження/валідація Firebase Service Account JSON і явне очищення ключів (`clear_keys`).
+- **`POST /api/v1/system/server-config/test-integration`**: Перевірка з'єднання для `openweather`, `open_meteo`, `met_no`, `weather_auto`, `alerts_in_ua`, `ukraine_alarm`, `firebase`, `telegram`, `google` або **`tracebox`** (`/health/live` + вимірювання затримки).
 - **`POST /api/v1/system/server-config/migrate-zero-env`**: Перенесення bootstrap-параметрів і залишкових `.env` ключів у `data/instance.config.json` та зашифровану БД.
+- **`GET /api/tracebox-config`** *(публічний, `v6.6.5`)*: Повертає безпечну клієнтську конфігурацію для браузерного SDK (`enabled`, `url`, `api_key` — **виключно** `browser`-ключ, `environment`, `release`) або `{ "enabled": false }`. Серверний `tracebox_api_key` ніколи не розкривається.
 
 ---
 
