@@ -8,7 +8,7 @@
 [![Python](https://img.shields.io/badge/Python-3.14-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
 [![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0+-red.svg)](https://www.sqlalchemy.org/)
-[![Tests](https://img.shields.io/badge/Tests-278%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-281%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
 [![Auth](https://img.shields.io/badge/Auth-Telegram%20Bot%20%2B%20Google%20OAuth%202.0%20PKCE-229ED9.svg)]()
 [![Email](https://img.shields.io/badge/Email-PDF%20PAdES%20Digest%20%2B%20SMTP%20Failover-blue.svg)]()
 [![PWA](https://img.shields.io/badge/PWA-v6.6.5%20(Offline%20IndexedDB)-purple.svg)]()
@@ -283,7 +283,7 @@ uvicorn backend.app.main:app --reload --port 8000
 
 ## 🧪 Тестування
 
-Для запуску повного набору тестів бекенду та OTA-сервісу (`278` автотестів):
+Для запуску повного набору тестів бекенду та OTA-сервісу (`281` автотест):
 
 ```bash
 python -m pytest backend/tests ota-server/tests -q

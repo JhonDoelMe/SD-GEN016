@@ -138,6 +138,9 @@
     - Вбудовано автономні мікро-SDK без залежностей: [`backend/app/core/tracebox.py`](backend/app/core/tracebox.py) (фоновий ASGI-перехоплювач винятків, `sync_tracebox_runtime()`) та [`frontend/js/tracebox.js`](frontend/js/tracebox.js) (перехоплення `error` / `unhandledrejection`, ініціалізація через публічний `GET /api/tracebox-config` лише з `browser`-ключем).
     - Параметри `tracebox_url`, `tracebox_api_key` та `tracebox_browser_api_key` зберігаються в `system_settings` із шифруванням ключів `Fernet enc:v1:` (`settings_service.py`, `system.py`), керуються в **Адміністрування → 🖥️ Сервер та Інтеграції** (`admin.html`, `admin-server.js`) із живою перевіркою з'єднання (`provider: "tracebox"`), а домен TraceBox динамічно додається до `Content-Security-Policy: connect-src` (`main.py`).
     - У `docker/nginx.conf` додано окремий HTTPS vhost для автономного сервісу TraceBox (`fix.sdgen.pp.ua` → `tracebox_server`); інтеграцію покрито тестами у [`backend/tests/test_tracebox_integration.py`](backend/tests/test_tracebox_integration.py).
+29. **Модульний розширений Telegram-бот (`backend/app/services/telegram/*`):**
+    - `telegram_service.py` (1 139 рядків) декомпозовано на пакет `backend/app/services/telegram/` (`client.py`, `auth.py`, `menus.py`, `status.py`, `operations.py`, `reports.py`, `handlers.py`) зі 100% зворотно сумісним фасадом `telegram_service.py`.
+    - Реалізовано: живий стан генераторів (тривалість зміни, оператор, автономність бака, ТО, поломки), паливо з каністрами й автономністю, **🌤️ Обстановка** (YASNO + Тривоги + Погода/УкрГМЦ), **⛽ Заправка бака зі складу** (`fuel:transfer`, без прийому палива), **🔧 Поломки / ТО** із закриттям (`faults:manage`), **📈 Звіти та підписані PDF PAdES** (`sendDocument`, `reports:view`/`reports:export`), **🏢 Зведення мережі** для адмінів (без підтвердження користувачів у боті) та RBAC-aware інтерактивні кнопки на Telegram-сповіщеннях (`notification_service.py` + `build_notification_keyboard`). Покрито тестами в [`backend/tests/test_telegram_bot_enhanced.py`](backend/tests/test_telegram_bot_enhanced.py).
 
 ---
 
@@ -145,7 +148,7 @@
 - **Бекенд:** Python 3.11+ / 3.14+, FastAPI, SQLAlchemy 2.0 (asyncio), SQLite (`aiosqlite`) / PostgreSQL (`asyncpg`), Alembic, OpenPyXL, fpdf2, pyHanko (PAdES X.509), segno (QR), Pillow (аватари `.webp` + фото чеків), cryptography (`Fernet`), Pydantic v2, PyJWT, bcrypt, pywebpush, firebase-admin (FCM HTTP v1), httpx, BeautifulSoup4 (WOG та OKKO парсери).
 - **Фронтенд:** Vanilla JavaScript (ES6+ модульна архітектура), HTML5 (`frontend/views/` парціали), CSS3 (`frontend/css/`, Flexbox/Grid, Safe Area Insets), Canvas (`receipt-scanner.js`), IndexedDB (`offline-queue.js`), Service Worker PWA (`sw.js`).
 - **Мобільний клієнт та OTA:** Capacitor Android APK (`android/`, Android 15–17 Edge-to-Edge + Predictive Back) + окремий FastAPI сервіс оновлень (`ota-server/`).
-- **Тестування:** `pytest`, `pytest-asyncio`, `httpx` (набір із **278** тестів у `backend/tests/` та `ota-server/tests/`).
+- **Тестування:** `pytest`, `pytest-asyncio`, `httpx` (набір із **281** тесту у `backend/tests/` та `ota-server/tests/`).
 
 ---
 

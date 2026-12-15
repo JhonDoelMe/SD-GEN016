@@ -276,15 +276,16 @@ async def _dispatch_telegram_notifications(
         from backend.app.services.telegram_service import (
             get_telegram_bot_token,
             send_telegram_message,
+            build_notification_keyboard,
             _esc_html,
-            _public_app_url,
         )
         if not get_telegram_bot_token():
             return 0
 
+        from backend.app.models.user import Role
         q = (
             select(User)
-            .options(selectinload(User.roles))
+            .options(selectinload(User.roles).selectinload(Role.permissions))
             .where(
                 User.is_active == True,
                 User.telegram_id.isnot(None),
@@ -297,7 +298,7 @@ async def _dispatch_telegram_notifications(
         if not tg_users:
             return 0
 
-        recipients: List[int] = []
+        recipients_by_chat: Dict[int, User] = {}
         for u in tg_users:
             if target_user_id is None:
                 if await _is_user_in_quiet_hours(db, u, generator_id, facility_id, now, schedule_cache):
@@ -310,14 +311,25 @@ async def _dispatch_telegram_notifications(
                         continue
                     if facility_id is not None and u.facility_id != facility_id:
                         continue
-            recipients.append(int(u.telegram_id))
+            recipients_by_chat[int(u.telegram_id)] = u
 
-        if not recipients:
+        if not recipients_by_chat:
             return 0
 
         msg_text = f"🔔 <b>{_esc_html(title)}</b>\n{_esc_html(body)}"
-        kb = {"inline_keyboard": [[{"text": "⚡ Відкрити SD-GEN016", "url": _public_app_url()}]]}
-        tasks = [send_telegram_message(chat_id, msg_text, reply_markup=kb) for chat_id in set(recipients)]
+        tasks = [
+            send_telegram_message(
+                chat_id,
+                msg_text,
+                reply_markup=build_notification_keyboard(
+                    event_type=event_type,
+                    user=u,
+                    generator_id=generator_id,
+                    facility_id=facility_id,
+                ),
+            )
+            for chat_id, u in recipients_by_chat.items()
+        ]
         res_list = await asyncio.gather(*tasks, return_exceptions=True)
         return sum(1 for r in res_list if r is True)
     except Exception as exc:
