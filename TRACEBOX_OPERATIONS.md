@@ -62,7 +62,7 @@ Verified against [`docker-compose.yml`](docker-compose.yml), [`docker/nginx.conf
 | Container restarts | `SD-GEN016` backend SDK queues up to 200 events and retries with exponential backoff + jitter on `502`/`503`/`504`/connection reset during TraceBox container restart, preserving `event_id` for idempotent deduplication. | `SD-GEN016` shutdown drains the queue via `tracebox_sdk.close(timeout=3.0)`. |
 | Secrets in logs | Both client SDKs and TraceBox server scrub JWT, Bearer, passwords, URL credentials, query secrets, provider keys, PEM blocks, and Luhn cards before storage. | Never echo `TRACEBOX_API_KEY` in container logs or shell history. |
 
-> **No mandatory changes to `.env` or `docker-compose.yml`** are required for this release (`SD-GEN016 v6.6.6` + `TraceBox v0.8.3`).
+> **No mandatory changes to `.env` or `docker-compose.yml`** are required for this release (`SD-GEN016 v6.6.7` + `TraceBox v0.8.3`).
 
 ---
 
@@ -104,7 +104,7 @@ Run these checks after deploying `TraceBox v0.8.3` and updated `SD-GEN016`:
    - `"enabled": true`
    - `"url": "https://fix.<PRIMARY_DOMAIN>"`
    - `"api_key"` starts with `tbx_` and matches the **browser** key (never the server key!)
-   - `"release"` matches `version.json` (`6.6.6`).
+   - `"release"` matches `version.json` (`6.6.7`).
 
 3. **Admin UI Live Connectivity Test:**
    - Open **Адміністрування → 🖥️ Сервер та Інтеграції → 🐞 TraceBox** → click **«🧪 Тест»** → confirm green success with latency in ms.

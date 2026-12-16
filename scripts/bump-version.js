@@ -102,6 +102,7 @@ function main() {
     txt
       .replace(/\?v=\d+\.\d+\.\d+/g, `?v=${nextName}`)
       .replace(/SD-GEN016 • v\d+\.\d+\.\d+/g, `SD-GEN016 • v${nextName}`)
+      .replace(/(release:\s*cfg\.release\s*\|\|\s*')[^']+(')/g, `$1${nextName}$2`)
   );
 
   replaceFile('frontend/sw.js', (txt) =>

@@ -1,6 +1,6 @@
 # Архітектура системи: Service Desk Генератора (SD-GEN016)
 
-**Версія архітектури:** 6.6.6 (Industrial Graphite UI & Android Native Theme Sync, Modular Telegram Bot, Optional TraceBox Observability & Zero-`.env` Config, PDF Electronic Seal PAdES + `/verify`, Weekly PDF Digest, Android 17 Edge-to-Edge & FCM `HIGH`, Client-Side Receipt Auto-Scanner, Modular Split `admin-*` / `excel_report` / `audit_format` / `generator_crud` / `generator_runs`, Migrations `001–019`, Web-OTA & Zero-`.env` CMS Bootstrap)  
+**Версія архітектури:** 6.6.7 (Centralized TraceBox Observability & Zero-Leak SDKs, Industrial Graphite UI & Android Native Theme Sync, Modular Telegram Bot, PDF Electronic Seal PAdES + `/verify`, Weekly PDF Digest, Android 17 Edge-to-Edge & FCM `HIGH`, Client-Side Receipt Auto-Scanner, Modular Split `admin-*` / `excel_report` / `audit_format` / `generator_crud` / `generator_runs`, Migrations `001–019`, Web-OTA & Zero-`.env` CMS Bootstrap)  
 **Дата оновлення:** 16 грудня 2026 року  
 **Розробник комплексу:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 

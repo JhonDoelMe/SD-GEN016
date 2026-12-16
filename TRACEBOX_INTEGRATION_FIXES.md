@@ -1,7 +1,7 @@
 # SD-GEN016 ↔ TraceBox — Integration Fixes Report (`TRACEBOX_INTEGRATION_FIXES.md`)
 
 - **Date:** 2026-12-16
-- **SD-GEN016:** `v6.6.6` (baseline commit `b9f578d`)
+- **SD-GEN016:** `v6.6.7` (`versionCode: 65`, baseline commit `b9f578d`)
 - **TraceBox:** `v0.8.3` (baseline commit `11e0c45`)
 - **Audit Reference:** [TRACEBOX_INTEGRATION_AUDIT.md](TRACEBOX_INTEGRATION_AUDIT.md)
 
@@ -15,7 +15,7 @@
 | **INT-02** | **P0** | Fixed | `SD-GEN016/backend/app/core/tracebox.py` was `v0.1.0` without scrubbing, retries/backoff/`Retry-After`, early-boot buffer, drop metrics, or shutdown flush | Upgraded to `v0.8.3` zero-dependency SDK with Zero-Leak client scrubber, early-boot bounded ring buffer (50 events), bounded queue (200) + drop/retry/fail stats, exponential backoff + jitter + `Retry-After`, fast-fail on `400/401/403/413/422`, safe re-`init()` cleanup, and `tracebox_sdk.close(timeout=3.0)` in `main.py` lifespan shutdown. |
 | **INT-03** | **P0** | Fixed | TraceBox `Issue.level` stayed frozen at first event's severity | Added deterministic severity escalation in `TraceBox/backend/app/services/ingest.py` (`debug < info < warning < error < fatal`): active issues escalate upward and never auto-downgrade; crossing below `error` → `error`/`fatal` triggers `notify_issue_event`; regression from `resolved` resets to incoming severity. |
 | **INT-04** | **P1** | Fixed | Background schedulers used bare `print()` or logged without `exc_info=True` and lacked transient vs persistent severity distinction | Upgraded all 6 background loops (`backup_service`, `operational_guard_service`, `yasno_service`, `alert_service`, `weather_service`, `settings_service`) + `main.py` startup paths to structured `logging` with `exc_info=True`, component/operation context, and transient (`1–2` failures → `WARNING`) vs persistent (`>=3` → `ERROR`) escalation without changing business logic or intervals. |
-| **INT-05** | **P1** | Fixed | `frontend/js/tracebox.js` lacked client scrubbing, `event_id`, `console.warn`/`console.error`, fetch/API 5xx capture, timeout/retry, and payload cap | Upgraded `frontend/js/tracebox.js` (synced to `TraceBox/sdk/js/tracebox.js`) + wired `core.js` gateway/timeout errors and `index.html` release fallback `6.6.6`. Zero noise on handled `4xx`; zero `localStorage` key storage; `keepalive: true` + optional `beaconUrl`. |
+| **INT-05** | **P1** | Fixed | `frontend/js/tracebox.js` lacked client scrubbing, `event_id`, `console.warn`/`console.error`, fetch/API 5xx capture, timeout/retry, and payload cap | Upgraded `frontend/js/tracebox.js` (synced to `TraceBox/sdk/js/tracebox.js`) + wired `core.js` gateway/timeout errors and `index.html` release fallback `6.6.7`. Zero noise on handled `4xx`; zero `localStorage` key storage; `keepalive: true` + optional `beaconUrl`. |
 | **INT-06** | **P2** | Fixed | Missing `request_id`, sanitized query string, and domain/module context in captured events | Added `contextvars` propagation (`_request_ctx_var` with `request_id` + sanitized URL/query/headers, `bind_context(facility_id, generator_id, operation, extra)`). |
 | **INT-07** | **P2** | Fixed | Log messages inside the same function could merge into one Issue due to stackframe-only fingerprinting; idempotency + severity interaction needed E2E verification | Added explicit normalized log-template fingerprint (`["log", logger_name, culprit, normalized_msg]`) for non-exception logs; verified idempotent `event_id` does not duplicate events, re-notify, or re-fire webhooks on retry. |
 | **INT-08** | **P3** | Fixed | Legacy docstring hardcoded personal URL and `0.1.0` UA in `SD-GEN016/backend/app/core/tracebox.py` | Removed hardcoded personal URL example; updated User-Agent to `tracebox-python/0.8.3` (and kept Zero-Hardcode compliance across `TraceBox`). |
@@ -57,7 +57,7 @@
 - **`frontend/js/core.js`**:
   - Reports gateway errors (`408`/`502`/`503`/`504`) and online `AbortError` API timeouts via `window.TraceBox.captureApiError()` while leaving handled `4xx` silent.
 - **`frontend/index.html`**:
-  - Updated fallback release `'6.6.4'` → `'6.6.6'` and explicitly passed `captureConsole: true, captureFetch: true` in `window.TraceBox.init(...)`.
+  - Updated fallback release `'6.6.4'` → `'6.6.7'` and explicitly passed `captureConsole: true, captureFetch: true` in `window.TraceBox.init(...)`.
 
 ### Tests & Documentation
 - **`backend/tests/test_tracebox_e2e_monitoring.py`** *(new)*: 6 end-to-end integration tests covering Scenarios A–H against a live TraceBox Uvicorn + SQLite WAL server and real Node.js VM execution of `frontend/js/tracebox.js`.
