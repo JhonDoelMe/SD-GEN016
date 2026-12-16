@@ -680,6 +680,15 @@ async function api(endpoint, options = {}) {
     const res = await fetch(`/api/v1${endpoint}`, { ...fetchOpts, headers });
     if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
     if (res.status === 408 || res.status === 502 || res.status === 503 || res.status === 504) {
+      if (window.TraceBox && typeof window.TraceBox.captureApiError === 'function') {
+        window.TraceBox.captureApiError({
+          method: method,
+          url: `/api/v1${endpoint}`,
+          status: res.status,
+          level: res.status >= 500 ? 'error' : 'warning',
+          tags: { source: 'core.api' },
+        });
+      }
       const gatewayErr = new Error(`Сервер тимчасово недоступний (${res.status})`);
       gatewayErr.httpStatus = res.status;
       gatewayErr.isOffline = true;
@@ -723,6 +732,16 @@ async function api(endpoint, options = {}) {
   } catch (err) {
     if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
     if (err && err.name === 'AbortError') {
+      if (window.TraceBox && typeof window.TraceBox.captureApiError === 'function' && navigator.onLine !== false) {
+        window.TraceBox.captureApiError({
+          method: method,
+          url: `/api/v1${endpoint}`,
+          status: null,
+          level: 'warning',
+          message: `API ${method} /api/v1${endpoint} timed out (${effTimeoutMs}ms)`,
+          tags: { source: 'core.api', reason: 'timeout' },
+        });
+      }
       const timeoutErr = new Error('Час очікування відповіді сервера вичерпано');
       timeoutErr.isOffline = true;
       timeoutErr.isTimeout = true;

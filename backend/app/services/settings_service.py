@@ -1760,6 +1760,7 @@ async def run_fuel_prices_refresh_loop(interval_seconds: int = FUEL_PRICES_TTL_S
     from backend.app.database import AsyncSessionLocal
 
     initial_wait = True
+    consecutive_failures = 0
     while True:
         try:
             await asyncio.sleep(45 if initial_wait else interval_seconds)
@@ -1776,9 +1777,26 @@ async def run_fuel_prices_refresh_loop(interval_seconds: int = FUEL_PRICES_TTL_S
                     await refresh_internet_fuel_prices(session, provider="wog")
                 elif okko_stale:
                     await refresh_internet_fuel_prices(session, provider="okko")
+            consecutive_failures = 0
         except asyncio.CancelledError:
             break
         except Exception as e:
-            logger.warning("Fuel prices background refresh error: %s", e)
+            consecutive_failures += 1
+            if consecutive_failures >= 3:
+                logger.error(
+                    "Persistent fuel prices refresh failure (#%d): %s",
+                    consecutive_failures,
+                    e,
+                    exc_info=True,
+                    extra={"component": "fuel_prices_refresh", "operation": "refresh"},
+                )
+            else:
+                logger.warning(
+                    "Transient fuel prices background refresh error (#%d): %s",
+                    consecutive_failures,
+                    e,
+                    exc_info=True,
+                    extra={"component": "fuel_prices_refresh", "operation": "refresh"},
+                )
 
 

@@ -678,14 +678,32 @@ async def run_yasno_checker_loop(interval_seconds: int = 180):
     from backend.app.database import AsyncSessionLocal
 
     logger.info("Starting YASNO blackout outage checker loop...")
+    consecutive_failures = 0
     while True:
         try:
             async with AsyncSessionLocal() as session:
                 await check_and_notify_yasno_outages(session)
+            consecutive_failures = 0
         except asyncio.CancelledError:
             logger.info("YASNO checker loop cancelled.")
             break
         except Exception as e:
-            logger.error(f"Unhandled error in YASNO checker loop: {e}", exc_info=True)
+            consecutive_failures += 1
+            if consecutive_failures >= 3:
+                logger.error(
+                    "Persistent YASNO checker loop failure (#%d): %s",
+                    consecutive_failures,
+                    e,
+                    exc_info=True,
+                    extra={"component": "yasno_checker", "operation": "poll"},
+                )
+            else:
+                logger.warning(
+                    "Transient YASNO checker loop error (#%d): %s",
+                    consecutive_failures,
+                    e,
+                    exc_info=True,
+                    extra={"component": "yasno_checker", "operation": "poll"},
+                )
 
         await asyncio.sleep(interval_seconds)

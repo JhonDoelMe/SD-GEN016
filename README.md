@@ -8,7 +8,7 @@
 [![Python](https://img.shields.io/badge/Python-3.14-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
 [![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0+-red.svg)](https://www.sqlalchemy.org/)
-[![Tests](https://img.shields.io/badge/Tests-282%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-288%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
 [![Auth](https://img.shields.io/badge/Auth-Telegram%20Bot%20%2B%20Google%20OAuth%202.0%20PKCE-229ED9.svg)]()
 [![Email](https://img.shields.io/badge/Email-PDF%20PAdES%20Digest%20%2B%20SMTP%20Failover-blue.svg)]()
 [![PWA](https://img.shields.io/badge/PWA-v6.6.6%20(Offline%20IndexedDB)-purple.svg)]()
@@ -283,7 +283,7 @@ uvicorn backend.app.main:app --reload --port 8000
 
 ## 🧪 Тестування
 
-Для запуску повного набору тестів бекенду та OTA-сервісу (`281` автотест):
+Для запуску повного набору тестів бекенду та OTA-сервісу (`288` автотестів):
 
 ```bash
 python -m pytest backend/tests ota-server/tests -q
@@ -314,7 +314,8 @@ python -m pytest backend/tests ota-server/tests -q
 - [`docs/PRIVACY_POLICY.md`](docs/PRIVACY_POLICY.md) — Політика конфіденційності (GDPR, Google API Limited Use, Telegram Bot, Демо-режим);
 - [`docs/RBAC_PERMISSIONS.md`](docs/RBAC_PERMISSIONS.md) — Система ролей, матриця 25 дозволів, RBAC Telegram-бота та ізоляція Демо-режиму;
 - [`docs/SLA_AND_SUPPORT.md`](docs/SLA_AND_SUPPORT.md) — Рівні обслуговування (SLA), підтримка та OTA-оновлення;
-- [`docs/TERMS_OF_SERVICE.md`](docs/TERMS_OF_SERVICE.md) — Умови надання послуг.
+- [`docs/TERMS_OF_SERVICE.md`](docs/TERMS_OF_SERVICE.md) — Умови надання послуг;
+- [`TRACEBOX_INTEGRATION_AUDIT.md`](TRACEBOX_INTEGRATION_AUDIT.md), [`TRACEBOX_INTEGRATION_FIXES.md`](TRACEBOX_INTEGRATION_FIXES.md), [`TRACEBOX_INTEGRATION_TESTS.md`](TRACEBOX_INTEGRATION_TESTS.md), [`TRACEBOX_OPERATIONS.md`](TRACEBOX_OPERATIONS.md) — Аудит, виправлення, E2E-тести та експлуатаційний регламент централізованого моніторингу **TraceBox**.
 
 ---
 

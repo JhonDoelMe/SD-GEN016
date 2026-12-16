@@ -452,8 +452,10 @@
                 url: cfg.url,
                 apiKey: cfg.api_key,
                 environment: cfg.environment || 'production',
-                release: cfg.release || '6.6.4',
-                platform: window.Capacitor ? 'android' : 'javascript'
+                release: cfg.release || '6.6.6',
+                platform: window.Capacitor ? 'android' : 'javascript',
+                captureConsole: true,
+                captureFetch: true
               });
             }
           })

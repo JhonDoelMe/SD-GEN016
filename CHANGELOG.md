@@ -6,6 +6,17 @@
 ---
 
 ## [v6.6.6] — 2026-12-16
+### 🛡️ Завершення та посилення централізованого моніторингу TraceBox (`SD-GEN016 ↔ TraceBox`)
+- **Повноцінна інтеграція Python `logging` і надійний Python SDK ([`backend/app/core/tracebox.py`](backend/app/core/tracebox.py), [`backend/app/main.py`](backend/app/main.py)):**
+  - Додано `TraceBoxLoggingHandler` (`install_logging(level=logging.WARNING)`): автоматичне передавання `WARNING → warning`, `ERROR → error`, `CRITICAL → fatal` та `logger.exception()` (із повним stacktrace, модулем, функцією, рядком) із 4-рівневим захистом від рекурсії, нормалізованим log-template fingerprint і дедуплікацією з `TraceBoxASGIMiddleware`.
+  - Впроваджено клієнтський Zero-Leak скраббер секретів, буфер раннього старту (`enable_early_buffering()`, до 50 подій до завантаження налаштувань із БД), `contextvars` (`request_id`, санітизовані query-параметри, `facility_id`/`generator_id`/`operation`), обмежену чергу (`200`) із лічильником `dropped`, ретраї з експоненційним backoff + jitter + `Retry-After` (HTTP `429`), швидкий вихід на `400/401/403/413/422` та гарантований `tracebox_sdk.close(timeout=3.0)` при завершенні `lifespan`.
+- **Фонові планувальники (`backup_service`, `operational_guard_service`, `yasno_service`, `alert_service`, `weather_service`, `settings_service`):**
+  - Замінено голі `print()` на структуроване логування з `exc_info=True` та розрізненням тимчасових збоїв (`1–2` спроби → `WARNING`) і постійних відмов (`>=3` → `ERROR`, скидання при відновленні) без зміни інтервалів і бізнес-логіки.
+- **Оновлений Frontend JS SDK ([`frontend/js/tracebox.js`](frontend/js/tracebox.js), [`frontend/js/core.js`](frontend/js/core.js), [`frontend/index.html`](frontend/index.html)):**
+  - Додано клієнтський скраббер секретів, UUIDv4 `event_id`, обмежений `dedupCache`, ліміт payload (`58 КБ`), `AbortController` timeout + retry, опціональний перехват `console.warn`/`console.error` (вимкнення через `setOptions`, ігнорування `console.info`), перехват `fetch` HTTP `>=500` та мережевих/шлюзових API-помилок без шуму на штатно оброблені `4xx` і без зберігання ключів у `localStorage`.
+- **Наскрізні тести та експлуатаційна документація:**
+  - Додано [`backend/tests/test_tracebox_e2e_monitoring.py`](backend/tests/test_tracebox_e2e_monitoring.py) (сценарії A–H проти живого локального TraceBox сервера + Node VM, разом **288/288 passed**).
+  - Опубліковано [`TRACEBOX_INTEGRATION_AUDIT.md`](TRACEBOX_INTEGRATION_AUDIT.md), [`TRACEBOX_INTEGRATION_FIXES.md`](TRACEBOX_INTEGRATION_FIXES.md), [`TRACEBOX_INTEGRATION_TESTS.md`](TRACEBOX_INTEGRATION_TESTS.md) та [`TRACEBOX_OPERATIONS.md`](TRACEBOX_OPERATIONS.md).
 ### 🎨 Industrial Graphite UI/UX, Android Native Theme Sync та оновлення політик
 - **Дизайн-система Industrial Graphite (`frontend/css/base.css`, `components.css`, `layout.css`, `views.css`):**
   - Оновлено темну (`#141415` / `#19191b` / `#232325`) та світлу (`#fafafa` / `#ffffff` / `#f4f4f5`) палітри з делікатними `8%` hairlines, кривою `--ease-out`, `tabular-nums`, `:focus-visible` та усунено всі `transition: all`.

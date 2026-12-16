@@ -576,6 +576,13 @@ async def check_and_send_weekly_digest(db: AsyncSession) -> bool:
         print(f"[EMAIL] Weekly digest email successfully dispatched to {rec_list}", flush=True)
         return True
     except Exception as exc:
+        import logging as _logging
+        _logging.getLogger("sd_gen016.guard").warning(
+            "Failed to send weekly digest email: %s",
+            exc,
+            exc_info=True,
+            extra={"component": "operational_guard", "operation": "weekly_digest"},
+        )
         print(f"[EMAIL] Failed to send weekly digest email: {exc}", flush=True)
         return False
 
@@ -592,11 +599,30 @@ async def run_operational_guard_loop(interval_seconds: int = 30):
             async with AsyncSessionLocal() as session:
                 await check_operational_guardrails(session)
                 await check_and_send_weekly_digest(session)
+            guard_health_status["consecutive_failures"] = 0
         except asyncio.CancelledError:
             print("[GUARD] Operational guard loop cancelled (shutdown).", flush=True)
             guard_health_status["is_running"] = False
             break
         except Exception as e:
+            import logging as _logging
             guard_health_status["consecutive_failures"] += 1
             guard_health_status["last_error"] = str(e)
+            _glog = _logging.getLogger("sd_gen016.guard")
+            if guard_health_status["consecutive_failures"] >= 3:
+                _glog.error(
+                    "Persistent operational guard loop failure (#%d): %s",
+                    guard_health_status["consecutive_failures"],
+                    e,
+                    exc_info=True,
+                    extra={"component": "operational_guard", "operation": "guard_loop"},
+                )
+            else:
+                _glog.warning(
+                    "Transient operational guard loop error (#%d): %s",
+                    guard_health_status["consecutive_failures"],
+                    e,
+                    exc_info=True,
+                    extra={"component": "operational_guard", "operation": "guard_loop"},
+                )
             print(f"[GUARD] Error during guard loop check: {e}", flush=True)

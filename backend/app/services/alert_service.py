@@ -1228,12 +1228,30 @@ async def run_air_alert_checker_loop(interval_seconds: int = 45) -> None:
     """
     from backend.app.database import AsyncSessionLocal
     logger.info("Air Alert notification checker loop started (interval: %ss)", interval_seconds)
+    consecutive_failures = 0
     while True:
         try:
             await asyncio.sleep(interval_seconds)
             async with AsyncSessionLocal() as db:
                 await check_all_facilities_air_alerts(db)
+            consecutive_failures = 0
         except asyncio.CancelledError:
             break
         except Exception as ex:
-            logger.error("Air Alert checker loop error: %s", ex)
+            consecutive_failures += 1
+            if consecutive_failures >= 3:
+                logger.error(
+                    "Persistent Air Alert checker loop failure (#%d): %s",
+                    consecutive_failures,
+                    ex,
+                    exc_info=True,
+                    extra={"component": "air_alert_checker", "operation": "poll"},
+                )
+            else:
+                logger.warning(
+                    "Transient Air Alert checker loop error (#%d): %s",
+                    consecutive_failures,
+                    ex,
+                    exc_info=True,
+                    extra={"component": "air_alert_checker", "operation": "poll"},
+                )

@@ -1540,14 +1540,32 @@ async def run_weather_warning_checker_loop(interval_seconds: int = 900) -> None:
     logger.info("Weather warning checker loop started (interval: %ss)", interval_seconds)
     # Initial short delay after boot so startup completes smoothly
     initial_wait = True
+    consecutive_failures = 0
     while True:
         try:
             await asyncio.sleep(60 if initial_wait else interval_seconds)
             initial_wait = False
             async with AsyncSessionLocal() as db:
                 await check_all_facilities_weather_warnings(db)
+            consecutive_failures = 0
         except asyncio.CancelledError:
             break
         except Exception as ex:
             initial_wait = False
-            logger.error("Weather warning checker loop error: %s", ex)
+            consecutive_failures += 1
+            if consecutive_failures >= 3:
+                logger.error(
+                    "Persistent Weather warning checker loop failure (#%d): %s",
+                    consecutive_failures,
+                    ex,
+                    exc_info=True,
+                    extra={"component": "weather_checker", "operation": "poll"},
+                )
+            else:
+                logger.warning(
+                    "Transient Weather warning checker loop error (#%d): %s",
+                    consecutive_failures,
+                    ex,
+                    exc_info=True,
+                    extra={"component": "weather_checker", "operation": "poll"},
+                )

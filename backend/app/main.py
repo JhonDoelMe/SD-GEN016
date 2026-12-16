@@ -2,6 +2,7 @@ import os
 import sys
 import html
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import Depends, FastAPI, Request
@@ -32,6 +33,8 @@ from backend.app.services.settings_service import (
 )
 from backend.app.api.v1 import api_v1_router
 from backend.app.core import tracebox as tracebox_sdk
+
+logger = logging.getLogger("sd_gen016.main")
 
 
 from sqlalchemy import func, inspect, select, text
@@ -257,6 +260,11 @@ async def lifespan(app: FastAPI):
         and settings.INITIAL_ADMIN_PASSWORD in (DEFAULT_ADMIN_PASSWORD, "SuperAdminSecretPass123!")
     )
 
+    # Enable early TraceBox logging buffer so startup warnings/errors before DB load are preserved
+    tracebox_sdk.install_logging(level=logging.WARNING)
+    if tracebox_sdk._client is None:
+        tracebox_sdk.enable_early_buffering()
+
     # 0. Check for insecure default secrets and emit warnings if found
     settings.check_security_warnings(has_initialized_admin=(is_setup_completed() or zero_env_clean_candidate))
 
@@ -280,9 +288,8 @@ async def lifespan(app: FastAPI):
                 await seed_initial_data(session)
                 print(f"[AUTH] SuperAdmin user '{settings.INITIAL_ADMIN_LOGIN}' successfully ensured. Ready for login.", flush=True)
     except Exception as e:
-        import traceback
+        logger.error("Failed to seed initial data: %s", e, exc_info=True, extra={"component": "startup", "operation": "seed_initial_data"})
         print(f"[ERROR] Failed to seed initial data: {e}", flush=True)
-        traceback.print_exc()
         if str(getattr(settings, "APP_ENV", "")).strip().lower() in ("production", "prod"):
             raise RuntimeError(f"CRITICAL: Initial data seeding failed in production: {e}") from e
 
@@ -293,9 +300,8 @@ async def lifespan(app: FastAPI):
             if sanitized_count > 0:
                 print(f"[AUDIT] Sanitized {sanitized_count} historical audit records containing plaintext secrets.", flush=True)
     except Exception as e:
-        import traceback
+        logger.critical("Historical audit log sanitization failed: %s", e, exc_info=True, extra={"component": "startup", "operation": "audit_sanitization"})
         print(f"[CRITICAL] Historical audit log sanitization failed: {e}", flush=True)
-        traceback.print_exc()
         raise RuntimeError(
             f"CRITICAL SECURITY FAILURE: Historical audit log sanitization failed ({e}). "
             "Application startup aborted to prevent unredacted secret exposure."
@@ -306,6 +312,7 @@ async def lifespan(app: FastAPI):
         async with AsyncSessionLocal() as session:
             await cleanup_expired_security_state_db(session)
     except Exception as e:
+        logger.warning("Security persistence cleanup failed: %s", e, exc_info=True, extra={"component": "startup", "operation": "security_cleanup"})
         print(f"[AUTH] Security persistence cleanup notice: {e}", flush=True)
 
     # 3. Ensure uploads and backups directories exist
@@ -345,6 +352,8 @@ async def lifespan(app: FastAPI):
         return_exceptions=True
     )
     await engine.dispose()
+    # Flush queued monitoring events within bounded timeout before process exit
+    tracebox_sdk.close(timeout=3.0)
 
 
 def fastapi_docs_kwargs(is_production: bool) -> dict[str, str | None]:
@@ -371,9 +380,11 @@ def sync_tracebox_runtime() -> None:
         api_key=tb_key,
         environment=settings.APP_ENV,
         release=app.version,
+        in_app_prefixes=("backend/app",),
     )
 
 
+tracebox_sdk.install_logging(level=logging.WARNING)
 sync_tracebox_runtime()
 tracebox_sdk.install_fastapi(app)
 

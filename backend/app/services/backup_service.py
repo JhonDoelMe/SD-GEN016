@@ -862,6 +862,13 @@ async def run_backup_scheduler():
                     last_run_day = cur_today
                     break
     except Exception as init_err:
+        import logging as _logging
+        _logging.getLogger("sd_gen016.backup").warning(
+            "Warning initializing backup scheduler state: %s",
+            init_err,
+            exc_info=True,
+            extra={"component": "backup_scheduler", "operation": "init"},
+        )
         print(f"[BACKUP_SCHEDULER] Warning initializing scheduler state: {init_err}", flush=True)
 
     while True:
@@ -921,6 +928,13 @@ async def run_backup_scheduler():
                         set_runtime_setting("backup_last_auto_run_date", today_str)
                         await update_system_settings(session, {"backup_last_auto_run_date": today_str})
                     except Exception as e:
+                        import logging as _logging
+                        _logging.getLogger("sd_gen016.backup").warning(
+                            "Failed to persist backup_last_auto_run_date: %s",
+                            e,
+                            exc_info=True,
+                            extra={"component": "backup_scheduler", "operation": "persist_state"},
+                        )
                         print(f"[BACKUP_SCHEDULER] Failed to persist backup_last_auto_run_date: {e}", flush=True)
 
                     removed = rotate_backups(retention_count)
@@ -931,5 +945,12 @@ async def run_backup_scheduler():
             print("[BACKUP_SCHEDULER] Worker cancelled.", flush=True)
             break
         except Exception as e:
+            import logging as _logging
+            _logging.getLogger("sd_gen016.backup").error(
+                "Scheduled backup execution failed: %s",
+                e,
+                exc_info=True,
+                extra={"component": "backup_scheduler", "operation": "run_backup"},
+            )
             print(f"[BACKUP_SCHEDULER_ERROR] {e}", flush=True)
             await asyncio.sleep(60)
