@@ -5,7 +5,15 @@
 
 ---
 
-## [Unreleased] — 2026-12-15
+## [v6.6.6] — 2026-12-16
+### 🎨 Industrial Graphite UI/UX, Android Native Theme Sync та оновлення політик
+- **Дизайн-система Industrial Graphite (`frontend/css/base.css`, `components.css`, `layout.css`, `views.css`):**
+  - Оновлено темну (`#141415` / `#19191b` / `#232325`) та світлу (`#fafafa` / `#ffffff` / `#f4f4f5`) палітри з делікатними `8%` hairlines, кривою `--ease-out`, `tabular-nums`, `:focus-visible` та усунено всі `transition: all`.
+  - Уніфіковано іконографію (SVG `stroke-width="1.5"`) у навігації, шапці, дашборді та всіх вторинних екранах (`admin`, `fuel`, `maintenance`, `audit`, `network`, `measurement`, `reports`).
+- **Нативна синхронізація теми Android / PWA (`MainActivity.java`, `colors.xml`, `values-night/colors.xml`, `styles.xml`, `theme-format.js`, `manifest.json`):**
+  - Додано `@JavascriptInterface` міст `window.__sdgenNativeTheme.setDark(boolean)` для миттєвої синхронізації системних барів Android із обраною темою (`dark` / `light` / `auto`) та прибрано темний спалах запуску у світлій темі.
+- **Оновлення документації, політик та умов (`docs/PRIVACY_POLICY.md`, `docs/TERMS_OF_SERVICE.md`, `docs/*`):**
+  - Додано регламент опціональної self-hosted телеметрії помилок **TraceBox** у Політику конфіденційності (п. 2.10) та актуалізовано Умови використання, SLA й експлуатаційну документацію до `v6.6.6` (`versionCode: 64`).
 ### ✈️ Масштабне оновлення Telegram-бота (модульна архітектура, заправка бака, обстановка, PDF-звіти PAdES та інтерактивні алерти)
 - **Модульна декомпозиція ([`backend/app/services/telegram/`](backend/app/services/telegram/__init__.py), [`telegram_service.py`](backend/app/services/telegram_service.py))**:
   - Монолітний `telegram_service.py` (1 139 рядків) розділено на 6 спеціалізованих модулів: `client.py`, `auth.py`, `menus.py`, `status.py`, `operations.py`, `reports.py` та `handlers.py` зі 100% зворотно сумісним фасадом `telegram_service.py`.

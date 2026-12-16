@@ -1,7 +1,7 @@
 # Документація REST API (/api/v1 та /ota/)
 
-**Версія API:** 6.6.5 (Optional TraceBox Error Tracking & Zero-`.env` Encrypted Admin Config, PDF Electronic Seal PAdES + QR Verify Portal `/verify`, Weekly Email PDF Digest Format Selector, Android 17 FCM `HIGH` & Edge-to-Edge, Smart Receipt Scanner, Modular Refactoring, Off-Hours Run Time Editing 48h, CORS `PATCH`, Google OAuth 2.0 PKCE S256 & Telegram Bot)  
-**Дата набрання чинності:** 15 грудня 2026 року  
+**Версія API:** 6.6.6 (Industrial Graphite UI, Modular Telegram Bot, Optional TraceBox Error Tracking & Zero-`.env` Encrypted Admin Config, PDF Electronic Seal PAdES + QR Verify Portal `/verify`, Weekly Email PDF Digest Format Selector, Android 17 FCM `HIGH` & Edge-to-Edge, Smart Receipt Scanner, Modular Refactoring, Off-Hours Run Time Editing 48h, CORS `PATCH`, Google OAuth 2.0 PKCE S256 & Telegram Bot)  
+**Дата набрання чинності:** 16 грудня 2026 року  
 
 Усі маршрути API згруповані за доменними модулями та захищені за допомогою JWT Bearer токенів або HTTP-only Cookie.
 Інтерактивна документація OpenAPI/Swagger доступна за адресою: `http://localhost:8000/docs` (або `http://localhost:8000/redoc`) у режимах розробки/тестування; у бойовому оточенні (`APP_ENV=production`) `/docs`, `/redoc` та `/openapi.json` вимкнені з міркувань безпеки (`v5.7.5`).

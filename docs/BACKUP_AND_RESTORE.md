@@ -1,7 +1,7 @@
 # Резервне копіювання та відновлення даних (Backup & Disaster Recovery)
 
-**Версія документа:** 6.6.5 (Full DB Backup across `001–019` Migrations, Encrypted `system_settings` incl. TraceBox keys, Receipt Photos, Avatars, Telegram/Google Auth, Quiet Mode, Canister Pools, Measurement Mode & SHA-256 Hardened)  
-**Дата набрання чинності:** 15 грудня 2026 року  
+**Версія документа:** 6.6.6 (Full DB Backup across `001–019` Migrations, Encrypted `system_settings` incl. TraceBox keys, Receipt Photos, Avatars, Telegram/Google Auth, Quiet Mode, Canister Pools, Measurement Mode & SHA-256 Hardened)  
+**Дата набрання чинності:** 16 грудня 2026 року  
 **Розробник комплексу:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 
 Система **SD-GEN016** підтримує багаторівневе резервне копіювання:

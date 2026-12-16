@@ -1,7 +1,7 @@
 # Бізнес-правила та інваріанти системи SD-GEN016
 
-**Версія документа:** 6.6.5 (Off-Hours Run Time Editing 48h & Tank Overflow Refund, Work-Hours YASNO Fuel Calc, 2-Tile Dashboard `< 2h` / `< 10h` Fuel Alerts, Zero-Trust Demo Mode, Telegram Bot RBAC & Opt-In Notifications, Quiet Mode, Receipt Photos, Transparent Air Alerts, Operational PDF & Fuel Deficit Auto-Zero)  
-**Дата набрання чинності:** 15 грудня 2026 року  
+**Версія документа:** 6.6.6 (Off-Hours Run Time Editing 48h & Tank Overflow Refund, Work-Hours YASNO Fuel Calc, 2-Tile Dashboard `< 2h` / `< 10h` Fuel Alerts, Zero-Trust Demo Mode, Telegram Bot RBAC & Opt-In Notifications, Quiet Mode, Receipt Photos, Transparent Air Alerts, Operational PDF & Fuel Deficit Auto-Zero)  
+**Дата набрання чинності:** 16 грудня 2026 року  
 **Розробник комплексу:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 
 Система SD-GEN016 забезпечує строгий контроль достовірності виробничих та матеріальних даних на рівні серверної бізнес-логіки. Нижче наведено вичерпний перелік непорушних бізнес-правил та системних інваріантів.
