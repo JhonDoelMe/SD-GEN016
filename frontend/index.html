@@ -33,7 +33,7 @@
 
   <!-- PWA Meta -->
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" id="metaThemeColor" content="#1e293b">
+  <meta name="theme-color" id="metaThemeColor" content="#141415">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Генератор">
@@ -105,8 +105,9 @@
             <span>або швидкий вхід</span>
             <span style="flex: 1; height: 1px; background: var(--border-color);"></span>
           </div>
-          <button type="button" id="btnTelegramLogin" onclick="startTelegramLoginFlow()" style="width: 100%; padding: 0.85rem 1rem; border-radius: 0.65rem; border: 1px solid rgba(34, 158, 217, 0.55); background: linear-gradient(135deg, #229ED9, #1d8ac0); color: #fff; font-weight: 700; font-size: 0.98rem; cursor: pointer; display: none; align-items: center; justify-content: center; gap: 0.5rem;">
-            <span>✈️</span> <span>Увійти / Реєстрація через Telegram</span>
+          <button type="button" id="btnTelegramLogin" onclick="startTelegramLoginFlow()" style="width: 100%; padding: 12px 16px; border-radius: var(--radius-md); border: 1px solid rgba(34, 158, 217, 0.45); background: #229ED9; color: #fff; font-weight: 500; font-size: 0.95rem; cursor: pointer; display: none; align-items: center; justify-content: center; gap: 8px;">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+            <span>Увійти / Реєстрація через Telegram</span>
           </button>
           <div id="telegramAuthWaiting" style="display: none; margin-top: 0.65rem; padding: 0.75rem; border-radius: 0.6rem; border: 1px solid rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.1); font-size: 0.84rem; line-height: 1.45;">
             <div id="telegramAuthWaitingText" style="font-weight: 600;">⏳ Підтвердіть вхід у Telegram-боті...</div>
@@ -131,9 +132,10 @@
         <div style="margin-top: 1.15rem; font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; text-align: center;">
           Входячи до системи, ви погоджуєтесь з <a href="javascript:void(0)" onclick="openModal('modalTermsOfService')" style="color: #38bdf8; text-decoration: underline;">Умовами використання</a> та <a href="javascript:void(0)" onclick="openModal('modalPrivacyPolicy')" style="color: #38bdf8; text-decoration: underline;">Політикою конфіденційності</a>
         </div>
-        <div id="loginServerSettingsWrap" style="margin-top: 0.85rem; text-align: center; display: none;">
-          <button type="button" class="btn-server-settings" onclick="openServerSettingsModal()" style="background: rgba(255,255,255,0.04); border: 1px solid var(--border-color); color: var(--text-muted); padding: 6px 14px; border-radius: 20px; font-size: 0.82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s;" title="Змінити адресу сервера">
-            <span>🌐</span> <span id="authServerLabel">Сервер: sdgen.pp.ua</span>
+        <div id="loginServerSettingsWrap" style="margin-top: 12px; text-align: center; display: none;">
+          <button type="button" class="btn-server-settings" onclick="openServerSettingsModal()" style="background: var(--bg-raised); border: 1px solid var(--border-color); color: var(--text-muted); padding: 6px 12px; border-radius: var(--radius-md); font-size: 0.8125rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;" title="Змінити адресу сервера">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+            <span id="authServerLabel">Сервер: sdgen.pp.ua</span>
           </button>
         </div>
       </form>
@@ -168,26 +170,26 @@
     </div>
     <nav class="nav-drawer-body">
       <div class="nav-group-title">Оперативне керування</div>
-      <button type="button" class="nav-item active" data-tab="tab-dashboard">⚡ Головна</button>
-      <button type="button" class="nav-item" data-tab="tab-fuel">⛽ Паливо</button>
-      <button type="button" class="nav-item" data-tab="tab-maintenance">🔧 ТО</button>
-      <button type="button" class="nav-item" data-tab="tab-faults">⚠️ Несправності</button>
-      <button type="button" class="nav-item" data-tab="tab-runs">📋 Журнал циклів</button>
+      <button type="button" class="nav-item active" data-tab="tab-dashboard"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg><span>Головна</span></button>
+      <button type="button" class="nav-item" data-tab="tab-fuel"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg><span>Паливо</span></button>
+      <button type="button" class="nav-item" data-tab="tab-maintenance"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>ТО</span></button>
+      <button type="button" class="nav-item" data-tab="tab-faults"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span>Несправності</span></button>
+      <button type="button" class="nav-item" data-tab="tab-runs"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg><span>Журнал циклів</span></button>
 
       <div class="nav-group-title">Аналітика та контроль</div>
-      <button type="button" class="nav-item" id="navTabNetwork" data-tab="tab-network" style="display: none;">🏢 Об'єкти мережі</button>
-      <button type="button" class="nav-item" data-tab="tab-reports">📊 Звіти</button>
-      <button type="button" class="nav-item" data-tab="tab-audit">🔍 Аудит</button>
-      <button type="button" class="nav-item" id="navTabMeasurement" data-tab="tab-measurement" style="display: none;">📏 Режим вимірювання</button>
+      <button type="button" class="nav-item" id="navTabNetwork" data-tab="tab-network" style="display: none;"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/></svg><span>Об'єкти мережі</span></button>
+      <button type="button" class="nav-item" data-tab="tab-reports"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg><span>Звіти</span></button>
+      <button type="button" class="nav-item" data-tab="tab-audit"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span>Аудит</span></button>
+      <button type="button" class="nav-item" id="navTabMeasurement" data-tab="tab-measurement" style="display: none;"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg><span>Режим вимірювання</span></button>
 
       <div class="nav-group-title">Система та налаштування</div>
-      <button type="button" class="nav-item" id="navTabAdmin" data-tab="tab-admin">⚙️ Адміністрування</button>
-      <button type="button" class="nav-item nav-item-install" id="navDrawerInstallApp" style="display: none;" onclick="toggleNavDrawer(false); openInstallAppModal();">📲 Встановити застосунок</button>
-      <button type="button" class="nav-item" id="navDrawerAboutApp" style="display: none;" onclick="toggleNavDrawer(false); openModal('modalAboutApp');">ℹ️ Про додаток</button>
+      <button type="button" class="nav-item" id="navTabAdmin" data-tab="tab-admin"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span>Адміністрування</span></button>
+      <button type="button" class="nav-item nav-item-install" id="navDrawerInstallApp" style="display: none;" onclick="toggleNavDrawer(false); openInstallAppModal();"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span>Встановити застосунок</span></button>
+      <button type="button" class="nav-item" id="navDrawerAboutApp" style="display: none;" onclick="toggleNavDrawer(false); openModal('modalAboutApp');"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>Про додаток</span></button>
     </nav>
     <div class="nav-drawer-footer">
-      <span>SD-GEN016 • v6.6.5</span>
-      <button type="button" class="footer-link-btn" style="padding: 0; font-size: 0.76rem;" onclick="toggleNavDrawer(false); openModal('modalOfflineQueue');">📡 Черга PWA</button>
+      <span class="mono-nums">SD-GEN016 • v6.6.5</span>
+      <button type="button" class="footer-link-btn" style="padding: 0; font-size: 0.76rem; display: inline-flex; align-items: center; gap: 4px;" onclick="toggleNavDrawer(false); openModal('modalOfflineQueue');"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" x2="12.01" y1="20" y2="20"/></svg><span>Черга PWA</span></button>
     </div>
   </aside>
 
@@ -199,7 +201,7 @@
         <img src="/frontend/icons/logo.png" alt="Logo" class="brand-logo" width="30" height="30">
         <div class="brand-title-stack">
           <span class="brand-name">SD-GEN016</span>
-          <span id="headerActiveSection" class="header-active-section">⚡ Головна</span>
+          <span id="headerActiveSection" class="header-active-section">Головна</span>
         </div>
       </div>
     </div>
@@ -217,21 +219,21 @@
         </button>
         <div class="header-bell-wrap" id="headerBellWrap">
           <button type="button" id="headerBellBadge" class="header-pill pill-bell" onclick="toggleNotificationsBell(event)" aria-haspopup="true" aria-expanded="false" aria-label="Сповіщення системи" title="Сповіщення системи">
-            <span class="pill-icon">🔔</span>
+            <span class="pill-icon"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
             <span class="pill-text">Події</span>
             <span id="bellUnreadCount" class="bell-unread-badge" style="display: none;">0</span>
           </button>
           <div id="notificationsDropdown" class="notifications-dropdown" style="display: none;" role="menu">
             <div class="notifications-dropdown-header">
-              <div class="notifications-dropdown-title">🔔 Сповіщення</div>
-              <button type="button" id="btnMarkAllRead" class="btn-bell-mark-read" onclick="markAllNotificationsRead()">✓ Прочитано</button>
+              <div class="notifications-dropdown-title">Сповіщення</div>
+              <button type="button" id="btnMarkAllRead" class="btn-bell-mark-read" onclick="markAllNotificationsRead()">Прочитано</button>
             </div>
             <div id="notificationsBellList" class="notifications-bell-list">
               <div class="notifications-bell-empty">Завантаження сповіщень...</div>
             </div>
             <div class="notifications-dropdown-footer">
-              <button type="button" class="btn-bell-footer" onclick="loadBellFeed(true)">🔄 Оновити</button>
-              <button type="button" id="btnOpenAllNotifs" class="btn-bell-footer" style="display: none;" onclick="openAllNotificationsLog()">📜 Журнал сповіщень →</button>
+              <button type="button" class="btn-bell-footer" onclick="loadBellFeed(true)">Оновити</button>
+              <button type="button" id="btnOpenAllNotifs" class="btn-bell-footer" style="display: none;" onclick="openAllNotificationsLog()">Журнал сповіщень</button>
             </div>
           </div>
         </div>
@@ -288,39 +290,39 @@
 
           <div class="account-dropdown-actions">
             <button type="button" class="account-menu-item" onclick="openAccountProfileModal()">
-              <span class="account-menu-item-icon">👤</span>
+              <span class="account-menu-item-icon"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
               <span>Профіль та аватар</span>
             </button>
             <button type="button" class="account-menu-item" onclick="openAccountProfileModal('push')">
-              <span class="account-menu-item-icon">🔔</span>
+              <span class="account-menu-item-icon"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
               <span>Push-сповіщення пристрою</span>
             </button>
             <button type="button" id="accountQuietModeBtn" class="account-menu-item" onclick="toggleMyQuietMode(event)" title="Не надсилати Android та Web Push у неробочий час">
-              <span class="account-menu-item-icon">🌙</span>
+              <span class="account-menu-item-icon"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
               <span>Тихий режим</span>
               <span id="accountQuietModeLabel" class="account-menu-item-val">Вимк</span>
             </button>
             <button type="button" class="account-menu-item" onclick="cycleTheme()">
-              <span class="account-menu-item-icon">🌓</span>
+              <span class="account-menu-item-icon"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></span>
               <span>Тема оформлення</span>
               <span id="accountThemeLabel" class="account-menu-item-val">Авто</span>
             </button>
             <button type="button" id="accountServerSettingsBtn" class="account-menu-item" style="display: none;" onclick="closeAccountMenu(); openServerSettingsModal();">
-              <span class="account-menu-item-icon">🌐</span>
+              <span class="account-menu-item-icon"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></span>
               <span>Адреса сервера</span>
             </button>
             <button type="button" class="account-menu-item" onclick="hardRefreshApp()">
-              <span class="account-menu-item-icon">🔄</span>
+              <span class="account-menu-item-icon"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></span>
               <span>Оновити застосунок</span>
               <span id="accountAppVersionLabel" class="account-menu-item-val" style="display: none;"></span>
             </button>
             <button type="button" class="account-menu-item" onclick="closeAccountMenu(); openModal('modalUserManual');">
-              <span class="account-menu-item-icon">📖</span>
+              <span class="account-menu-item-icon"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
               <span>Інструкція користувача</span>
             </button>
             <div class="account-menu-divider"></div>
             <button type="button" id="logoutBtn" class="account-menu-item account-menu-item-danger">
-              <span class="account-menu-item-icon">🚪</span>
+              <span class="account-menu-item-icon"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg></span>
               <span>Вийти з системи</span>
             </button>
           </div>
@@ -343,7 +345,7 @@
     <div class="facility-bar-content">
       <div class="facility-control-group">
         <label class="control-label" for="facilitySelect">
-          <span class="control-icon">🏢</span>
+          <span class="control-icon"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/></svg></span>
           <span class="control-title">Об'єкт:</span>
         </label>
         <select id="facilitySelect" class="control-select" aria-label="Вибір об'єкта"></select>
@@ -351,7 +353,7 @@
 
       <div class="facility-control-group">
         <label class="control-label" for="generatorSelect">
-          <span class="control-icon">⚡</span>
+          <span class="control-icon"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
           <span class="control-title">Генератор:</span>
         </label>
         <select id="generatorSelect" class="control-select" aria-label="Вибір генератора"></select>
@@ -393,42 +395,38 @@
           <span id="footerServerStatus" class="status-metric-val">Онлайн</span>
         </div>
         <div class="status-metric" title="Навантаження на центральний процесор">
-          <span class="status-metric-icon">⚡</span>
           <span class="status-metric-label">ЦП:</span>
-          <span id="footerCpu" class="status-metric-val">--%</span>
+          <span id="footerCpu" class="status-metric-val mono-nums">--%</span>
         </div>
         <div class="status-metric" title="Використання оперативної пам'яті">
-          <span class="status-metric-icon">🧠</span>
           <span class="status-metric-label">ОЗП:</span>
-          <span id="footerRam" class="status-metric-val">--%</span>
-          <span id="footerRamMb" class="status-metric-sub">(-- / -- МБ)</span>
+          <span id="footerRam" class="status-metric-val mono-nums">--%</span>
+          <span id="footerRamMb" class="status-metric-sub mono-nums">(-- / -- МБ)</span>
         </div>
         <div class="status-metric" title="Статус з'єднання з базою даних">
-          <span class="status-metric-icon">💾</span>
           <span class="status-metric-label">БД:</span>
           <span id="footerDb" class="status-metric-val">Підключено</span>
         </div>
         <div class="status-metric" title="Час безперервної роботи сервера">
-          <span class="status-metric-icon">⏱️</span>
           <span class="status-metric-label">Час роботи:</span>
-          <span id="footerUptime" class="status-metric-val">--</span>
+          <span id="footerUptime" class="status-metric-val mono-nums">--</span>
         </div>
       </div>
 
       <div class="footer-links">
-        <button type="button" class="footer-link-btn" onclick="openModal('modalUserManual')">📖 Інструкція</button>
+        <button type="button" class="footer-link-btn" onclick="openModal('modalUserManual')">Інструкція</button>
         <span class="footer-dot">•</span>
-        <button type="button" class="footer-link-btn" onclick="openModal('modalLicense')">📜 Ліцензія</button>
+        <button type="button" class="footer-link-btn" onclick="openModal('modalLicense')">Ліцензія</button>
         <span class="footer-dot">•</span>
-        <button type="button" class="footer-link-btn" onclick="openModal('modalPrivacyPolicy')">🔒 Політика конфіденційності</button>
+        <button type="button" class="footer-link-btn" onclick="openModal('modalPrivacyPolicy')">Політика конфіденційності</button>
         <span class="footer-dot">•</span>
-        <button type="button" class="footer-link-btn" onclick="openModal('modalTermsOfService')">📄 Умови використання</button>
+        <button type="button" class="footer-link-btn" onclick="openModal('modalTermsOfService')">Умови використання</button>
         <span class="footer-dot">•</span>
-        <button type="button" class="footer-link-btn" onclick="openModal('modalOperationalSafety')">🦺 Безпека праці</button>
+        <button type="button" class="footer-link-btn" onclick="openModal('modalOperationalSafety')">Безпека праці</button>
         <span class="footer-dot">•</span>
-        <button type="button" class="footer-link-btn" onclick="openModal('modalDataGovernance')">🛡️ Управління даними</button>
+        <button type="button" class="footer-link-btn" onclick="openModal('modalDataGovernance')">Управління даними</button>
         <span class="footer-dot">•</span>
-        <a href="https://github.com/JhonDoelMe/SD-GEN016" target="_blank" rel="noopener noreferrer" class="footer-link-a">🐙 GitHub Репозиторій</a>
+        <a href="https://github.com/JhonDoelMe/SD-GEN016" target="_blank" rel="noopener noreferrer" class="footer-link-a">GitHub</a>
       </div>
 
       <div class="footer-copyright">

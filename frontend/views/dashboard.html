@@ -7,10 +7,11 @@
               <h2 id="genName" style="font-size: 1.3rem; margin-bottom: 0.25rem;">Завантаження генератора...</h2>
               <div id="genModel" style="color: var(--text-muted); font-size: 0.85rem;">Модель: - | Серійний: -</div>
             </div>
-            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
-              <div id="genStatusBadge" class="badge badge-stopped">ЗУПИНЕНО</div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <div id="genStatusBadge" class="badge badge-stopped">Зупинено</div>
               <button type="button" id="genHoursChip" class="gen-hours-chip" onclick="switchTab('tab-maintenance')" title="Накопичувальні мотогодини (натисніть для переходу в ТО)">
-                ⏱ <span id="cardHours">0,0</span> год
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <span id="cardHours">0,0</span> год
               </button>
             </div>
           </div>
@@ -26,26 +27,26 @@
 
           <!-- Big Operator Action Button -->
           <button id="mainActionBtn" class="btn-hero btn-start">
-            <span style="font-size: 1.5rem;">▶</span>
-            <span>ЗАПУСТИТИ ГЕНЕРАТОР</span>
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <span>Запустити генератор</span>
           </button>
 
           <!-- Warmup Start & Manual Run Entry Buttons -->
           <div id="heroSecondaryActions" class="hero-secondary-actions">
             <button type="button" id="btnWarmupStart" class="btn-hero-sec btn-warmup-sec" style="display: none;" onclick="startWarmupRun()" title="Запустити генератор у режимі короткого профілактичного прогріву">
-              <span class="btn-hero-sec-icon">🔥</span>
+              <svg class="btn-hero-sec-svg ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
               <span id="btnWarmupStartLabel" class="btn-hero-sec-text"><span class="label-desktop">Профілактичний прогрів (15 хв)</span><span class="label-mobile">Прогрів (15 хв)</span></span>
             </button>
             <button type="button" id="btnOpenManualRun" class="btn-hero-sec btn-manual-sec" onclick="openManualRunModal()" title="Внести сеанс роботи генератора з паперового журналу (якщо не було зв'язку)">
-              <svg class="btn-hero-sec-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-cyan); flex-shrink: 0;"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              <svg class="btn-hero-sec-svg ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-cyan); flex-shrink: 0;" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
               <span class="btn-hero-sec-text"><span class="label-desktop">Внести сеанс роботи вручну</span><span class="label-mobile">Внести вручну</span></span>
             </button>
           </div>
 
           <!-- Live Running Timer (if active) -->
-          <div id="activeRunBanner" style="display: none; background: rgba(34, 197, 94, 0.1); border: 1px dashed #22c55e; border-radius: 0.5rem; padding: 0.75rem; font-size: 0.95rem; text-align: center;">
-            <span id="activeRunWarmupBadge" style="display: none; margin-right: 0.35rem; padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: rgba(249, 115, 22, 0.22); color: #fb923c;">🔥 ПРОГРІВ</span>
-            ⚡ Триває робочий цикл. Початок: <b id="activeRunStart">-</b> | Початкові години: <b id="activeRunHours">-</b> | Фактичний час: <b id="activeRunDuration" style="font-family: monospace; color: #4ade80;">00:00:00</b>
+          <div id="activeRunBanner" style="display: none; background: rgba(76, 195, 138, 0.1); border: 1px solid rgba(76, 195, 138, 0.35); border-radius: var(--radius-md); padding: 12px; font-size: 0.9rem; text-align: center;">
+            <span id="activeRunWarmupBadge" style="display: none; margin-right: 6px; padding: 2px 8px; border-radius: var(--radius-sm); font-size: 0.75rem; font-weight: 600; background: rgba(245, 158, 11, 0.18); color: var(--accent-amber);">Прогрів</span>
+            Триває робочий цикл · Початок: <b id="activeRunStart" class="mono-nums">-</b> · Початкові години: <b id="activeRunHours" class="mono-nums">-</b> · Фактичний час: <b id="activeRunDuration" class="mono-nums" style="color: var(--accent-green);">00:00:00</b>
           </div>
 
           <!-- Informational Operator Safety Notice during Red Alert while Generator is RUNNING (Info only, zero blocking) -->
@@ -79,11 +80,11 @@
             <h3 class="quick-actions-title">Швидкі дії оператора</h3>
             <div class="quick-actions quick-actions-2">
               <button type="button" id="btnQuickMaint" class="btn-action" onclick="openModal('modalMaintenance')">
-                <span class="icon">🛠️</span>
+                <span class="icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
                 <span>Зафіксувати ТО</span>
               </button>
               <button type="button" id="btnQuickFault" class="btn-action" onclick="openModal('modalFault')">
-                <span class="icon">⚠️</span>
+                <span class="icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
                 <span>Несправність</span>
               </button>
             </div>
@@ -93,9 +94,9 @@
 
       <!-- Dedicated Unified Fuel Assessment & Reserve Block (Stage 3) -->
       <div id="fuelAssessmentPanel" class="panel fuel-assessment-panel" style="margin-bottom: 1.5rem;">
-        <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem;">
-          <h3 style="font-size: 1.05rem; margin: 0; font-weight: 700;">⛽ Оцінка та запас палива</h3>
-          <span id="fuelAssessRateBadge" class="badge badge-stopped" style="font-size: 0.78rem;">Витрата: —</span>
+        <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;">
+          <h3 style="font-size: 1rem; margin: 0; font-weight: 600;"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);" aria-hidden="true"><line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg>Оцінка та запас палива</h3>
+          <span id="fuelAssessRateBadge" class="badge badge-stopped mono-nums" style="font-size: 0.78rem;">Витрата: —</span>
         </div>
         <div class="fuel-assess-grid">
           <div class="fuel-assess-card" id="assessTankBox">
@@ -120,17 +121,17 @@
 
       <!-- YASNO Blackout Outages Card Tile -->
       <div id="yasnoScheduleCard" class="panel yasno-schedule-panel" style="display: none; margin-bottom: 1.5rem;">
-        <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-          <div style="display: flex; align-items: center; gap: 0.6rem;">
-            <span style="font-size: 1.4rem;">⚡</span>
+        <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-cyan);" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
             <div>
-              <h3 id="yasnoCardTitle" style="font-size: 1.05rem; margin: 0; font-weight: 700;">Графік відключень YASNO</h3>
+              <h3 id="yasnoCardTitle" style="font-size: 1rem; margin: 0; font-weight: 600;">Графік відключень YASNO</h3>
               <div id="yasnoCardSubtitle" style="font-size: 0.8rem; color: var(--text-muted);">ДТЕК ДнЕМ • Черга 3.2</div>
             </div>
           </div>
-          <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <div id="yasnoStatusBadge" class="badge badge-success" style="font-size: 0.85rem; padding: 0.35rem 0.75rem;">СВІТЛО Є 🟢</div>
-            <button type="button" id="btnRefreshYasno" class="btn-action" style="padding: 0.3rem 0.6rem; min-height: auto; font-size: 0.8rem;" onclick="refreshYasnoSchedule(true)" title="Оновити графік YASNO">🔄</button>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div id="yasnoStatusBadge" class="badge badge-success" style="font-size: 0.8125rem; padding: 6px 12px;">Світло є</div>
+            <button type="button" id="btnRefreshYasno" class="btn-action" style="padding: 6px 10px; min-height: 36px; min-width: 36px; font-size: 0.8rem;" onclick="refreshYasnoSchedule(true)" title="Оновити графік YASNO" aria-label="Оновити графік YASNO"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></button>
           </div>
         </div>
 

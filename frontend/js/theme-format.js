@@ -49,8 +49,15 @@ function applyTheme(mode, notify = false) {
   // Update <meta name="theme-color"> for iOS / Android mobile status bars
   const metaTheme = document.getElementById('metaThemeColor') || document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', effective === 'light' ? '#ffffff' : '#1e293b');
+    metaTheme.setAttribute('content', effective === 'light' ? '#fafafa' : '#141415');
   }
+
+  // Sync Android native status & navigation bar colors with active app theme
+  try {
+    if (window.__sdgenNativeTheme && typeof window.__sdgenNativeTheme.setDark === 'function') {
+      window.__sdgenNativeTheme.setDark(effective !== 'light');
+    }
+  } catch (_) {}
 
   // Update header toggle button state and tooltip
   const btn = document.getElementById('themeToggleBtn');
@@ -77,9 +84,9 @@ function applyTheme(mode, notify = false) {
     if (mode === 'auto') {
       accThemeLabel.innerText = effective === 'light' ? 'Авто (світла)' : 'Авто (темна)';
     } else if (mode === 'light') {
-      accThemeLabel.innerText = 'Світла ☀️';
+      accThemeLabel.innerText = 'Світла';
     } else {
-      accThemeLabel.innerText = 'Темна 🌙';
+      accThemeLabel.innerText = 'Темна';
     }
   }
 
@@ -87,9 +94,9 @@ function applyTheme(mode, notify = false) {
 
   if (notify) {
     const messages = {
-      auto: `Тема: Авто (${effective === 'light' ? 'Світла ☀️' : 'Темна 🌙'})`,
-      light: 'Тема: Світла ☀️',
-      dark: 'Тема: Темна 🌙'
+      auto: `Тема: Авто (${effective === 'light' ? 'Світла' : 'Темна'})`,
+      light: 'Тема: Світла',
+      dark: 'Тема: Темна'
     };
     showToast(messages[mode] || `Тема: ${mode}`, 'info');
   }

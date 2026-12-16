@@ -797,7 +797,7 @@ window.switchTab = async function (paneId, options = {}) {
     const cleanText = (targetNav.getAttribute('data-orig-html') || targetNav.textContent || '')
       .replace(/<[^>]*>/g, '')
       .trim();
-    sectionLabel.textContent = cleanText || '⚡ Головна';
+    sectionLabel.textContent = cleanText || 'Головна';
   }
 
   document.querySelectorAll('.tab-pane').forEach((p) => {

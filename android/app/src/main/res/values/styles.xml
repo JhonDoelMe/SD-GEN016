@@ -13,7 +13,7 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
-        <item name="android:windowBackground">#0F172A</item>
+        <item name="android:windowBackground">@color/sdgen_window_bg</item>
     </style>
 
 

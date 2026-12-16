@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import androidx.activity.OnBackPressedCallback;
@@ -20,9 +21,10 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    private static final int DARK_BAR_BG = Color.parseColor("#0f172a");
-    private static final int LIGHT_BAR_BG = Color.parseColor("#f8fafc");
+    private static final int DARK_BAR_BG = Color.parseColor("#141415");
+    private static final int LIGHT_BAR_BG = Color.parseColor("#fafafa");
     private OnBackPressedCallback backCallback;
+    private volatile Boolean appRequestedDark = null;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -53,7 +55,10 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             getWindow().setNavigationBarContrastEnforced(false);
         }
-        applySystemBarAppearance(isSystemNightMode(getResources().getConfiguration()));
+        boolean effectiveDark = (appRequestedDark != null)
+            ? appRequestedDark
+            : isSystemNightMode(getResources().getConfiguration());
+        applySystemBarAppearance(effectiveDark);
 
         View contentView = findViewById(android.R.id.content);
         if (contentView != null) {
@@ -92,6 +97,15 @@ public class MainActivity extends BridgeActivity {
                 );
             }
         };
+        if (bridge != null && bridge.getWebView() != null) {
+            bridge.getWebView().addJavascriptInterface(new Object() {
+                @JavascriptInterface
+                public void setDark(boolean isDark) {
+                    appRequestedDark = isDark;
+                    runOnUiThread(() -> applySystemBarAppearance(isDark));
+                }
+            }, "__sdgenNativeTheme");
+        }
         getOnBackPressedDispatcher().addCallback(this, backCallback);
         syncSystemThemeToWebView(getResources().getConfiguration());
     }
@@ -103,7 +117,10 @@ public class MainActivity extends BridgeActivity {
         if (backCallback != null) {
             backCallback.setEnabled(true);
         }
-        applySystemBarAppearance(isSystemNightMode(getResources().getConfiguration()));
+        boolean effectiveDark = (appRequestedDark != null)
+            ? appRequestedDark
+            : isSystemNightMode(getResources().getConfiguration());
+        applySystemBarAppearance(effectiveDark);
         syncSystemThemeToWebView(getResources().getConfiguration());
         FcmPushPlugin.flushPendingToken(this);
         notifyWebViewResume("resume");
