@@ -270,6 +270,7 @@ async def _dispatch_telegram_notifications(
     target_user_id: Optional[int],
     now: datetime.datetime,
     schedule_cache: Dict[Tuple[str, Optional[int]], List[Dict[str, Any]]],
+    event_type: str = "",
 ) -> int:
     """Sends system notifications to opted-in Telegram bot users (respecting facility RBAC and Quiet Mode)."""
     try:
@@ -282,7 +283,7 @@ async def _dispatch_telegram_notifications(
         if not get_telegram_bot_token():
             return 0
 
-        from backend.app.models.user import Role
+        from backend.app.models.user import User, Role
         q = (
             select(User)
             .options(selectinload(User.roles).selectinload(Role.permissions))
@@ -591,7 +592,7 @@ async def send_push_notification(
 
     if not subscriptions:
         tg_sent = await _dispatch_telegram_notifications(
-            db, title, body, generator_id, facility_id, target_user_id, now, schedule_cache
+            db, title, body, generator_id, facility_id, target_user_id, now, schedule_cache, event_type=event_type
         )
         # Log notification attempt even with 0 push subscribers
         log_entry = NotificationLog(
@@ -705,7 +706,7 @@ async def send_push_notification(
 
     # 7. Also dispatch to opted-in Telegram bot users & finalize log counts
     tg_sent = await _dispatch_telegram_notifications(
-        db, title, body, generator_id, facility_id, target_user_id, now, schedule_cache
+        db, title, body, generator_id, facility_id, target_user_id, now, schedule_cache, event_type=event_type
     )
     log_entry.recipients_count = len(subscriptions) + tg_sent
     log_entry.success_count = success_count + tg_sent

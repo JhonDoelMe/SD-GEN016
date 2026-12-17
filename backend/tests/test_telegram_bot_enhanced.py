@@ -344,3 +344,53 @@ async def test_telegram_errors_forwarded_to_tracebox(
     assert captured[1][1]["tags"] == {"component": "telegram-bot", "action": "webhook"}
     assert captured[1][1]["extra"] == {"update_type": "callback_query", "callback_action": "gen_status"}
     assert captured[1][1]["user"] == {"id": "tg:999001"}
+
+
+@pytest.mark.asyncio
+async def test_dispatch_telegram_notifications_imports_user_and_sends(
+    db_session, monkeypatch
+):
+    """Regression test: _dispatch_telegram_notifications must import User and send without NameError."""
+    from backend.app.core.timezone import now_utc
+    from backend.app.models.user import User
+    from backend.app.services.notification_service import _dispatch_telegram_notifications
+    from backend.app.services import telegram_service
+
+    user = User(
+        login="tg_notif_recipient",
+        email="tg_notif@example.com",
+        password_hash="x",
+        full_name="TG Recipient",
+        is_active=True,
+        is_superadmin=True,
+        telegram_id=77712345,
+        telegram_notifications_enabled=True,
+    )
+    db_session.add(user)
+    await db_session.commit()
+    await db_session.refresh(user)
+
+    sent = []
+
+    async def fake_send(chat_id, text, reply_markup=None, **kwargs):
+        sent.append((chat_id, text))
+        return True
+
+    monkeypatch.setattr(telegram_service, "get_telegram_bot_token", lambda: "123456:fake-token")
+    monkeypatch.setattr(telegram_service, "send_telegram_message", fake_send)
+
+    count = await _dispatch_telegram_notifications(
+        db=db_session,
+        title="Запуск генератора",
+        body="Тестове повідомлення",
+        generator_id=None,
+        facility_id=None,
+        target_user_id=user.id,
+        now=now_utc(),
+        schedule_cache={},
+    )
+
+    assert count == 1
+    assert len(sent) == 1
+    assert sent[0][0] == 77712345
+    assert "Запуск генератора" in sent[0][1]
