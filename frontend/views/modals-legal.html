@@ -273,33 +273,91 @@
     </div>
   </div>
 
-  <!-- Modal: About App (Native Android APK Sidebar Menu) -->
+  <!-- Modal: About App (Native Android APK & Web/PWA Info & Diagnostics) -->
   <div id="modalAboutApp" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalAboutAppTitle">
-    <div class="modal-content" style="max-width: 460px;">
+    <div class="modal-content" style="max-width: 480px;">
       <div class="modal-header">
-        <h3 id="modalAboutAppTitle">ℹ️ Про додаток</h3>
-        <button type="button" class="modal-close-btn" onclick="closeModal('modalAboutApp')" aria-label="Закрити">✕</button>
+        <h3 id="modalAboutAppTitle" class="about-app-title">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          <span>Про додаток</span>
+        </h3>
+        <button type="button" class="close-btn" onclick="closeModal('modalAboutApp')" aria-label="Закрити">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
-      <div class="modal-body" style="padding-top: 0.75rem;">
-        <div style="display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1rem; padding: 0.75rem; border-radius: 12px; background: var(--bg-subtle); border: 1px solid var(--border-color);">
-          <img src="/frontend/icons/logo.png" alt="SD-GEN016" width="44" height="44" style="border-radius: 10px; flex-shrink: 0;">
-          <div>
-            <div style="font-weight: 700; font-size: 1rem;">SD-GEN016</div>
-            <div style="font-size: 0.8rem; color: var(--text-muted);">Service Desk Генератора · Android APK</div>
+      <div class="modal-body" style="padding-top: 0.5rem;">
+        <div class="about-app-hero">
+          <img src="/frontend/icons/logo.png" alt="SD-GEN016" width="48" height="48" class="about-app-logo">
+          <div class="about-app-hero-info">
+            <div class="about-app-name-row">
+              <span class="about-app-name">SD-GEN016</span>
+              <span id="aboutAppVersionChip" class="about-chip about-chip-accent">v—</span>
+            </div>
+            <div id="aboutAppSubtitle" class="about-app-sub">Service Desk Генератора</div>
+            <div class="about-app-chips">
+              <span id="aboutAppWebOtaChip" class="about-chip" style="display: none;">Web-OTA</span>
+              <span id="aboutAppSourceChip" class="about-chip">Визначення джерела…</span>
+            </div>
           </div>
+          <button type="button" id="aboutAppCheckUpdateBtn" class="btn-action btn-sm about-app-update-btn" onclick="triggerAboutAppUpdateCheck()" title="Перевірити оновлення">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          </button>
         </div>
-        <div style="display: flex; flex-direction: column; gap: 0.45rem;">
-          <button type="button" class="btn-action" style="justify-content: flex-start; width: 100%;" onclick="closeModal('modalAboutApp'); openModal('modalUserManual');">📖 Інструкція користувача</button>
-          <button type="button" class="btn-action" style="justify-content: flex-start; width: 100%;" onclick="closeModal('modalAboutApp'); openModal('modalPrivacyPolicy');">🔒 Політика конфіденційності</button>
-          <button type="button" class="btn-action" style="justify-content: flex-start; width: 100%;" onclick="closeModal('modalAboutApp'); openModal('modalTermsOfService');">📄 Умови використання</button>
-          <button type="button" class="btn-action" style="justify-content: flex-start; width: 100%;" onclick="closeModal('modalAboutApp'); openModal('modalOperationalSafety');">🦺 Безпека праці</button>
-          <button type="button" class="btn-action" style="justify-content: flex-start; width: 100%;" onclick="closeModal('modalAboutApp'); openModal('modalDataGovernance');">🛡️ Управління даними</button>
-          <button type="button" class="btn-action" style="justify-content: flex-start; width: 100%;" onclick="closeModal('modalAboutApp'); openModal('modalLicense');">📜 Ліцензія</button>
-          <a href="https://github.com/JhonDoelMe/SD-GEN016" target="_blank" rel="noopener noreferrer" class="btn-action" style="justify-content: flex-start; width: 100%; text-decoration: none; box-sizing: border-box;">🐙 GitHub Репозиторій</a>
+
+        <details class="about-tech-details" id="aboutAppTechDetails">
+          <summary class="about-tech-summary">
+            <span class="about-tech-summary-left">
+              <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+              <span>Технічні дані та діагностика</span>
+            </span>
+            <svg class="ui-icon about-tech-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="about-tech-body">
+            <div id="aboutAppTechGrid" class="about-tech-grid">
+              <div class="about-tech-row"><span class="about-tech-key">Завантаження</span><span class="about-tech-val">…</span></div>
+            </div>
+            <div class="about-tech-actions">
+              <button type="button" class="btn-action btn-sm" onclick="copyAboutAppDiagnostics()">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Копіювати діагностику</span>
+              </button>
+            </div>
+          </div>
+        </details>
+
+        <div class="about-app-links">
+          <button type="button" class="btn-action about-link-btn" onclick="closeModal('modalAboutApp'); openModal('modalUserManual');">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            <span>Інструкція користувача</span>
+          </button>
+          <button type="button" class="btn-action about-link-btn" onclick="closeModal('modalAboutApp'); openModal('modalPrivacyPolicy');">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Політика конфіденційності</span>
+          </button>
+          <button type="button" class="btn-action about-link-btn" onclick="closeModal('modalAboutApp'); openModal('modalTermsOfService');">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            <span>Умови використання</span>
+          </button>
+          <button type="button" class="btn-action about-link-btn" onclick="closeModal('modalAboutApp'); openModal('modalOperationalSafety');">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span>Безпека праці</span>
+          </button>
+          <button type="button" class="btn-action about-link-btn" onclick="closeModal('modalAboutApp'); openModal('modalDataGovernance');">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Управління даними</span>
+          </button>
+          <button type="button" class="btn-action about-link-btn" onclick="closeModal('modalAboutApp'); openModal('modalLicense');">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/></svg>
+            <span>Ліцензія</span>
+          </button>
+          <a href="https://github.com/JhonDoelMe/SD-GEN016" target="_blank" rel="noopener noreferrer" class="btn-action about-link-btn" style="text-decoration: none; box-sizing: border-box;">
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <span>GitHub Репозиторій</span>
+          </a>
         </div>
-        <div style="margin-top: 1rem; text-align: center; font-size: 0.78rem; color: var(--text-muted); line-height: 1.45;">
+        <div class="about-app-footer">
           Створено ТОВ «МАКСІ-ЮА» (MAXI-UA LLC), 2026.<br>
-          Усі права захищені · <a href="mailto:maxiuallc@gmail.com" style="color: var(--accent-cyan);">maxiuallc@gmail.com</a>
+          Усі права захищені · <a href="mailto:maxiuallc@gmail.com">maxiuallc@gmail.com</a>
         </div>
       </div>
       <div class="modal-actions">

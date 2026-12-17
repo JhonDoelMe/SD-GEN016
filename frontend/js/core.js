@@ -909,6 +909,9 @@ window.openModal = async function (id, options = {}) {
     const adjForm = document.getElementById('adjustmentForm');
     if (adjForm) adjForm.reset();
   }
+  if (id === 'modalAboutApp' && typeof window.refreshAboutAppModal === 'function') {
+    window.refreshAboutAppModal().catch(() => {});
+  }
   if (modal) {
     modal.style.display = 'flex';
     window._openModalStack = (window._openModalStack || []).filter((mId) => mId !== id);

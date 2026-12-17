@@ -407,6 +407,213 @@ body.modal-open {
   background: var(--bg-raised);
 }
 
+/* ==========================================
+   ℹ️ About App & Technical Diagnostics Modal
+   ========================================== */
+.about-app-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.about-app-hero {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 0.85rem;
+  padding: 0.8rem 0.85rem;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+}
+
+.about-app-logo {
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.about-app-hero-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.about-app-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.about-app-name {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--text-primary);
+}
+
+.about-app-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 0.1rem;
+}
+
+.about-app-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+}
+
+.about-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-secondary);
+  background: var(--bg-raised);
+  border: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.about-chip-accent {
+  color: var(--accent-cyan);
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+[data-theme="light"] .about-chip-accent {
+  color: #0369a1;
+  background: rgba(2, 132, 199, 0.1);
+  border-color: rgba(2, 132, 199, 0.28);
+}
+
+.about-app-update-btn {
+  flex-shrink: 0;
+  min-width: 34px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+}
+
+.about-tech-details {
+  margin-bottom: 0.85rem;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+}
+
+.about-tech-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.8rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  user-select: none;
+}
+
+.about-tech-summary::-webkit-details-marker {
+  display: none;
+}
+
+.about-tech-summary-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.about-tech-chevron {
+  transition: transform 0.18s ease;
+  color: var(--text-muted);
+}
+
+.about-tech-details[open] .about-tech-chevron {
+  transform: rotate(180deg);
+}
+
+.about-tech-body {
+  padding: 0.15rem 0.8rem 0.75rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.about-tech-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.about-tech-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: 0.78rem;
+  padding: 0.2rem 0;
+  border-bottom: 1px dashed var(--border-color);
+}
+
+.about-tech-row:last-child {
+  border-bottom: none;
+}
+
+.about-tech-key {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.about-tech-val {
+  color: var(--text-primary);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  text-align: right;
+  word-break: break-word;
+}
+
+.about-tech-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.65rem;
+}
+
+.about-app-links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.about-link-btn {
+  justify-content: flex-start;
+  width: 100%;
+  gap: 0.6rem;
+}
+
+.about-link-btn .ui-icon {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.about-app-footer {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.about-app-footer a {
+  color: var(--accent-cyan);
+}
+
 
 /* ==========================================
    📴 Offline Queue, Banner & Conflict Resolution UI

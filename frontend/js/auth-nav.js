@@ -1799,3 +1799,214 @@ window.unlinkMyGoogle = async function () {
     showToast(`Помилка: ${err.message}`, 'error');
   }
 };
+
+// ---------------------------------------------------------------------------
+// About App & Technical Diagnostics Modal
+// ---------------------------------------------------------------------------
+window._lastAboutDiagnosticsText = '';
+
+function _detectWebAssetVersion() {
+  try {
+    const s = document.querySelector('script[src*="/frontend/js/core.js"]');
+    const m = s && s.getAttribute('src')?.match(/[?&]v=([^&]+)/);
+    if (m && m[1]) return decodeURIComponent(m[1]);
+  } catch (_) {}
+  return '';
+}
+
+function _parseUaFallback(ua) {
+  const res = { os: '', device: '', browser: '' };
+  if (!ua) return res;
+  const androidMatch = ua.match(/Android\s+([0-9.]+)/i);
+  if (androidMatch) {
+    res.os = `Android ${androidMatch[1]}`;
+  } else if (/Windows NT/i.test(ua)) {
+    res.os = 'Windows';
+  } else if (/iPhone|iPad|iOS/i.test(ua)) {
+    res.os = 'iOS';
+  } else if (/Mac OS X/i.test(ua)) {
+    res.os = 'macOS';
+  } else if (/Linux/i.test(ua)) {
+    res.os = 'Linux';
+  }
+  const chromeMatch = ua.match(/Chrome\/([0-9.]+)/i);
+  if (chromeMatch) res.browser = `Chromium ${chromeMatch[1]}`;
+  const sdkMatch = ua.match(/SDK\s+(\d+)/i);
+  if (sdkMatch && res.os) res.os += ` (SDK ${sdkMatch[1]})`;
+  return res;
+}
+
+window.refreshAboutAppModal = async function () {
+  const versionChip = document.getElementById('aboutAppVersionChip');
+  const subtitleEl = document.getElementById('aboutAppSubtitle');
+  const webOtaChip = document.getElementById('aboutAppWebOtaChip');
+  const sourceChip = document.getElementById('aboutAppSourceChip');
+  const techGrid = document.getElementById('aboutAppTechGrid');
+  const updateBtn = document.getElementById('aboutAppCheckUpdateBtn');
+  if (!techGrid) return;
+
+  const isNative = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  const isStandalonePwa = Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator?.standalone);
+  const webAssetVer = _detectWebAssetVersion();
+
+  let nativeInfo = null;
+  if (isNative && window.Capacitor?.Plugins?.OtaUpdater) {
+    const plugin = window.Capacitor.Plugins.OtaUpdater;
+    try {
+      if (typeof plugin.getAppDiagnostics === 'function') {
+        nativeInfo = await plugin.getAppDiagnostics();
+      } else if (typeof plugin.getAppInfo === 'function') {
+        nativeInfo = await plugin.getAppInfo();
+      }
+    } catch (_) {
+      try {
+        if (typeof plugin.getAppInfo === 'function') {
+          nativeInfo = await plugin.getAppInfo();
+        }
+      } catch (__) {}
+    }
+  }
+
+  let serverVersion = '';
+  try {
+    const r = await fetch('/api/version', { cache: 'no-store' });
+    if (r.ok) {
+      const data = await r.json();
+      serverVersion = data?.version || '';
+    }
+  } catch (_) {}
+
+  const effectiveVer = (nativeInfo && nativeInfo.versionName) || webAssetVer || serverVersion || '—';
+  const buildCode = nativeInfo?.nativeVersionCode || nativeInfo?.versionCode || null;
+  const webBuild = nativeInfo?.webBuild || null;
+
+  if (versionChip) {
+    versionChip.textContent = buildCode ? `v${effectiveVer} (${buildCode})` : `v${effectiveVer}`;
+  }
+  if (subtitleEl) {
+    subtitleEl.textContent = isNative
+      ? 'Service Desk Генератора · Android APK'
+      : (isStandalonePwa ? 'Service Desk Генератора · PWA' : 'Service Desk Генератора · Web');
+  }
+  if (webOtaChip) {
+    if (isNative && webBuild) {
+      webOtaChip.style.display = 'inline-flex';
+      webOtaChip.textContent = nativeInfo?.isWebOtaActive ? `Web-OTA #${webBuild}` : `Вбудований Web #${webBuild}`;
+    } else {
+      webOtaChip.style.display = 'none';
+    }
+  }
+
+  let sourceLabel = isStandalonePwa ? 'Встановлений PWA' : 'Веб-браузер';
+  if (isNative) {
+    if (nativeInfo?.installSourceLabel) {
+      sourceLabel = nativeInfo.installSourceLabel;
+    } else {
+      sourceLabel = 'Офіційна сторінка сервісу (sdgen.pp.ua)';
+    }
+  }
+  if (sourceChip) {
+    sourceChip.textContent = sourceLabel;
+  }
+  if (updateBtn) {
+    updateBtn.style.display = isNative ? 'inline-flex' : 'none';
+  }
+
+  const uaFallback = _parseUaFallback(navigator.userAgent || '');
+  const deviceStr = nativeInfo && (nativeInfo.deviceManufacturer || nativeInfo.deviceModel)
+    ? `${nativeInfo.deviceManufacturer || ''} ${nativeInfo.deviceModel || ''}`.trim()
+    : (uaFallback.device || (navigator.platform || '—'));
+  const osStr = nativeInfo && nativeInfo.androidVersion
+    ? `Android ${nativeInfo.androidVersion}${nativeInfo.sdkInt ? ` (API ${nativeInfo.sdkInt})` : ''}`
+    : (uaFallback.os || '—');
+  const wvStr = (nativeInfo && nativeInfo.webviewVersion)
+    ? `WebView ${nativeInfo.webviewVersion}`
+    : (uaFallback.browser || '—');
+  const screenStr = `${window.innerWidth}×${window.innerHeight} @ ${(window.devicePixelRatio || 1).toFixed(2)}x`;
+  const serverOrigin = typeof window.getApiBaseUrl === 'function'
+    ? (window.getApiBaseUrl() || window.location.origin)
+    : window.location.origin;
+  const pushState = isNative
+    ? 'Android FCM'
+    : (('Notification' in window) ? `Web Push (${Notification.permission})` : 'Не підтримується');
+
+  const rows = [
+    ['Версія додатка', buildCode ? `v${effectiveVer} (build ${buildCode})` : `v${effectiveVer}`],
+    ['Версія сервера', serverVersion ? `v${serverVersion}` : (webAssetVer ? `v${webAssetVer}` : '—')],
+    ['Джерело', sourceLabel],
+  ];
+  if (isNative && nativeInfo?.packageName) {
+    rows.push(['Пакет (ID)', `${nativeInfo.packageName}${nativeInfo.buildType ? ` (${nativeInfo.buildType})` : ''}`]);
+  }
+  if (isNative && webBuild) {
+    rows.push(['Web-OTA бандл', `#${webBuild} (${nativeInfo.isWebOtaActive ? 'OTA активний' : 'базовий APK'})`]);
+  }
+  rows.push(['Пристрій', deviceStr]);
+  rows.push(['ОС / SDK', osStr]);
+  if (nativeInfo?.securityPatch) {
+    rows.push(['Патч безпеки', nativeInfo.securityPatch]);
+  }
+  if (nativeInfo?.abi) {
+    rows.push(['Архітектура CPU', nativeInfo.abi]);
+  }
+  rows.push(['Рушій / WebView', wvStr]);
+  rows.push(['Екран', screenStr]);
+  rows.push(['Сервер', serverOrigin]);
+  rows.push(['Мережа / Push', `${navigator.onLine === false ? 'Офлайн' : 'Онлайн'} · ${pushState}`]);
+
+  techGrid.innerHTML = '';
+  const plainLines = ['=== SD-GEN016 Diagnostics ==='];
+  rows.forEach(([k, v]) => {
+    const row = document.createElement('div');
+    row.className = 'about-tech-row';
+    const keyEl = document.createElement('span');
+    keyEl.className = 'about-tech-key';
+    keyEl.textContent = k;
+    const valEl = document.createElement('span');
+    valEl.className = 'about-tech-val';
+    valEl.textContent = String(v || '—');
+    row.appendChild(keyEl);
+    row.appendChild(valEl);
+    techGrid.appendChild(row);
+    plainLines.push(`${k}: ${v || '—'}`);
+  });
+  window._lastAboutDiagnosticsText = plainLines.join('\n');
+};
+
+window.copyAboutAppDiagnostics = async function () {
+  const text = window._lastAboutDiagnosticsText || '';
+  if (!text) return;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    showToast('Технічні дані скопійовано', 'success');
+  } catch (_) {
+    showToast('Не вдалося скопіювати дані', 'warning');
+  }
+};
+
+window.triggerAboutAppUpdateCheck = async function () {
+  try {
+    if (window.ViewLoader?.ensureScript && typeof window.checkForAppUpdates !== 'function') {
+      await window.ViewLoader.ensureScript('ota-updater.js');
+    }
+    if (typeof window.checkForAppUpdates === 'function') {
+      closeModal('modalAboutApp');
+      await window.checkForAppUpdates({ manual: true });
+    } else {
+      showToast('Перевірка оновлень доступна в Android APK', 'info');
+    }
+  } catch (err) {
+    showToast(`Помилка перевірки оновлень: ${err.message}`, 'error');
+  }
+};

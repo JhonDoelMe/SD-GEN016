@@ -2,9 +2,14 @@ package ua.pp.sdgen.app;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.InstallSourceInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.webkit.WebView;
 
 import com.getcapacitor.Bridge;
 import com.getcapacitor.JSObject;
@@ -58,6 +63,85 @@ public class OtaUpdaterPlugin extends Plugin {
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Не вдалося отримати версію додатка: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
+    public void getAppDiagnostics(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            WebOtaManager.WebOtaState state = WebOtaManager.getState(ctx);
+            String pkg = ctx.getPackageName();
+
+            String installerPkg = null;
+            try {
+                PackageManager pm = ctx.getPackageManager();
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    InstallSourceInfo srcInfo = pm.getInstallSourceInfo(pkg);
+                    if (srcInfo != null) {
+                        installerPkg = srcInfo.getInstallingPackageName();
+                        if (installerPkg == null || installerPkg.isEmpty()) {
+                            installerPkg = srcInfo.getInitiatingPackageName();
+                        }
+                    }
+                } else {
+                    @SuppressWarnings("deprecation")
+                    String legacyInstaller = pm.getInstallerPackageName(pkg);
+                    installerPkg = legacyInstaller;
+                }
+            } catch (Exception ignored) {
+                installerPkg = null;
+            }
+
+            boolean isGooglePlay = "com.android.vending".equals(installerPkg);
+            String installSource = isGooglePlay ? "google_play" : "direct_apk";
+            String installSourceLabel = isGooglePlay
+                ? "Google Play (Офіційний)"
+                : "Офіційна сторінка сервісу (sdgen.pp.ua)";
+
+            String webviewVersion = "";
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    PackageInfo wvPkg = WebView.getCurrentWebViewPackage();
+                    if (wvPkg != null && wvPkg.versionName != null) {
+                        webviewVersion = wvPkg.versionName;
+                    }
+                }
+            } catch (Exception ignored) {
+                webviewVersion = "";
+            }
+
+            String primaryAbi = (Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0)
+                ? Build.SUPPORTED_ABIS[0]
+                : "";
+            String securityPatch = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Build.VERSION.SECURITY_PATCH != null)
+                ? Build.VERSION.SECURITY_PATCH
+                : "";
+
+            JSObject ret = new JSObject();
+            ret.put("packageName", pkg);
+            ret.put("versionName", state.effectiveVersionName);
+            ret.put("versionCode", state.nativeVersionCode);
+            ret.put("nativeVersionCode", state.nativeVersionCode);
+            ret.put("nativeVersionName", state.nativeVersionName);
+            ret.put("webBuild", state.effectiveWebBuild);
+            ret.put("isWebOtaActive", state.isWebOtaActive);
+            ret.put("hasPendingBoot", state.hasPendingBoot);
+            ret.put("buildType", BuildConfig.BUILD_TYPE);
+            ret.put("installerPackage", installerPkg != null ? installerPkg : "");
+            ret.put("installSource", installSource);
+            ret.put("installSourceLabel", installSourceLabel);
+            ret.put("deviceManufacturer", Build.MANUFACTURER != null ? Build.MANUFACTURER : "");
+            ret.put("deviceBrand", Build.BRAND != null ? Build.BRAND : "");
+            ret.put("deviceModel", Build.MODEL != null ? Build.MODEL : "");
+            ret.put("androidVersion", Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE : "");
+            ret.put("sdkInt", Build.VERSION.SDK_INT);
+            ret.put("securityPatch", securityPatch);
+            ret.put("abi", primaryAbi);
+            ret.put("webviewVersion", webviewVersion);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Не вдалося отримати технічні дані додатка: " + e.getMessage(), e);
         }
     }
 
