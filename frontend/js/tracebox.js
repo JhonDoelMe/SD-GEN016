@@ -567,10 +567,15 @@
       if (event.error) {
         captureException(event.error, { tags: { mechanism: "window.onerror" } });
       } else {
+        // Ignore unactionable cross-origin / WebView-injected "Script error." (e.g. Telegram in-app browser)
+        const rawMsg = (event && typeof event.message === "string") ? event.message.trim() : "";
+        if ((!rawMsg || /^Script error\.?$/i.test(rawMsg)) && !event.filename && !event.lineno && !event.colno) {
+          return;
+        }
         captureException(
           {
             name: "ErrorEvent",
-            message: event.message || "Script error",
+            message: rawMsg || "Script error",
             stack: event.filename ? `at ${event.filename}:${event.lineno || 0}:${event.colno || 0}` : "",
           },
           { tags: { mechanism: "window.onerror" } }
