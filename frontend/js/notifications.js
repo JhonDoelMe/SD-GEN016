@@ -146,6 +146,9 @@ window.syncPushSubscriptionWithServer = async function(silent = true) {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     return false;
   }
+  if (silent && window._pushServiceUnavailable) {
+    return false;
+  }
   if (!token || !currentUser || Notification.permission !== 'granted') {
     return false;
   }
@@ -221,8 +224,25 @@ window.syncPushSubscriptionWithServer = async function(silent = true) {
     checkPushSubscriptionStatus();
     return true;
   } catch (err) {
+    const errMsg = String((err && err.message) || err || '');
+    const isPushServiceUnavailable = Boolean(
+      err && (
+        err.name === 'AbortError' ||
+        err.name === 'NotSupportedError' ||
+        /push service not available|push service error/i.test(errMsg)
+      )
+    );
+    if (isPushServiceUnavailable) {
+      window._pushServiceUnavailable = true;
+      if (!silent) {
+        showToast('Push-сервіс недоступний у цьому браузері або WebView', 'warning');
+      } else {
+        console.debug('Auto push sync skipped (push service unavailable):', errMsg);
+      }
+      return false;
+    }
     if (!silent) {
-      showToast('Помилка підписки: ' + err.message, 'error');
+      showToast('Помилка підписки: ' + errMsg, 'error');
     } else {
       console.warn('Auto push sync:', err);
     }
