@@ -1043,7 +1043,7 @@ function renderCanisterPoolsSection(pools, txs) {
 
   if (tbody) {
     if (!pools || pools.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:var(--text-muted);">Пули каністр не налаштовані. Натисніть «🛢️ + Пул каністр» щоб закріпити каністри за об\'єктом.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:var(--text-muted);">Пули каністр не налаштовані. Натисніть «+ Пул каністр», щоб закріпити каністри за об\'єктом.</td></tr>';
     } else {
       tbody.innerHTML = pools.map((p) => `
         <tr>

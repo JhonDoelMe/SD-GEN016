@@ -19,7 +19,7 @@
               <small style="color: var(--text-muted);">Керування об'єктами, регіонами тривог/погоди та графіками відключень YASNO</small>
             </div>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button type="button" id="addFacilityBtn" class="btn-action" onclick="openCreateFacilityModal()">+ Створити об'єкт</button>
+              <button type="button" id="addFacilityBtn" class="btn-toolbar" onclick="openCreateFacilityModal()">+ Створити об'єкт</button>
             </div>
           </div>
           <div class="table-wrapper">
@@ -46,7 +46,7 @@
               <small style="color: var(--text-muted);">Параметри потужності, об'єму паливного бака, типу палива та витрати</small>
             </div>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button type="button" id="addGeneratorBtn" class="btn-action" onclick="openCreateGeneratorModal()">+ Створити генератор</button>
+              <button type="button" id="addGeneratorBtn" class="btn-toolbar" onclick="openCreateGeneratorModal()">+ Створити генератор</button>
             </div>
           </div>
           <div class="table-wrapper">
@@ -70,7 +70,7 @@
         <details class="admin-spoiler" id="spoilerDefaultChain" style="margin-top: 1.25rem;">
           <summary class="admin-spoiler-summary">
             <div class="admin-spoiler-heading">
-              <span class="admin-spoiler-title">🔗 Стартовий ланцюжок за замовчуванням</span>
+              <span class="admin-spoiler-title">Стартовий ланцюжок за замовчуванням</span>
               <span class="admin-spoiler-sub">Базова зв'язка Об'єкт ➔ Генератор ➔ Склад ПММ при вході в систему та для автозвітів</span>
             </div>
             <div class="admin-spoiler-meta">
@@ -84,21 +84,21 @@
             </p>
             <div class="settings-grid-chain">
               <div class="form-group" style="margin-bottom: 0;">
-                <label>🏢 Об'єкт за замовчуванням</label>
+                <label>Об'єкт за замовчуванням</label>
                 <select id="sysDefaultFacilityId" onchange="onAdminDefaultFacilityChange()"></select>
               </div>
               <div class="form-group" style="margin-bottom: 0;">
-                <label>⚡ Генератор за замовчуванням</label>
+                <label>Генератор за замовчуванням</label>
                 <select id="sysDefaultGeneratorId"></select>
               </div>
               <div class="form-group" style="margin-bottom: 0;">
-                <label>🛢️ Склад ПММ за замовчуванням</label>
+                <label>Склад ПММ за замовчуванням</label>
                 <select id="sysDefaultFuelStockId"></select>
               </div>
             </div>
             <div class="settings-card-actions">
               <button type="button" id="btnSaveDefaultChain" class="btn-primary" style="width: auto;" onclick="saveDefaultChainSettings()">
-                💾 Зберегти ланцюжок за замовчуванням
+                Зберегти ланцюжок за замовчуванням
               </button>
             </div>
           </div>
@@ -110,12 +110,12 @@
         <div class="panel" style="margin-bottom: 1.5rem;">
           <div class="panel-header">
             <div>
-              <h3 style="margin-bottom: 0.25rem;">🛢️ Склади ПММ та пули каністр</h3>
+              <h3 style="margin-bottom: 0.25rem;">Склади ПММ та пули каністр</h3>
               <small style="color: var(--text-muted);">Налаштування складів палива та закріплених каністр обраного об'єкта</small>
             </div>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button type="button" id="btnFuelNewCanisterPool" class="btn-action" onclick="openCreateCanisterPoolModal()">🛢️ + Пул каністр</button>
-              <button type="button" id="btnFuelNewStock" class="btn-action" onclick="openModal('modalNewStock')">📦 + Новий склад</button>
+              <button type="button" id="btnFuelNewCanisterPool" class="btn-toolbar" onclick="openCreateCanisterPoolModal()">+ Пул каністр</button>
+              <button type="button" id="btnFuelNewStock" class="btn-toolbar" onclick="openModal('modalNewStock')">+ Новий склад</button>
             </div>
           </div>
 
@@ -168,42 +168,42 @@
           <div class="panel-header" style="flex-wrap: wrap; gap: 0.75rem;">
             <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">
               <div>
-                <h3 style="margin-bottom: 0.25rem;">⛽ Табло цін АЗК та Фіксовані тарифи</h3>
+                <h3 style="margin-bottom: 0.25rem;">Табло цін АЗК та Фіксовані тарифи</h3>
                 <small style="color: var(--text-muted);">Ціни мереж WOG / OKKO та власні договірні тарифи підприємства</small>
               </div>
               <div class="fuel-provider-tabs">
-                <button type="button" id="tabFuelProviderWog" class="fuel-tab-btn active-wog" onclick="switchSettingsFuelProvider('wog')">🟢 АЗК WOG</button>
-                <button type="button" id="tabFuelProviderOkko" class="fuel-tab-btn" onclick="switchSettingsFuelProvider('okko')">🟡 АЗК OKKO</button>
+                <button type="button" id="tabFuelProviderWog" class="fuel-tab-btn active-wog" onclick="switchSettingsFuelProvider('wog')"><span class="fuel-provider-dot wog"></span><span>АЗК WOG</span></button>
+                <button type="button" id="tabFuelProviderOkko" class="fuel-tab-btn" onclick="switchSettingsFuelProvider('okko')"><span class="fuel-provider-dot okko"></span><span>АЗК OKKO</span></button>
               </div>
             </div>
             <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
-              <a id="sysFuelProviderUrl" href="https://wog.ua/ua/fuels/" target="_blank" rel="noopener" style="color: #38bdf8; text-decoration: underline; font-size: 0.82rem;">wog.ua/ua/fuels</a>
-              <span id="sysInternetPricesMeta" style="font-size: 0.8rem; color: #94a3b8;">Джерело: АЗК WOG</span>
-              <button type="button" id="btnRefreshFuelPrices" class="btn-action" style="padding: 0.35rem 0.85rem; font-size: 0.82rem; min-height: auto; flex-direction: row; border-color: #22c55e; color: #4ade80;" onclick="refreshFuelPricesFromInternet()">🟢 Оновити ціни WOG</button>
+              <a id="sysFuelProviderUrl" href="https://wog.ua/ua/fuels/" target="_blank" rel="noopener" class="admin-link-accent">wog.ua/ua/fuels</a>
+              <span id="sysInternetPricesMeta" class="admin-meta-muted">Джерело: АЗК WOG</span>
+              <button type="button" id="btnRefreshFuelPrices" class="btn-toolbar btn-sm btn-toolbar-green" onclick="refreshFuelPricesFromInternet()"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span>Оновити ціни WOG</span></button>
             </div>
           </div>
 
           <p style="font-size: 0.83rem; color: var(--text-muted); margin-bottom: 0.85rem;">
             Актуальне табло роздрібних цін мереж <b>АЗК WOG</b> та <b>АЗК OKKO</b>. Якщо власна договірна ціна нижче встановлена як <b>0</b>, при оприбуткуванні палива без суми чека система автоматично розраховує вартість за ціною обраної мережі АЗС.
           </p>
-          <div id="wogPriceBoard" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0.65rem; margin-bottom: 1.1rem;"></div>
-          <div id="okkoPriceBoard" style="display: none; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0.65rem; margin-bottom: 1.1rem;"></div>
+          <div id="wogPriceBoard" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); gap: 0.65rem; margin-bottom: 1.1rem;"></div>
+          <div id="okkoPriceBoard" style="display: none; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); gap: 0.65rem; margin-bottom: 1.1rem;"></div>
 
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 1rem; margin-bottom: 1rem;">
             <div class="form-group" style="margin-bottom: 0;">
               <label>Власна ціна А-95 (грн/л, <b>0 = ціна АЗС</b>)</label>
               <input type="number" step="0.01" min="0" id="sysPriceA95" value="0">
-              <small id="sysNetHintA95" style="color: #4ade80; display: block; margin-top: 0.3rem; font-weight: 500;">WOG: 92.90 грн/л | OKKO: 92.90 грн/л</small>
+              <small id="sysNetHintA95" class="admin-price-hint">WOG: 92.90 грн/л | OKKO: 92.90 грн/л</small>
             </div>
             <div class="form-group" style="margin-bottom: 0;">
               <label>Власна ціна ДП (грн/л, <b>0 = ціна АЗС</b>)</label>
               <input type="number" step="0.01" min="0" id="sysPriceDP" value="0">
-              <small id="sysNetHintDP" style="color: #4ade80; display: block; margin-top: 0.3rem; font-weight: 500;">WOG: 103.50 грн/л | OKKO: 106.90 грн/л</small>
+              <small id="sysNetHintDP" class="admin-price-hint">WOG: 103.50 грн/л | OKKO: 106.90 грн/л</small>
             </div>
             <div class="form-group" style="margin-bottom: 0;">
               <label>Власна ціна А-92 (грн/л, <b>0 = ціна АЗС</b>)</label>
               <input type="number" step="0.01" min="0" id="sysPriceA92" value="0">
-              <small id="sysNetHintA92" style="color: #4ade80; display: block; margin-top: 0.3rem; font-weight: 500;">WOG: 92.90 грн/л | OKKO: 92.90 грн/л</small>
+              <small id="sysNetHintA92" class="admin-price-hint">WOG: 92.90 грн/л | OKKO: 92.90 грн/л</small>
             </div>
           </div>
 
@@ -211,7 +211,7 @@
             <label class="settings-toggle-item">
               <input type="checkbox" id="sysAutoFetchPrices" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">🌐 Автоматичне оновлення цін пального з табло АЗК WOG</span>
+                <span class="settings-toggle-title">Автоматичне оновлення цін пального з табло АЗК WOG</span>
                 <span class="settings-toggle-desc">Автоматично підтягувати актуальні роздрібні ціни з офіційного сайту <code>wog.ua/ua/fuels/</code> для розрахунку вартості палива, коли сума чека не вказана.</span>
               </div>
             </label>
@@ -219,7 +219,7 @@
 
           <div class="settings-card-actions">
             <button type="button" id="btnSaveFuelTariffs" class="btn-primary" style="width: auto;" onclick="saveSystemSection('fuel_tariffs', this)">
-              💾 Зберегти тарифи пального
+              Зберегти тарифи пального
             </button>
           </div>
         </div>
@@ -230,14 +230,14 @@
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h3 style="margin-bottom: 0.25rem;">🔔 Налаштування системних сповіщень</h3>
+              <h3 style="margin-bottom: 0.25rem;">Налаштування системних сповіщень</h3>
               <small style="color: var(--text-muted);">Глобальні правила тригерів та журнал розсилок (персональна підписка пристрою — у меню акаунта)</small>
             </div>
           </div>
         <!-- Notification Types & Thresholds Settings -->
         <div class="info-card-block">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-            <h4 style="margin: 0; color: var(--text-primary);">⚙️ Правила та типи сповіщень</h4>
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem;">
+            <h4 style="margin: 0; color: var(--text-primary);">Правила та типи сповіщень</h4>
             <small style="color: var(--text-muted);">Зміни застосовуються для всієї системи (Адмін)</small>
           </div>
 
@@ -250,20 +250,20 @@
 
               <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer; font-size: 0.9rem; color: var(--text-primary);">
                 <input type="checkbox" id="notifStartEnabled" checked style="width: 1.1rem; height: 1.1rem; accent-color: var(--accent-green);">
-                <span>🟢 <b>Запуск генератора</b> (повідомлення про час старту, оператора, мотогодини та паливо)</span>
+                <span><b>Запуск генератора</b> (повідомлення про час старту, оператора, мотогодини та паливо)</span>
               </label>
 
               <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer; font-size: 0.9rem; color: var(--text-primary);">
                 <input type="checkbox" id="notifStopEnabled" checked style="width: 1.1rem; height: 1.1rem; accent-color: var(--accent-red);">
-                <span>🔴 <b>Зупинка генератора</b> (відпрацьований час, розрахункова витрата палива та залишок)</span>
+                <span><b>Зупинка генератора</b> (відпрацьований час, розрахункова витрата палива та залишок)</span>
               </label>
 
               <div class="notif-rule-group">
                 <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer; font-size: 0.9rem; margin-bottom: 0.5rem; color: var(--text-primary);">
                   <input type="checkbox" id="notifLowFuelEnabled" checked style="width: 1.1rem; height: 1.1rem; accent-color: var(--accent-amber);">
-                  <span>⚠️ <b>Критичний залишок палива в баку</b></span>
+                  <span><b>Критичний залишок палива в баку</b></span>
                 </label>
-                <div style="display: flex; align-items: center; gap: 0.75rem; margin-left: 1.85rem; color: var(--text-primary);">
+                <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; margin-left: 1.85rem; color: var(--text-primary);">
                   <label for="notifLowFuelThreshold" style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">Поріг спрацювання тривоги:</label>
                   <input type="number" id="notifLowFuelThreshold" step="0.5" min="1" max="100" value="5.0" class="notif-num-input" style="width: 90px;">
                   <span style="font-size: 0.85rem; color: var(--text-muted);">літрів</span>
@@ -273,9 +273,9 @@
               <div class="notif-rule-group">
                 <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer; font-size: 0.9rem; margin-bottom: 0.5rem; color: var(--text-primary);">
                   <input type="checkbox" id="notifMaintEnabled" checked style="width: 1.1rem; height: 1.1rem; accent-color: var(--accent-purple);">
-                  <span>🔧 <b>Нагадування про планове ТО</b> (коли наближається або прострочено регламент)</span>
+                  <span><b>Нагадування про планове ТО</b> (коли наближається або прострочено регламент)</span>
                 </label>
-                <div style="margin-left: 1.85rem; display: flex; align-items: center; gap: 0.75rem; color: var(--text-primary);">
+                <div style="margin-left: 1.85rem; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.75rem; color: var(--text-primary);">
                   <span style="font-size: 0.85rem; color: var(--text-muted);">Частота нагадувань:</span>
                   <input type="number" id="notifMaxMaintPerDay" min="1" max="2" value="2" class="notif-num-input" style="width: 70px;">
                   <span style="font-size: 0.85rem; color: var(--accent-purple);"><b>рази на добу (не більше 2 разів за правилами)</b></span>
@@ -284,47 +284,47 @@
 
               <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer; font-size: 0.9rem; color: var(--text-primary); border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
                 <input type="checkbox" id="notifFaultsEnabled" checked style="width: 1.1rem; height: 1.1rem; accent-color: var(--accent-red);">
-                <span>🚨 <b>Критичні несправності та аварійні блокування</b></span>
+                <span><b>Критичні несправності та аварійні блокування</b></span>
               </label>
 
               <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer; font-size: 0.9rem; color: var(--text-primary); border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
                 <input type="checkbox" id="notifAirAlertsEnabled" checked style="width: 1.1rem; height: 1.1rem; accent-color: var(--accent-red);">
-                <span>🚨 <b>Повітряна тривога на об'єкті</b> (миттєве сповіщення про тривогу, ракетну небезпеку або БПЛА)</span>
+                <span><b>Повітряна тривога на об'єкті</b> (миттєве сповіщення про тривогу, ракетну небезпеку або БПЛА)</span>
               </label>
 
               <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer; font-size: 0.9rem; color: var(--text-primary);">
                 <input type="checkbox" id="notifAirAlertEndEnabled" checked style="width: 1.1rem; height: 1.1rem; accent-color: var(--accent-green);">
-                <span>🟢 <b>Відбій повітряної тривоги</b> (сповіщення про скасування загрози та тривалість тривоги)</span>
+                <span><b>Відбій повітряної тривоги</b> (сповіщення про скасування загрози та тривалість тривоги)</span>
               </label>
 
               <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer; font-size: 0.9rem; color: var(--text-primary); border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
                 <input type="checkbox" id="notifYasnoEnabled" checked style="width: 1.1rem; height: 1.1rem; accent-color: var(--accent-amber);">
-                <span>⚡ <b>Графіки відключень YASNO</b> (попередження за 20–35 хв до планового знеструмлення об'єкта)</span>
+                <span><b>Графіки відключень YASNO</b> (попередження за 20–35 хв до планового знеструмлення об'єкта)</span>
               </label>
 
               <div class="notif-rule-group" style="border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
                 <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer; font-size: 0.9rem; margin-bottom: 0.5rem; color: var(--text-primary);">
                   <input type="checkbox" id="notifWeatherWarningsEnabled" checked style="width: 1.1rem; height: 1.1rem; accent-color: var(--accent-amber);">
-                  <span>🌩️ <b>Небезпечні погодні явища (УкрГМЦ · MeteoAlarm)</b></span>
+                  <span><b>Небезпечні погодні явища (УкрГМЦ · MeteoAlarm)</b></span>
                 </label>
-                <div style="margin-left: 1.85rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; color: var(--text-primary);">
+                <div style="margin-left: 1.85rem; display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; color: var(--text-primary);">
                   <label for="notifWeatherWarningMinLevel" style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">Мінімальний рівень для Push:</label>
-                  <select id="notifWeatherWarningMinLevel" class="notif-num-input" style="min-width: 240px;">
-                    <option value="orange">🟠 II Помаранчевий і III Червоний (рекомендовано)</option>
-                    <option value="yellow">⚠️ Усі рівні (вкл. I Жовтий)</option>
-                    <option value="red">🔴 Лише III Червоний (надзвичайні)</option>
+                  <select id="notifWeatherWarningMinLevel" class="notif-num-input" style="width: min(100%, 340px); min-width: 0;">
+                    <option value="orange">II Помаранчевий і III Червоний (рекомендовано)</option>
+                    <option value="yellow">Усі рівні (вкл. I Жовтий)</option>
+                    <option value="red">Лише III Червоний (надзвичайні)</option>
                   </select>
                 </div>
               </div>
 
               <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer; font-size: 0.9rem; color: var(--text-primary); border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
                 <input type="checkbox" id="notifOutsideScheduleEnabled" checked style="width: 1.1rem; height: 1.1rem; accent-color: var(--accent-amber);">
-                <span>⏰ <b>Робота поза робочим графіком</b> (тривога, коли генератор працює після завершення дозволеного часу)</span>
+                <span><b>Робота поза робочим графіком</b> (тривога, коли генератор працює після завершення дозволеного часу)</span>
               </label>
             </div>
 
             <button type="submit" class="btn-primary">
-              💾 Зберегти налаштування сповіщень
+              Зберегти налаштування сповіщень
             </button>
           </form>
         </div>
@@ -334,7 +334,7 @@
         <div class="panel" id="emailReportsAdminCard" style="margin-top: 1.25rem;">
           <div class="panel-header">
             <div>
-              <h3 style="margin-bottom: 0.25rem;">📧 Email-сповіщення та Щотижневий звіт</h3>
+              <h3 style="margin-bottom: 0.25rem;">Email-сповіщення та Щотижневий звіт</h3>
               <small style="color: var(--text-muted);">Тригери електронної пошти, відновлення пароля та автоматична розсилка звітів (PDF з печаткою / Excel)</small>
             </div>
           </div>
@@ -343,7 +343,7 @@
             <label class="settings-toggle-item" style="border-color: rgba(56, 189, 248, 0.35);">
               <input type="checkbox" id="sysSmtpEnabled">
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title settings-title-cyan" style="font-size: 0.95rem;">🔔 Увімкнути систему сповіщень на Email</span>
+                <span class="settings-toggle-title" style="font-size: 0.95rem;">Увімкнути систему сповіщень на Email</span>
                 <span class="settings-toggle-desc">Дозволяє надсилання одноразових посилань для відновлення пароля, сповіщень про безпеку, аварійних зупинок генераторів та щотижневих звітів.</span>
               </div>
             </label>
@@ -353,56 +353,56 @@
             <label class="settings-toggle-item">
               <input type="checkbox" id="sysEmailNotifyPwdChange" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">🛡️ Зміна пароля</span>
+                <span class="settings-toggle-title">Зміна пароля</span>
                 <span class="settings-toggle-desc">Лист безпеки користувачу з фіксацією дати та IP-адреси.</span>
               </div>
             </label>
             <label class="settings-toggle-item">
               <input type="checkbox" id="sysEmailNotifySafetyStop" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">🚨 Автостоп (запобіжник / графік)</span>
+                <span class="settings-toggle-title">Автостоп (запобіжник / графік)</span>
                 <span class="settings-toggle-desc">Лист відповідальним при вимкненні >12 год або за розкладом.</span>
               </div>
             </label>
             <label class="settings-toggle-item">
               <input type="checkbox" id="sysEmailNotifyEmptyTank" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">🪫 Вичерпання палива (0 л)</span>
+                <span class="settings-toggle-title">Вичерпання палива (0 л)</span>
                 <span class="settings-toggle-desc">Терміновий лист при падінні залишку в баку до 0 л.</span>
               </div>
             </label>
             <label class="settings-toggle-item">
               <input type="checkbox" id="sysEmailNotifyLowFuel" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">⚠️ Низький рівень палива</span>
+                <span class="settings-toggle-title">Низький рівень палива</span>
                 <span class="settings-toggle-desc">Сповіщення відповідальним при перетині порогу палива.</span>
               </div>
             </label>
             <label class="settings-toggle-item">
               <input type="checkbox" id="sysEmailNotifyOutsideSchedule" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">⏰ Робота поза графіком</span>
+                <span class="settings-toggle-title">Робота поза графіком</span>
                 <span class="settings-toggle-desc">Попередження, якщо генератор працює після завершення зміни.</span>
               </div>
             </label>
             <label class="settings-toggle-item">
               <input type="checkbox" id="sysEmailNotifyCriticalFault" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">💥 Критичні несправності</span>
+                <span class="settings-toggle-title">Критичні несправності</span>
                 <span class="settings-toggle-desc">Миттєві деталі критичної несправності відповідальним особам.</span>
               </div>
             </label>
             <label class="settings-toggle-item">
               <input type="checkbox" id="sysEmailNotifyMaintenance" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">🔧 Наближення планового ТО</span>
+                <span class="settings-toggle-title">Наближення планового ТО</span>
                 <span class="settings-toggle-desc">Нагадування адмінам і операторам про необхідність ТО.</span>
               </div>
             </label>
             <label class="settings-toggle-item">
               <input type="checkbox" id="sysEmailWeeklyEnabled">
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">📊 Щотижневий автоматичний звіт</span>
+                <span class="settings-toggle-title">Щотижневий автоматичний звіт</span>
                 <span class="settings-toggle-desc">Офіційний PDF із цифровою печаткою PAdES (або Excel) щотижня на пошту керівництва.</span>
               </div>
             </label>
@@ -411,16 +411,16 @@
           <!-- Щотижневий звіт налаштування -->
           <div class="smtp-weekly-card" style="margin-bottom: 1rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
-              <h5 class="smtp-weekly-title" style="margin: 0;">📊 Параметри щотижневого звіту</h5>
-              <button type="button" class="btn-smtp-pill weekly" onclick="openSendWeeklyReportModal()">📊 Надіслати звіт зараз</button>
+              <h5 class="smtp-weekly-title" style="margin: 0;">Параметри щотижневого звіту</h5>
+              <button type="button" class="btn-smtp-pill weekly" onclick="openSendWeeklyReportModal()">Надіслати звіт зараз</button>
             </div>
             <div class="smtp-weekly-grid">
               <div class="form-group smtp-weekly-group">
                 <label class="smtp-field-label">Формат файлу звіту</label>
                 <select id="sysEmailWeeklyFormat">
-                  <option value="pdf">📄 PDF з електронною печаткою (рекомендовано)</option>
-                  <option value="xlsx">📊 Excel (.xlsx, 6 аркушів)</option>
-                  <option value="both">📎 PDF (з печаткою) + Excel (.xlsx)</option>
+                  <option value="pdf">PDF з електронною печаткою (рекомендовано)</option>
+                  <option value="xlsx">Excel (.xlsx, 6 аркушів)</option>
+                  <option value="both">PDF (з печаткою) + Excel (.xlsx)</option>
                 </select>
               </div>
               <div class="form-group smtp-weekly-group">
@@ -444,11 +444,11 @@
                 <input type="time" id="sysEmailWeeklyTime" value="08:00">
               </div>
               <div class="form-group smtp-weekly-group">
-                <label class="smtp-field-label">🏢 Об'єкт звіту</label>
+                <label class="smtp-field-label">Об'єкт звіту</label>
                 <select id="sysEmailWeeklyFacilityId" onchange="onAdminEmailWeeklyFacilityChange()"></select>
               </div>
               <div class="form-group smtp-weekly-group">
-                <label class="smtp-field-label">⚡ Генератор звіту</label>
+                <label class="smtp-field-label">Генератор звіту</label>
                 <select id="sysEmailWeeklyGeneratorId"></select>
               </div>
             </div>
@@ -456,7 +456,7 @@
 
           <div class="settings-card-actions">
             <button type="button" id="btnSaveEmailReports" class="btn-primary" style="width: auto;" onclick="saveSystemSection('email_reports', this)">
-              💾 Зберегти Email та звіти
+              Зберегти Email та звіти
             </button>
           </div>
         </div>
@@ -465,7 +465,7 @@
         <details class="admin-spoiler" id="spoilerSmtpGateways" style="margin-top: 1.25rem;">
           <summary class="admin-spoiler-summary">
             <div class="admin-spoiler-heading">
-              <span class="admin-spoiler-title settings-title-cyan">📮 Поштові шлюзи (Primary &amp; Fallback SMTP)</span>
+              <span class="admin-spoiler-title">Поштові шлюзи (Primary &amp; Fallback SMTP)</span>
               <span class="admin-spoiler-sub">Рідкісне технічне налаштування: облікові дані Gmail + резервний Ukr.net Failover</span>
             </div>
             <div class="admin-spoiler-meta">
@@ -477,11 +477,11 @@
             <p style="font-size: 0.83rem; color: var(--text-muted); margin-bottom: 1rem;">
               Система використовує <b>Основний SMTP</b> (наприклад, Gmail з паролем додатку). Якщо зв'язок з основним сервером переривається, система автоматично перемикається (<b>Failover</b>) на <b>Резервний SMTP</b> (наприклад, Ukr.net).
             </p>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; margin-bottom: 1rem;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 1.25rem; margin-bottom: 1rem;">
               <!-- Основний SMTP (Gmail) -->
               <div class="smtp-primary-card">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                  <strong class="smtp-primary-title">🌐 1. Основний SMTP (Primary)</strong>
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem;">
+                  <strong class="smtp-primary-title">1. Основний SMTP (Primary)</strong>
                   <span class="smtp-primary-badge">Рекомендовано Gmail</span>
                 </div>
                 <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem;">
@@ -514,8 +514,8 @@
 
               <!-- Резервний SMTP (Ukr.net) -->
               <div class="smtp-fallback-card">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                  <strong class="smtp-fallback-title">🛡️ 2. Резервний SMTP (Fallback)</strong>
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem;">
+                  <strong class="smtp-fallback-title">2. Резервний SMTP (Fallback)</strong>
                   <label class="smtp-fallback-toggle">
                     <input type="checkbox" id="sysSmtpFallbackEnabled">
                     <span>Увімкнено</span>
@@ -551,15 +551,15 @@
             </div>
 
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-              <span style="font-size: 0.8rem; color: var(--text-muted); margin-right: 0.35rem;">🧪 Тестування SMTP:</span>
-              <button type="button" class="btn-smtp-pill primary" onclick="openSmtpTestModal('primary')">📨 Тест Primary SMTP</button>
-              <button type="button" class="btn-smtp-pill fallback" onclick="openSmtpTestModal('fallback')">📨 Тест Fallback SMTP</button>
-              <button type="button" class="btn-smtp-pill failover" onclick="openSmtpTestModal('failover')">🔄 Тест Failover</button>
+              <span style="font-size: 0.8rem; color: var(--text-muted); margin-right: 0.35rem;">Тестування SMTP:</span>
+              <button type="button" class="btn-smtp-pill primary" onclick="openSmtpTestModal('primary')">Тест Primary SMTP</button>
+              <button type="button" class="btn-smtp-pill fallback" onclick="openSmtpTestModal('fallback')">Тест Fallback SMTP</button>
+              <button type="button" class="btn-smtp-pill failover" onclick="openSmtpTestModal('failover')">Тест Failover</button>
             </div>
 
             <div class="settings-card-actions">
               <button type="button" id="btnSaveSmtpGateways" class="btn-primary" style="width: auto;" onclick="saveSystemSection('smtp', this)">
-                💾 Зберегти SMTP-шлюзи
+                Зберегти SMTP-шлюзи
               </button>
             </div>
           </div>
@@ -568,10 +568,10 @@
         <!-- Dispatched Notifications Log -->
         <div class="panel" style="margin-top: 1.25rem;">
         <div class="panel-header" style="margin-top: 1.5rem; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
-          <h4 style="margin: 0;">📜 Журнал надісланих сповіщень</h4>
+          <h4 style="margin: 0;">Журнал надісланих сповіщень</h4>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button type="button" class="btn-action" onclick="loadNotificationLogs()">🔄 Оновити</button>
-            <button type="button" id="btnClearNotifLogs" class="btn-action" style="padding: 0.35rem 0.75rem; font-size: 0.82rem; min-height: auto; border-color: #ef4444; color: #f87171; display: none;" onclick="clearNotificationLogs()">🗑️ Очистити історію</button>
+            <button type="button" class="btn-toolbar" onclick="loadNotificationLogs()"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span>Оновити</span></button>
+            <button type="button" id="btnClearNotifLogs" class="btn-toolbar btn-toolbar-danger" style="display: none;" onclick="clearNotificationLogs()"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg><span>Очистити історію</span></button>
           </div>
         </div>
         <div class="table-wrapper">
@@ -597,7 +597,7 @@
         <div class="panel" id="regulationSettingsCard" style="margin-bottom: 1.25rem;">
           <div class="panel-header">
             <div>
-              <h3 style="margin-bottom: 0.25rem;">⚙️ Робочий регламент, ТО та Прогрів</h3>
+              <h3 style="margin-bottom: 0.25rem;">Робочий регламент, ТО та Прогрів</h3>
               <small style="color: var(--text-muted);">Періодичні правила роботи зміни, міжсервісного інтервалу та профілактичного прогріву обладнання</small>
             </div>
           </div>
@@ -621,7 +621,7 @@
             <label class="settings-toggle-item">
               <input type="checkbox" id="sysEnforceSchedule" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">🕒 Контроль запуску генераторів за робочим графіком</span>
+                <span class="settings-toggle-title">Контроль запуску генераторів за робочим графіком</span>
                 <span class="settings-toggle-desc">Якщо увімкнено — оператори можуть запускати генератор лише в межах дозволеної робочої зміни. Якщо вимкнено — дозволено цілодобовий запуск 24/7.</span>
               </div>
             </label>
@@ -629,7 +629,7 @@
             <label class="settings-toggle-item" style="border-color: rgba(56, 189, 248, 0.35);">
               <input type="checkbox" id="sysApplyAllGens" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title settings-title-cyan">🔄 Синхронізувати графік, часовий пояс та інтервал ТО для всіх об'єктів і генераторів</span>
+                <span class="settings-toggle-title">Синхронізувати графік, часовий пояс та інтервал ТО для всіх об'єктів і генераторів</span>
                 <span class="settings-toggle-desc">При збереженні регламенту або паспорта автоматично застосовувати часовий пояс, години зміни та базовий інтервал ТО до всіх існуючих об'єктів і генераторів у системі.</span>
               </div>
             </label>
@@ -637,7 +637,7 @@
             <label class="settings-toggle-item" style="border-color: rgba(249, 115, 22, 0.35);">
               <input type="checkbox" id="sysWarmupReminderEnabled" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title settings-title-amber">🔥 Нагадування про профілактичний прогрів генератора</span>
+                <span class="settings-toggle-title">Нагадування про профілактичний прогрів генератора</span>
                 <span class="settings-toggle-desc">Повідомляти операторів при тривалому простої або морозі та нагадувати зупинити обладнання після завершення прогріву.</span>
               </div>
             </label>
@@ -670,7 +670,7 @@
           </div>
           <div class="form-row-2">
             <div class="form-group" style="margin-bottom: 0;">
-              <label>🧪 Поріг авто-позначки тестового пуску (сек)</label>
+              <label>Поріг авто-позначки тестового пуску (сек)</label>
               <input type="number" min="0" max="3600" step="10" id="sysTestRunThresholdSec" value="120">
               <small style="color: var(--text-muted);">Пуски коротші за цей поріг (0 = вимкн.) автоматично пропонуються як тестові при зупинці</small>
             </div>
@@ -678,7 +678,7 @@
 
           <div class="settings-card-actions">
             <button type="button" id="btnSaveRegulation" class="btn-primary" style="width: auto;" onclick="saveSystemSection('regulation', this)">
-              💾 Зберегти регламент
+              Зберегти регламент
             </button>
           </div>
         </div>
@@ -686,7 +686,7 @@
         <details class="admin-spoiler" id="spoilerOrgPassport">
           <summary class="admin-spoiler-summary">
             <div class="admin-spoiler-heading">
-              <span class="admin-spoiler-title">🏢 Паспорт підприємства та Часовий пояс</span>
+              <span class="admin-spoiler-title">Паспорт підприємства та Часовий пояс</span>
               <span class="admin-spoiler-sub">Базові реквізити організації для звітів Excel та системний часовий пояс (налаштовується один раз)</span>
             </div>
             <div class="admin-spoiler-meta">
@@ -714,7 +714,7 @@
 
             <div class="settings-card-actions">
               <button type="button" id="btnSaveOrgPassport" class="btn-primary" style="width: auto;" onclick="saveSystemSection('org_passport', this)">
-                💾 Зберегти паспорт підприємства
+                Зберегти паспорт підприємства
               </button>
             </div>
           </div>
@@ -725,9 +725,9 @@
       <div id="adminPane-users" class="admin-subpane">
       <div class="panel">
         <div class="panel-header">
-          <h3>👥 Користувачі системи</h3>
+          <h3>Користувачі системи</h3>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button type="button" id="btnOpenUserCreateModal" class="btn-action" onclick="openModal('modalUserCreate')">+ Створити користувача</button>
+            <button type="button" id="btnOpenUserCreateModal" class="btn-toolbar" onclick="openModal('modalUserCreate')">+ Створити користувача</button>
           </div>
         </div>
 
@@ -756,51 +756,51 @@
       <div id="panelBackups" class="panel" style="margin-top: 1.5rem; display: none;">
         <div class="panel-header" style="flex-wrap: wrap; gap: 0.75rem;">
           <div>
-            <h3 style="margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem;">
-              <span>💾</span> <span>Резервні копії системи (Бекапи)</span>
-              <span class="badge" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); font-size: 0.75rem;">Суперадмін</span>
+            <h3 style="margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+              <span>Резервні копії системи (Бекапи)</span>
+              <span class="badge admin-badge-purple">Суперадмін</span>
             </h3>
             <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">
               Створення повних та базових snapshot-копій (БД, медіа-файли, маніфест), автобекап за розкладом та збереження архівів
             </p>
           </div>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button type="button" id="btnOpenCreateBackup" class="btn-action" style="padding: 0.55rem 1rem; min-height: auto; flex-direction: row; border-color: #38bdf8; color: #38bdf8; font-weight: 600;" onclick="openCreateBackupModal()">
-              ➕ Створити бекап зараз
+            <button type="button" id="btnOpenCreateBackup" class="btn-toolbar btn-toolbar-cyan" onclick="openCreateBackupModal()">
+              + Створити бекап зараз
             </button>
-            <button type="button" id="btnOpenUploadRestore" class="btn-action" style="padding: 0.55rem 1rem; min-height: auto; flex-direction: row; border-color: #10b981; color: #34d399; font-weight: 600;" onclick="openUploadRestoreModal()">
-              📤 Завантажити архів та відновити
+            <button type="button" id="btnOpenUploadRestore" class="btn-toolbar btn-toolbar-green" onclick="openUploadRestoreModal()">
+              Завантажити архів та відновити
             </button>
-            <button type="button" id="btnOpenBackupSettings" class="btn-action" style="padding: 0.55rem 1rem; min-height: auto; flex-direction: row; border-color: #a855f7; color: #c084fc; font-weight: 600;" onclick="openBackupSettingsModal()">
-              ⚙️ Розклад автобекапу
+            <button type="button" id="btnOpenBackupSettings" class="btn-toolbar btn-toolbar-purple" onclick="openBackupSettingsModal()">
+              Розклад автобекапу
             </button>
-            <button type="button" id="btnSystemReset" class="btn-action" style="padding: 0.55rem 1rem; min-height: auto; flex-direction: row; border-color: #ef4444; color: #f87171; font-weight: 600;" onclick="openSystemResetModal()">
-              🧹 Очищення даних / Скидання БД
+            <button type="button" id="btnSystemReset" class="btn-toolbar btn-toolbar-danger" onclick="openSystemResetModal()">
+              Очищення даних / Скидання БД
             </button>
-            <button type="button" class="btn-action" style="padding: 0.55rem 0.85rem; min-height: auto; flex-direction: row;" onclick="loadBackupsList(true)" title="Оновити список бекапів">
-              🔄
+            <button type="button" class="btn-toolbar" style="width: 36px; padding: 0;" onclick="loadBackupsList(true)" title="Оновити список бекапів" aria-label="Оновити список бекапів">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
             </button>
           </div>
         </div>
 
         <!-- Backup Status Summary Badges -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; margin-bottom: 1.25rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 0.75rem; margin-bottom: 1.25rem;">
           <div class="stat-summary-card">
-            <span style="font-size: 1.8rem;">📦</span>
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-cyan); flex-shrink: 0;" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
             <div>
               <div style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Всього бекапів</div>
               <div id="backupStatCount" style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary);">0</div>
             </div>
           </div>
           <div class="stat-summary-card">
-            <span style="font-size: 1.8rem;">💽</span>
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-cyan); flex-shrink: 0;" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
             <div>
               <div style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Загальний обсяг</div>
               <div id="backupStatSize" style="font-size: 1.25rem; font-weight: 700; color: var(--accent-cyan);">0 Б</div>
             </div>
           </div>
           <div class="stat-summary-card">
-            <span style="font-size: 1.8rem;">🕒</span>
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); flex-shrink: 0;" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             <div>
               <div style="font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Статус автобекапу</div>
               <div id="backupStatSchedule" style="font-size: 0.95rem; font-weight: 600; color: var(--text-muted);">Вимкнено</div>
@@ -836,26 +836,27 @@
         <div class="panel" style="margin-bottom: 1.25rem;">
           <div class="panel-header" style="flex-wrap: wrap; gap: 0.75rem;">
             <div>
-              <h3 style="margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem;">
-                <span>🖥️</span> <span>Налаштування сервера, домену та інтеграцій</span>
-                <span class="badge" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); font-size: 0.75rem;">Суперадмін</span>
+              <h3 style="margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                <span>Налаштування сервера, домену та інтеграцій</span>
+                <span class="badge admin-badge-purple">Суперадмін</span>
               </h3>
               <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">
                 Централізоване керування доменом, сесіями та API-ключами без редагування .env. Усі секретні ключі шифруються (Fernet) в БД.
               </p>
             </div>
-            <button type="button" class="btn-action" style="padding: 0.5rem 0.9rem; min-height: auto; flex-direction: row;" onclick="loadAdminServerConfig()" title="Оновити конфігурацію">
-              🔄 Оновити
+            <button type="button" class="btn-toolbar" onclick="loadAdminServerConfig()" title="Оновити конфігурацію">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+              <span>Оновити</span>
             </button>
           </div>
 
           <!-- Card 1: Domain, Hosts, CORS & Auth Security -->
           <div style="border-top: 1px solid var(--border-color); padding-top: 1rem; margin-top: 0.75rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem;">
-              <strong style="font-size: 0.98rem;">🌐 Домен, захист від дзеркал та безпека входу</strong>
+            <div class="admin-subcard-header" style="margin-bottom: 0.85rem;">
+              <strong style="font-size: 0.98rem;">Домен, захист від дзеркал та безпека входу</strong>
               <span id="srvDomainSourceBadge" class="admin-spoiler-badge badge-muted">Джерело: —</span>
             </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.85rem;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 0.85rem;">
               <div class="form-group">
                 <label class="smtp-field-label" for="srvPrimaryDomain">Основний домен (PRIMARY_DOMAIN)</label>
                 <input type="text" id="srvPrimaryDomain" placeholder="sdgen.pp.ua">
@@ -874,46 +875,51 @@
                 <input type="number" id="srvLoginLockoutSeconds" min="1" max="86400" placeholder="300">
               </div>
             </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.85rem; margin-top: 0.35rem;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 0.85rem; margin-top: 0.35rem;">
               <div class="form-group">
                 <label class="smtp-field-label" for="srvAllowedHosts">Дозволені Host-заголовки (через кому, опційно)</label>
                 <input type="text" id="srvAllowedHosts" placeholder="Автоматично з основного домену + localhost">
               </div>
               <div class="form-group">
                 <label class="smtp-field-label" for="srvCorsOrigins">CORS Origins (через кому, опційно)</label>
-                <input type="text" id="srvCorsOrigins" placeholder="Автоматично https://домен + localhost">
+                <textarea id="srvCorsOrigins" rows="2" placeholder="Автоматично https://домен + localhost" style="min-height: 44px;"></textarea>
               </div>
             </div>
           </div>
 
           <!-- Card 2: Weather & Air Alerts APIs -->
           <div style="border-top: 1px solid var(--border-color); padding-top: 1rem; margin-top: 1rem;">
-            <strong style="display: block; font-size: 0.98rem; margin-bottom: 0.85rem;">🔌 Зовнішні API-сервіси (Погода та Повітряні тривоги)</strong>
+            <strong style="display: block; font-size: 0.98rem; margin-bottom: 0.85rem;">Зовнішні API-сервіси (Погода та Повітряні тривоги)</strong>
 
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 1rem;">
               <!-- Weather Providers (Open-Meteo, Yr.no, OpenWeatherMap) -->
-              <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 0.65rem; padding: 0.9rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem;">
-                  <strong>⛅ Погода (Open-Meteo · Yr.no · OpenWeather)</strong>
+              <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 0.65rem; padding: 0.9rem; min-width: 0;">
+                <div class="admin-subcard-header">
+                  <strong>Погода (Open-Meteo · Yr.no · OpenWeather)</strong>
                   <span id="srvSourceOpenWeather" class="admin-spoiler-badge badge-muted">—</span>
                 </div>
                 <div class="form-group" style="margin-bottom: 0.55rem;">
                   <label class="smtp-field-label" for="srvWeatherProvider">Пріоритетний провайдер погоди</label>
-                  <div style="display: flex; gap: 0.4rem;">
-                    <select id="srvWeatherProvider" style="flex: 1;">
-                      <option value="auto">Авто (OpenWeather при ключі → Open-Meteo + звірка Yr.no)</option>
+                  <div class="srv-input-action-row">
+                    <select id="srvWeatherProvider">
+                      <option value="auto">Авто (OpenWeather → Open-Meteo + Yr.no)</option>
                       <option value="open_meteo">Open-Meteo (без ключа · ECMWF/ICON)</option>
                       <option value="met_no">Yr.no / Met.no (без ключа · Норвезький метеоінститут)</option>
                       <option value="openweather">OpenWeatherMap (потрібен API-ключ)</option>
                     </select>
-                    <button type="button" class="btn-action" style="padding: 0.4rem 0.65rem; min-height: auto; flex-direction: row;" onclick="testSelectedWeatherProvider(this)" title="Перевірити обраного провайдера погоди">🧪 Тест</button>
+                    <button type="button" class="btn-toolbar" onclick="testSelectedWeatherProvider(this)" title="Перевірити обраного провайдера погоди">
+                      <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
+                      <span>Тест</span>
+                    </button>
                   </div>
                 </div>
                 <div class="form-group" style="margin-bottom: 0.55rem;">
                   <label class="smtp-field-label" for="srvOpenWeatherKey">API Ключ OpenWeatherMap (необов'язково)</label>
-                  <div style="display: flex; gap: 0.4rem;">
-                    <input type="password" id="srvOpenWeatherKey" autocomplete="new-password" placeholder="Введіть новий ключ або залиште порожнім" style="flex: 1;">
-                    <button type="button" class="btn-action" style="padding: 0.4rem 0.6rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearServerSecretKey('openweather_api_key', 'OpenWeatherMap API Key')" title="Очистити ключ із БД">🗑️</button>
+                  <div class="srv-input-action-row">
+                    <input type="password" id="srvOpenWeatherKey" autocomplete="new-password" placeholder="Введіть новий ключ або залиште порожнім">
+                    <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('openweather_api_key', 'OpenWeatherMap API Key')" title="Очистити ключ із БД" aria-label="Очистити ключ із БД">
+                      <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    </button>
                   </div>
                 </div>
                 <div class="form-group" style="margin-bottom: 0;">
@@ -927,25 +933,35 @@
               </div>
 
               <!-- Air Alerts -->
-              <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 0.65rem; padding: 0.9rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem;">
-                  <strong>🚨 Карта тривог (alerts.in.ua &amp; UkraineAlarm)</strong>
+              <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 0.65rem; padding: 0.9rem; min-width: 0;">
+                <div class="admin-subcard-header">
+                  <strong>Карта тривог (alerts.in.ua &amp; UkraineAlarm)</strong>
                   <span id="srvSourceAlerts" class="admin-spoiler-badge badge-muted">—</span>
                 </div>
                 <div class="form-group" style="margin-bottom: 0.55rem;">
                   <label class="smtp-field-label" for="srvAlertsInUaToken">Токен alerts.in.ua (Primary)</label>
-                  <div style="display: flex; gap: 0.4rem;">
-                    <input type="password" id="srvAlertsInUaToken" autocomplete="new-password" placeholder="Токен Bearer alerts.in.ua" style="flex: 1;">
-                    <button type="button" class="btn-action" style="padding: 0.4rem 0.65rem; min-height: auto; flex-direction: row;" onclick="testServerIntegration('alerts_in_ua', this)" title="Перевірити alerts.in.ua">🧪 Тест</button>
-                    <button type="button" class="btn-action" style="padding: 0.4rem 0.6rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearServerSecretKey('alerts_in_ua_token', 'alerts.in.ua Token')" title="Очистити токен із БД">🗑️</button>
+                  <div class="srv-input-action-row">
+                    <input type="password" id="srvAlertsInUaToken" autocomplete="new-password" placeholder="Токен Bearer alerts.in.ua">
+                    <button type="button" class="btn-toolbar" onclick="testServerIntegration('alerts_in_ua', this)" title="Перевірити alerts.in.ua">
+                      <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
+                      <span>Тест</span>
+                    </button>
+                    <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('alerts_in_ua_token', 'alerts.in.ua Token')" title="Очистити токен із БД" aria-label="Очистити токен із БД">
+                      <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    </button>
                   </div>
                 </div>
                 <div class="form-group" style="margin-bottom: 0.55rem;">
                   <label class="smtp-field-label" for="srvUkraineAlarmKey">Ключ UkraineAlarm (Failover)</label>
-                  <div style="display: flex; gap: 0.4rem;">
-                    <input type="password" id="srvUkraineAlarmKey" autocomplete="new-password" placeholder="API ключ api.ukrainealarm.com" style="flex: 1;">
-                    <button type="button" class="btn-action" style="padding: 0.4rem 0.65rem; min-height: auto; flex-direction: row;" onclick="testServerIntegration('ukraine_alarm', this)" title="Перевірити UkraineAlarm">🧪 Тест</button>
-                    <button type="button" class="btn-action" style="padding: 0.4rem 0.6rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearServerSecretKey('ukraine_alarm_api_key', 'UkraineAlarm API Key')" title="Очистити ключ із БД">🗑️</button>
+                  <div class="srv-input-action-row">
+                    <input type="password" id="srvUkraineAlarmKey" autocomplete="new-password" placeholder="API ключ api.ukrainealarm.com">
+                    <button type="button" class="btn-toolbar" onclick="testServerIntegration('ukraine_alarm', this)" title="Перевірити UkraineAlarm">
+                      <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
+                      <span>Тест</span>
+                    </button>
+                    <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('ukraine_alarm_api_key', 'UkraineAlarm API Key')" title="Очистити ключ із БД" aria-label="Очистити ключ із БД">
+                      <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    </button>
                   </div>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
@@ -966,7 +982,7 @@
 
           <div class="settings-card-actions" style="margin-top: 1.15rem;">
             <button type="button" id="btnSaveServerConfig" class="btn-primary" style="width: auto;" onclick="saveAdminServerConfig(this)">
-              💾 Зберегти параметри сервера
+              Зберегти параметри сервера
             </button>
           </div>
         </div>
@@ -975,7 +991,7 @@
         <details class="admin-spoiler" id="spoilerFirebaseConfig" style="margin-bottom: 1.25rem;">
           <summary class="admin-spoiler-summary">
             <div class="admin-spoiler-heading">
-              <span class="admin-spoiler-title settings-title-cyan">🔥 Firebase Cloud Messaging (Android Push FCM v1)</span>
+              <span class="admin-spoiler-title">Firebase Cloud Messaging (Android Push FCM v1)</span>
               <span class="admin-spoiler-sub">Завантаження або вставка Service Account JSON без ручного копіювання файлів на сервер</span>
             </div>
             <div class="admin-spoiler-meta">
@@ -988,15 +1004,17 @@
               Статус: очікування завантаження...
             </div>
             <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.75rem;">
-              <label class="btn-action" style="padding: 0.45rem 0.9rem; min-height: auto; flex-direction: row; cursor: pointer;">
-                <span>📂 Обрати .json файл</span>
+              <label class="btn-toolbar" style="cursor: pointer; margin-bottom: 0;">
+                <span>Обрати .json файл</span>
                 <input type="file" id="srvFirebaseJsonFile" accept=".json,application/json" style="display: none;" onchange="handleFirebaseJsonFileUpload(this)">
               </label>
-              <button type="button" class="btn-action" style="padding: 0.45rem 0.9rem; min-height: auto; flex-direction: row;" onclick="testServerIntegration('firebase', this)">
-                🧪 Перевірити Firebase OAuth2
+              <button type="button" class="btn-toolbar" onclick="testServerIntegration('firebase', this)">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
+                <span>Перевірити Firebase OAuth2</span>
               </button>
-              <button type="button" class="btn-action" style="padding: 0.45rem 0.9rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearServerSecretKey('firebase_service_account_json', 'Firebase Service Account JSON')">
-                🗑️ Видалити ключ з БД
+              <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('firebase_service_account_json', 'Firebase Service Account JSON')">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                <span>Видалити ключ з БД</span>
               </button>
             </div>
             <div class="form-group">
@@ -1006,7 +1024,7 @@
             <div id="srvTestRes-firebase" style="display: none; margin-top: 0.5rem; font-size: 0.82rem;"></div>
             <div class="settings-card-actions" style="margin-top: 0.75rem;">
               <button type="button" class="btn-primary" style="width: auto;" onclick="saveAdminServerConfig(this)">
-                💾 Зберегти Firebase JSON
+                Зберегти Firebase JSON
               </button>
             </div>
           </div>
@@ -1016,7 +1034,7 @@
         <details class="admin-spoiler" id="spoilerTelegramConfig" style="margin-bottom: 1.25rem;">
           <summary class="admin-spoiler-summary">
             <div class="admin-spoiler-heading">
-              <span class="admin-spoiler-title settings-title-cyan">✈️ Telegram Bot (Вхід / Реєстрація та Кнопковий Бот)</span>
+              <span class="admin-spoiler-title">Telegram Bot (Вхід / Реєстрація та Кнопковий Бот)</span>
               <span class="admin-spoiler-sub">Швидкий вхід через бота без команд (Webhook + інлайн-кнопки), автоматична роль «Спостерігач» для нових користувачів</span>
             </div>
             <div class="admin-spoiler-meta">
@@ -1027,23 +1045,28 @@
           <div class="admin-spoiler-body">
             <div class="form-group" style="margin-bottom: 0.65rem;">
               <label class="smtp-field-label" for="srvTelegramBotToken">Telegram Bot API Token (шифрується у БД)</label>
-              <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-                <input type="password" id="srvTelegramBotToken" autocomplete="new-password" placeholder="Введіть токен бота з @BotFather" style="flex: 1; min-width: 220px;">
-                <button type="button" class="btn-action" style="padding: 0.45rem 0.85rem; min-height: auto; flex-direction: row;" onclick="testServerIntegration('telegram', this)" title="Перевірити токен, очистити /команди та встановити Webhook">🧪 Тест і Webhook</button>
-                <button type="button" class="btn-action" style="padding: 0.45rem 0.7rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearServerSecretKey('telegram_bot_token', 'Telegram Bot Token')" title="Очистити токен із БД">🗑️</button>
+              <div class="srv-input-action-row">
+                <input type="password" id="srvTelegramBotToken" autocomplete="new-password" placeholder="Введіть токен бота з @BotFather">
+                <button type="button" class="btn-toolbar" onclick="testServerIntegration('telegram', this)" title="Перевірити токен, очистити /команди та встановити Webhook">
+                  <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
+                  <span>Тест і Webhook</span>
+                </button>
+                <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('telegram_bot_token', 'Telegram Bot Token')" title="Очистити токен із БД" aria-label="Очистити токен із БД">
+                  <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                </button>
               </div>
             </div>
             <label class="settings-toggle-item" style="margin-bottom: 0.65rem;">
               <input type="checkbox" id="srvTelegramAuthEnabled" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">✈️ Показувати кнопку «Увійти / Реєстрація через Telegram» на екрані входу</span>
+                <span class="settings-toggle-title">Показувати кнопку «Увійти / Реєстрація через Telegram» на екрані входу</span>
                 <span class="settings-toggle-desc">Нові користувачі створюються з роллю Спостерігач без доступу до об'єктів до прив'язки адміністратором.</span>
               </div>
             </label>
             <div id="srvTestRes-telegram" style="display: none; margin-bottom: 0.6rem; font-size: 0.82rem;"></div>
             <div class="settings-card-actions" style="margin-top: 0.5rem;">
               <button type="button" class="btn-primary" style="width: auto;" onclick="saveAdminServerConfig(this)">
-                💾 Зберегти параметри Telegram
+                Зберегти параметри Telegram
               </button>
             </div>
           </div>
@@ -1053,7 +1076,7 @@
         <details class="admin-spoiler" id="spoilerGoogleOAuthConfig" style="margin-bottom: 1.25rem;">
           <summary class="admin-spoiler-summary">
             <div class="admin-spoiler-heading">
-              <span class="admin-spoiler-title settings-title-cyan">🔵 Google OAuth 2.0 (Вхід / Реєстрація через Google)</span>
+              <span class="admin-spoiler-title">Google OAuth 2.0 (Вхід / Реєстрація через Google)</span>
               <span class="admin-spoiler-sub">Авторизація через Google Cloud OAuth (Web, PWA та Android APK), автоматична роль «Спостерігач» для нових користувачів</span>
             </div>
             <div class="admin-spoiler-meta">
@@ -1068,44 +1091,52 @@
             </div>
             <div class="form-group" style="margin-bottom: 0.65rem;">
               <label class="smtp-field-label" for="srvGoogleClientSecret">Google OAuth Client Secret (шифрується у БД)</label>
-              <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-                <input type="password" id="srvGoogleClientSecret" autocomplete="new-password" placeholder="GOCSPX-..." style="flex: 1; min-width: 220px;">
-                <button type="button" class="btn-action" style="padding: 0.45rem 0.85rem; min-height: auto; flex-direction: row;" onclick="testServerIntegration('google', this)" title="Перевірити доступність Google OIDC та параметри">🧪 Тест</button>
-                <button type="button" class="btn-action" style="padding: 0.45rem 0.7rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearServerSecretKey('google_client_secret', 'Google Client Secret')" title="Очистити Client Secret із БД">🗑️</button>
+              <div class="srv-input-action-row">
+                <input type="password" id="srvGoogleClientSecret" autocomplete="new-password" placeholder="GOCSPX-...">
+                <button type="button" class="btn-toolbar" onclick="testServerIntegration('google', this)" title="Перевірити доступність Google OIDC та параметри">
+                  <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
+                  <span>Тест</span>
+                </button>
+                <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('google_client_secret', 'Google Client Secret')" title="Очистити Client Secret із БД" aria-label="Очистити Client Secret із БД">
+                  <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                </button>
               </div>
             </div>
             <div class="form-group" style="margin-bottom: 0.65rem;">
               <label class="smtp-field-label" for="srvGoogleRedirectUri">Authorized Redirect URI (додайте цю адресу у Google Cloud Console)</label>
-              <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-                <input type="text" id="srvGoogleRedirectUri" readonly value="https://sdgen.pp.ua/api/v1/auth/google/callback" style="flex: 1; min-width: 220px; font-family: monospace; font-size: 0.82rem; opacity: 0.88;">
-                <button type="button" class="btn-action" style="padding: 0.45rem 0.85rem; min-height: auto; flex-direction: row;" onclick="navigator.clipboard?.writeText(document.getElementById('srvGoogleRedirectUri')?.value || '').then(() => showToast('Redirect URI скопійовано!', 'success'))">📋 Копіювати</button>
+              <div class="srv-input-action-row">
+                <input type="text" id="srvGoogleRedirectUri" readonly value="https://sdgen.pp.ua/api/v1/auth/google/callback" style="font-family: monospace; font-size: 0.82rem; opacity: 0.88;">
+                <button type="button" class="btn-toolbar" onclick="navigator.clipboard?.writeText(document.getElementById('srvGoogleRedirectUri')?.value || '').then(() => showToast('Redirect URI скопійовано!', 'success'))">
+                  <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  <span>Копіювати</span>
+                </button>
               </div>
             </div>
             <label class="settings-toggle-item" style="margin-bottom: 0.65rem;">
               <input type="checkbox" id="srvGoogleAuthEnabled" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">🔵 Показувати кнопку «Увійти / Реєстрація через Google» на екрані входу</span>
+                <span class="settings-toggle-title">Показувати кнопку «Увійти / Реєстрація через Google» на екрані входу</span>
                 <span class="settings-toggle-desc">Співробітники з підтвердженим email у системі підв'язуються автоматично (крім SuperAdmin); нові користувачі отримують роль Спостерігач до підтвердження адміністратором.</span>
               </div>
             </label>
             <label class="settings-toggle-item" style="margin-bottom: 0.65rem;">
               <input type="checkbox" id="srvAllowExternalSelfReg" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">🛡️ Дозволити самореєстрацію нових користувачів (Telegram / Google)</span>
+                <span class="settings-toggle-title">Дозволити самореєстрацію нових користувачів (Telegram / Google)</span>
                 <span class="settings-toggle-desc">Якщо вимкнути — сторонні люди не зможуть створювати нові акаунти Спостерігача; вхід через Telegram / Google працюватиме лише для вже прив'язаних співробітників.</span>
               </div>
             </label>
             <label class="settings-toggle-item" style="margin-bottom: 0.65rem;">
               <input type="checkbox" id="srvAllowDemoModeForPending" checked>
               <div class="settings-toggle-content">
-                <span class="settings-toggle-title">🧪 Дозволити інтерактивний Демо-режим для нових спостерігачів</span>
+                <span class="settings-toggle-title">Дозволити інтерактивний Демо-режим для нових спостерігачів</span>
                 <span class="settings-toggle-desc">Поки новий користувач очікує прив'язки до об'єкта, він може протестувати інтерфейс на ізольованому Демо-об'єкті (без доступу до реальних даних) із нагадуванням кожні 60 сек.</span>
               </div>
             </label>
             <div id="srvTestRes-google" style="display: none; margin-bottom: 0.6rem; font-size: 0.82rem;"></div>
             <div class="settings-card-actions" style="margin-top: 0.5rem;">
               <button type="button" class="btn-primary" style="width: auto;" onclick="saveAdminServerConfig(this)">
-                💾 Зберегти параметри Google
+                Зберегти параметри Google
               </button>
             </div>
           </div>
@@ -1115,7 +1146,7 @@
         <details class="admin-spoiler" id="spoilerTraceBoxConfig" style="margin-bottom: 1.25rem;">
           <summary class="admin-spoiler-summary">
             <div class="admin-spoiler-heading">
-              <span class="admin-spoiler-title settings-title-cyan">🐞 TraceBox (Збір помилок бекенду та фронтенду)</span>
+              <span class="admin-spoiler-title">TraceBox (Збір помилок бекенду та фронтенду)</span>
               <span class="admin-spoiler-sub">Збереження URL та API-ключів у зашифрованій БД без прив'язки до .env (працює миттєво без перезапуску)</span>
             </div>
             <div class="admin-spoiler-meta">
@@ -1126,29 +1157,36 @@
           <div class="admin-spoiler-body">
             <div class="form-group" style="margin-bottom: 0.65rem;">
               <label class="smtp-field-label" for="srvTraceBoxUrl">URL сервера TraceBox</label>
-              <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-                <input type="url" id="srvTraceBoxUrl" placeholder="https://fix.sdgen.pp.ua" style="flex: 1; min-width: 220px; font-family: monospace; font-size: 0.85rem;">
-                <button type="button" class="btn-action" style="padding: 0.45rem 0.85rem; min-height: auto; flex-direction: row;" onclick="testServerIntegration('tracebox', this)" title="Перевірити доступність сервера TraceBox (/health/ready)">🧪 Тест</button>
+              <div class="srv-input-action-row">
+                <input type="url" id="srvTraceBoxUrl" placeholder="https://fix.sdgen.pp.ua" style="font-family: monospace; font-size: 0.85rem;">
+                <button type="button" class="btn-toolbar" onclick="testServerIntegration('tracebox', this)" title="Перевірити доступність сервера TraceBox (/health/ready)">
+                  <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
+                  <span>Тест</span>
+                </button>
               </div>
             </div>
             <div class="form-group" style="margin-bottom: 0.65rem;">
               <label class="smtp-field-label" for="srvTraceBoxApiKey">Backend API Key (server, шифрується у БД)</label>
-              <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-                <input type="password" id="srvTraceBoxApiKey" autocomplete="new-password" placeholder="tbx_... (ключ типу server для Python-бекенду)" style="flex: 1; min-width: 220px;">
-                <button type="button" class="btn-action" style="padding: 0.45rem 0.7rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearServerSecretKey('tracebox_api_key', 'TraceBox Backend API Key')" title="Очистити ключ із БД">🗑️</button>
+              <div class="srv-input-action-row">
+                <input type="password" id="srvTraceBoxApiKey" autocomplete="new-password" placeholder="tbx_... (ключ типу server для Python-бекенду)">
+                <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('tracebox_api_key', 'TraceBox Backend API Key')" title="Очистити ключ із БД" aria-label="Очистити ключ із БД">
+                  <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                </button>
               </div>
             </div>
             <div class="form-group" style="margin-bottom: 0.65rem;">
               <label class="smtp-field-label" for="srvTraceBoxBrowserApiKey">Browser API Key (browser, шифрується у БД)</label>
-              <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
-                <input type="password" id="srvTraceBoxBrowserApiKey" autocomplete="new-password" placeholder="tbx_... (ключ типу browser для Web/PWA/APK)" style="flex: 1; min-width: 220px;">
-                <button type="button" class="btn-action" style="padding: 0.45rem 0.7rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearServerSecretKey('tracebox_browser_api_key', 'TraceBox Browser API Key')" title="Очистити ключ із БД">🗑️</button>
+              <div class="srv-input-action-row">
+                <input type="password" id="srvTraceBoxBrowserApiKey" autocomplete="new-password" placeholder="tbx_... (ключ типу browser для Web/PWA/APK)">
+                <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('tracebox_browser_api_key', 'TraceBox Browser API Key')" title="Очистити ключ із БД" aria-label="Очистити ключ із БД">
+                  <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                </button>
               </div>
             </div>
             <div id="srvTestRes-tracebox" style="display: none; margin-bottom: 0.6rem; font-size: 0.82rem;"></div>
             <div class="settings-card-actions" style="margin-top: 0.5rem;">
               <button type="button" class="btn-primary" style="width: auto;" onclick="saveAdminServerConfig(this)">
-                💾 Зберегти параметри TraceBox
+                Зберегти параметри TraceBox
               </button>
             </div>
           </div>
@@ -1158,7 +1196,7 @@
         <details class="admin-spoiler" id="spoilerRuntimeInfra" style="margin-bottom: 1.25rem;">
           <summary class="admin-spoiler-summary">
             <div class="admin-spoiler-heading">
-              <span class="admin-spoiler-title">🛡️ Інфраструктура, БД та сховища (тільки читання)</span>
+              <span class="admin-spoiler-title">Інфраструктура, БД та сховища (тільки читання)</span>
               <span class="admin-spoiler-sub">Стан активного середовища, рушія БД і каталогів сховища</span>
             </div>
             <div class="admin-spoiler-meta">
@@ -1167,13 +1205,13 @@
             </div>
           </summary>
           <div class="admin-spoiler-body">
-            <div id="srvRuntimeInfoGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.75rem; font-size: 0.85rem;"></div>
+            <div id="srvRuntimeInfoGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 0.75rem; font-size: 0.85rem;"></div>
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.9rem;">
               <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0; max-width: 650px;">
-                ℹ️ Секрети завантаження (`app_secret_key`, рядок підключення до БД) зберігаються в ізольованому файлі <code>data/instance.config.json</code> (Zero-.env) або у змінних оточення.
+                Секрети завантаження (<code>app_secret_key</code>, рядок підключення до БД) зберігаються в ізольованому файлі <code>data/instance.config.json</code> (Zero-.env) або у змінних оточення.
               </p>
-              <button type="button" id="btnMigrateZeroEnv" class="btn-action" style="padding: 0.48rem 0.95rem; min-height: auto; flex-direction: row;" onclick="migrateServerToZeroEnv(this)">
-                📦 Зафіксувати в instance.config.json та БД
+              <button type="button" id="btnMigrateZeroEnv" class="btn-toolbar" onclick="migrateServerToZeroEnv(this)">
+                Зафіксувати в instance.config.json та БД
               </button>
             </div>
           </div>
@@ -1183,7 +1221,7 @@
         <details class="admin-spoiler" id="spoilerSystemUpdate">
           <summary class="admin-spoiler-summary">
             <div class="admin-spoiler-heading">
-              <span class="admin-spoiler-title settings-title-cyan">🔄 Оновлення системи (OTA / ZIP-пакет)</span>
+              <span class="admin-spoiler-title">Оновлення системи (OTA / ZIP-пакет)</span>
               <span class="admin-spoiler-sub">Автовизначення середовища (Shared Hosting vs Docker), перевірка OTA та встановлення оновлень</span>
             </div>
             <div class="admin-spoiler-meta">
@@ -1197,26 +1235,26 @@
             </div>
 
             <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.85rem;">
-              <button type="button" class="btn-action" style="padding: 0.48rem 0.95rem; min-height: auto; flex-direction: row;" onclick="loadSystemUpdateStatus(true, this)">
-                🔍 Перевірити оновлення на OTA
+              <button type="button" class="btn-toolbar" onclick="loadSystemUpdateStatus(true, this)">
+                Перевірити оновлення на OTA
               </button>
-              <button type="button" id="btnApplyOtaUpdate" class="btn-primary" style="width: auto; display: none;" onclick="applySystemUpdateFromOta(this)">
-                ⬇️ Завантажити та встановити з OTA
+              <button type="button" id="btnApplyOtaUpdate" class="btn-primary" style="width: auto; margin-top: 0; min-height: 36px; height: 36px; display: none;" onclick="applySystemUpdateFromOta(this)">
+                Завантажити та встановити з OTA
               </button>
             </div>
 
-            <div id="srvUpdateOtaResult" style="display: none; padding: 0.75rem 0.9rem; border-radius: 8px; border: 1px solid var(--border-color); background: rgba(255,255,255,0.03); font-size: 0.84rem; margin-bottom: 0.9rem;"></div>
+            <div id="srvUpdateOtaResult" style="display: none; padding: 0.75rem 0.9rem; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-subtle); font-size: 0.84rem; margin-bottom: 0.9rem;"></div>
 
             <div id="srvUpdateSharedUploadBox" style="display: none; border-top: 1px solid var(--border-color); padding-top: 0.85rem; margin-top: 0.5rem;">
               <label class="smtp-field-label">Ручне оновлення з пакету (<code>sd-gen016-v*-install.zip</code>)</label>
               <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-top: 0.45rem;">
-                <label class="btn-action" style="padding: 0.48rem 0.95rem; min-height: auto; flex-direction: row; cursor: pointer;">
-                  <span>📂 Обрати ZIP-файл</span>
+                <label class="btn-toolbar" style="cursor: pointer; margin-bottom: 0;">
+                  <span>Обрати ZIP-файл</span>
                   <input type="file" id="srvUpdateZipFile" accept=".zip,application/zip" style="display: none;" onchange="handleSystemUpdateZipSelect(this)">
                 </label>
                 <span id="srvUpdateZipFileName" style="font-size: 0.82rem; color: var(--text-muted); padding: 0.38rem 0.75rem; border-radius: 8px; border: 1px dashed var(--border-color); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Файл не обрано</span>
-                <button type="button" id="btnInstallUpdateZip" class="btn-primary" style="width: auto;" onclick="applySystemUpdateFromZip(this)">
-                  📦 Встановити з ZIP-файлу
+                <button type="button" id="btnInstallUpdateZip" class="btn-primary" style="width: auto; margin-top: 0; min-height: 36px; height: 36px;" onclick="applySystemUpdateFromZip(this)">
+                  Встановити з ZIP-файлу
                 </button>
               </div>
               <p style="font-size: 0.76rem; color: var(--text-muted); margin: 0.5rem 0 0;">
@@ -1225,8 +1263,8 @@
             </div>
 
             <div id="srvUpdateDockerHint" style="display: none; padding: 0.75rem 0.9rem; border-radius: 8px; border: 1px solid rgba(56,189,248,0.35); background: rgba(56,189,248,0.08); font-size: 0.83rem;">
-              🐳 <b>Сервер працює в Docker-контейнері</b> (код захищено від перезапису). Для оновлення на VPS виконайте по SSH:
-              <code style="display: block; margin-top: 0.35rem; padding: 0.4rem 0.6rem; border-radius: 6px; background: rgba(0,0,0,0.25);">git pull &amp;&amp; docker compose up -d --build app</code>
+              <b>Сервер працює в Docker-контейнері</b> (код захищено від перезапису). Для оновлення на VPS виконайте по SSH:
+              <code class="admin-code-box">git pull &amp;&amp; docker compose up -d --build app</code>
             </div>
           </div>
         </details>

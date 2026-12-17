@@ -43,10 +43,10 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/frontend/icons/apple-touch-icon.png">
 
   <!-- Modular Stylesheets (Loaded in Parallel) -->
-  <link rel="stylesheet" href="/frontend/css/base.css?v=6.6.7">
-  <link rel="stylesheet" href="/frontend/css/components.css?v=6.6.7">
-  <link rel="stylesheet" href="/frontend/css/views.css?v=6.6.7">
-  <link rel="stylesheet" href="/frontend/css/layout.css?v=6.6.7">
+  <link rel="stylesheet" href="/frontend/css/base.css?v=6.6.8">
+  <link rel="stylesheet" href="/frontend/css/components.css?v=6.6.8">
+  <link rel="stylesheet" href="/frontend/css/views.css?v=6.6.8">
+  <link rel="stylesheet" href="/frontend/css/layout.css?v=6.6.8">
 </head>
 <body>
 
@@ -188,7 +188,7 @@
       <button type="button" class="nav-item" id="navDrawerAboutApp" style="display: none;" onclick="toggleNavDrawer(false); openModal('modalAboutApp');"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span>Про додаток</span></button>
     </nav>
     <div class="nav-drawer-footer">
-      <span class="mono-nums">SD-GEN016 • v6.6.7</span>
+      <span class="mono-nums">SD-GEN016 • v6.6.8</span>
       <button type="button" class="footer-link-btn" style="padding: 0; font-size: 0.76rem; display: inline-flex; align-items: center; gap: 4px;" onclick="toggleNavDrawer(false); openModal('modalOfflineQueue');"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" x2="12.01" y1="20" y2="20"/></svg><span>Черга PWA</span></button>
     </div>
   </aside>
@@ -440,7 +440,7 @@
   <div id="toast" class="toast">Повідомлення</div>
 
   <!-- Core Application Scripts (Heavy Modules Lazy-Loaded via ViewLoader) -->
-  <script src="/frontend/js/tracebox.js?v=6.6.7"></script>
+  <script src="/frontend/js/tracebox.js?v=6.6.8"></script>
   <script>
     (function() {
       try {
@@ -452,7 +452,7 @@
                 url: cfg.url,
                 apiKey: cfg.api_key,
                 environment: cfg.environment || 'production',
-                release: cfg.release || '6.6.7',
+                release: cfg.release || '6.6.8',
                 platform: window.Capacitor ? 'android' : 'javascript',
                 captureConsole: true,
                 captureFetch: true
@@ -463,16 +463,16 @@
       } catch (_) {}
     })();
   </script>
-  <script src="/frontend/js/core.js?v=6.6.7"></script>
-  <script src="/frontend/js/demo-mode.js?v=6.6.7"></script>
-  <script src="/frontend/js/view-loader.js?v=6.6.7"></script>
-  <script src="/frontend/js/offline-queue.js?v=6.6.7"></script>
-  <script src="/frontend/js/theme-format.js?v=6.6.7"></script>
-  <script src="/frontend/js/auth-nav.js?v=6.6.7"></script>
-  <script src="/frontend/js/dashboard.js?v=6.6.7"></script>
-  <script src="/frontend/js/weather-alerts.js?v=6.6.7"></script>
-  <script src="/frontend/js/yasno.js?v=6.6.7"></script>
-  <script src="/frontend/js/notifications.js?v=6.6.7"></script>
+  <script src="/frontend/js/core.js?v=6.6.8"></script>
+  <script src="/frontend/js/demo-mode.js?v=6.6.8"></script>
+  <script src="/frontend/js/view-loader.js?v=6.6.8"></script>
+  <script src="/frontend/js/offline-queue.js?v=6.6.8"></script>
+  <script src="/frontend/js/theme-format.js?v=6.6.8"></script>
+  <script src="/frontend/js/auth-nav.js?v=6.6.8"></script>
+  <script src="/frontend/js/dashboard.js?v=6.6.8"></script>
+  <script src="/frontend/js/weather-alerts.js?v=6.6.8"></script>
+  <script src="/frontend/js/yasno.js?v=6.6.8"></script>
+  <script src="/frontend/js/notifications.js?v=6.6.8"></script>
 
   <!-- PWA Service Worker Registration -->
   <script>

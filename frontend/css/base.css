@@ -1,4 +1,6 @@
-:root {
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
   /* Industrial Graphite Dark Ramp (Unslop) */
   --bg-deep: #0f0f10;
   --bg-primary: #141415;
@@ -102,7 +104,9 @@
 /* ==========================================================================
    Light Theme Override
    ========================================================================== */
+:root[data-theme="light"],
 [data-theme="light"] {
+  color-scheme: light;
   /* Industrial Graphite Light Ramp (Unslop) */
   --bg-deep: #f4f4f5;
   --bg-primary: #fafafa;

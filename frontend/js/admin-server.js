@@ -4,9 +4,9 @@
 // ==========================================
 
 const _SERVER_SOURCE_LABELS = {
-  db: { text: '🔒 БД (зашифровано)', cls: 'badge-ok' },
-  env: { text: '📄 .env (резерв)', cls: 'badge-warn' },
-  file: { text: '📁 Файл JSON', cls: 'badge-ok' },
+  db: { text: 'БД (зашифровано)', cls: 'badge-ok' },
+  env: { text: '.env (резерв)', cls: 'badge-warn' },
+  file: { text: 'Файл JSON', cls: 'badge-ok' },
   default: { text: 'За замовчуванням', cls: 'badge-muted' }
 };
 
@@ -57,7 +57,7 @@ function _renderServerConfigUI(res) {
     if (!inp) return;
     inp.value = '';
     inp.placeholder = maskedVal === '********'
-      ? '•••••••• (Збережено; залиште порожнім щоб не змінювати)'
+      ? 'Збережено (залиште порожнім)'
       : defaultPh;
   });
 
@@ -72,10 +72,10 @@ function _renderServerConfigUI(res) {
   _applySourceBadge('srvDomainSourceBadge', src.primary_domain === 'db' ? 'db' : src.primary_domain, `Джерело: ${src.primary_domain || 'default'}`);
   const wpMode = cfg.weather_provider || 'auto';
   const wpBadgeMap = {
-    auto: cfg.openweather_api_key ? 'Авто · OWM + резерв' : 'Авто · Open-Meteo',
-    open_meteo: 'Open-Meteo (без ключа)',
-    met_no: 'Yr.no (без ключа)',
-    openweather: cfg.openweather_api_key ? 'OpenWeatherMap' : 'OWM (немає ключа)',
+    auto: cfg.openweather_api_key ? 'Авто · OWM' : 'Авто · Open-Meteo',
+    open_meteo: 'Open-Meteo',
+    met_no: 'Yr.no',
+    openweather: cfg.openweather_api_key ? 'OpenWeatherMap' : 'OWM (без ключа)',
   };
   _applySourceBadge('srvSourceOpenWeather', (wpMode === 'openweather' && !cfg.openweather_api_key) ? 'default' : 'db', wpBadgeMap[wpMode] || 'Авто');
 
@@ -197,10 +197,10 @@ window.saveAdminServerConfig = async function (btnEl = null) {
     return;
   }
 
-  const origText = btnEl?.textContent || '';
+  const origHtml = btnEl ? btnEl.innerHTML : '';
   if (btnEl) {
     btnEl.disabled = true;
-    btnEl.textContent = '⏳ Збереження...';
+    btnEl.textContent = 'Збереження...';
   }
 
   const intOrUndef = (id) => {
@@ -269,7 +269,7 @@ window.saveAdminServerConfig = async function (btnEl = null) {
   } finally {
     if (btnEl) {
       btnEl.disabled = false;
-      btnEl.textContent = origText;
+      btnEl.innerHTML = origHtml;
     }
   }
 };
@@ -316,11 +316,11 @@ window.testServerIntegration = async function (provider, btnEl = null, resBoxIdO
   const inputId = inputMap[provider];
   const candidateVal = inputId ? (document.getElementById(inputId)?.value.trim() || '') : '';
   const resBox = document.getElementById(resBoxIdOverride || `srvTestRes-${provider}`);
-  const origText = btnEl?.textContent || '';
+  const origHtml = btnEl ? btnEl.innerHTML : '';
 
   if (btnEl) {
     btnEl.disabled = true;
-    btnEl.textContent = '⏳...';
+    btnEl.textContent = 'Тест...';
   }
   if (resBox) {
     resBox.style.display = 'block';
@@ -349,7 +349,7 @@ window.testServerIntegration = async function (provider, btnEl = null, resBoxIdO
   } finally {
     if (btnEl) {
       btnEl.disabled = false;
-      btnEl.textContent = origText;
+      btnEl.innerHTML = origHtml;
     }
   }
 };
@@ -359,10 +359,10 @@ window.migrateServerToZeroEnv = async function (btnEl = null) {
   if (!confirm('Перенести активні секрети та параметри запуску з .env у зашифровану БД і data/instance.config.json?\nСервер продовжить роботу без переривання.')) {
     return;
   }
-  const orig = btnEl?.textContent || '';
+  const origHtml = btnEl ? btnEl.innerHTML : '';
   if (btnEl) {
     btnEl.disabled = true;
-    btnEl.textContent = '⏳ Перенесення...';
+    btnEl.textContent = 'Перенесення...';
   }
   try {
     const res = await api('/system/server-config/migrate-zero-env', { method: 'POST' });
@@ -373,7 +373,7 @@ window.migrateServerToZeroEnv = async function (btnEl = null) {
   } finally {
     if (btnEl) {
       btnEl.disabled = false;
-      btnEl.textContent = orig;
+      btnEl.innerHTML = origHtml;
     }
   }
 };
@@ -403,10 +403,10 @@ window.handleFirebaseJsonFileUpload = function (inputEl) {
 
 window.loadSystemUpdateStatus = async function (checkOta = false, btnEl = null) {
   if (!isSuperAdmin()) return;
-  const origText = btnEl?.textContent || '';
+  const origHtml = btnEl ? btnEl.innerHTML : '';
   if (btnEl) {
     btnEl.disabled = true;
-    btnEl.textContent = '⏳ Перевірка...';
+    btnEl.textContent = 'Перевірка...';
   }
   try {
     const res = await api(`/system/update/status${checkOta ? '?check_ota=true' : ''}`);
@@ -463,7 +463,7 @@ window.loadSystemUpdateStatus = async function (checkOta = false, btnEl = null) 
   } finally {
     if (btnEl) {
       btnEl.disabled = false;
-      btnEl.textContent = origText;
+      btnEl.innerHTML = origHtml;
     }
   }
 };
@@ -471,10 +471,10 @@ window.loadSystemUpdateStatus = async function (checkOta = false, btnEl = null) 
 window.applySystemUpdateFromOta = async function (btnEl = null) {
   if (!isSuperAdmin()) return;
   if (!confirm('Завантажити та встановити оновлення з OTA-сервера?\nБуде автоматично створено бекап data/, оновлено код та міграції БД.')) return;
-  const orig = btnEl?.textContent || '';
+  const origHtml = btnEl ? btnEl.innerHTML : '';
   if (btnEl) {
     btnEl.disabled = true;
-    btnEl.textContent = '⏳ Оновлення...';
+    btnEl.textContent = 'Оновлення...';
   }
   try {
     const res = await api('/system/update/apply-ota', { method: 'POST' });
@@ -486,7 +486,7 @@ window.applySystemUpdateFromOta = async function (btnEl = null) {
   } finally {
     if (btnEl) {
       btnEl.disabled = false;
-      btnEl.textContent = orig;
+      btnEl.innerHTML = origHtml;
     }
   }
 };
@@ -497,7 +497,7 @@ window.handleSystemUpdateZipSelect = function (inputEl) {
   const file = inputEl?.files?.[0];
   if (file) {
     const sizeKb = file.size ? ` (${Math.max(1, Math.round(file.size / 1024))} КБ)` : '';
-    nameEl.textContent = `📄 ${file.name}${sizeKb}`;
+    nameEl.textContent = `${file.name}${sizeKb}`;
     nameEl.title = file.name;
     nameEl.style.color = 'var(--text-primary)';
     nameEl.style.borderStyle = 'solid';
@@ -519,10 +519,10 @@ window.applySystemUpdateFromZip = async function (btnEl = null) {
   }
   if (!confirm(`Встановити оновлення з файлу "${file.name}"?\nПапки data/, uploads/, backups/ та .env залишаться недоторканними.`)) return;
 
-  const orig = btnEl?.textContent || '';
+  const origHtml = btnEl ? btnEl.innerHTML : '';
   if (btnEl) {
     btnEl.disabled = true;
-    btnEl.textContent = '⏳ Встановлення...';
+    btnEl.textContent = 'Встановлення...';
   }
   try {
     const fd = new FormData();
@@ -540,7 +540,7 @@ window.applySystemUpdateFromZip = async function (btnEl = null) {
   } finally {
     if (btnEl) {
       btnEl.disabled = false;
-      btnEl.textContent = orig;
+      btnEl.innerHTML = origHtml;
     }
   }
 };

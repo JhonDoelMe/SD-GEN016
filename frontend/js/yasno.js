@@ -35,7 +35,7 @@ window.loadFacilityOutageSchedule = async function(facilityId = null, forceRefre
     // Status Badge
     const badgeEl = document.getElementById('yasnoStatusBadge');
     if (badgeEl) {
-      badgeEl.innerText = data.status_label || 'СВІТЛО Є 🟢';
+      badgeEl.innerText = data.status_label || 'Світло є';
       badgeEl.className = `badge badge-${data.status_color || 'success'}`;
     }
 

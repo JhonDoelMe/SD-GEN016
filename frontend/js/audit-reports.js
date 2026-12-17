@@ -1099,7 +1099,7 @@ async function loadReport(isUserTriggered = false) {
 
   if (isUserTriggered && btn) {
     btn.disabled = true;
-    if (iconEl) iconEl.textContent = '⏳';
+    if (iconEl) iconEl.classList.add('spinning');
     if (textEl) textEl.textContent = 'Формування...';
   }
 
@@ -1175,10 +1175,10 @@ async function loadReport(isUserTriggered = false) {
         const sign = pct > 0 ? '+' : '';
         nomNote = ` • Норма: ${nomRate.toFixed(2)} л/год (${sign}${pct}%)`;
       }
-      const valColor = (mAvg != null && nomRate) ? (mAvg <= nomRate ? '#4ade80' : '#f59e0b') : '#fbbf24';
+      const valColor = (mAvg != null && nomRate) ? (mAvg <= nomRate ? 'var(--accent-green)' : 'var(--accent-amber)') : 'var(--accent-amber)';
       adminMonthlyAvgCard = `
       <div class="metric-card" style="border-color: rgba(245, 158, 11, 0.45);">
-        <div class="metric-label">🔥 Фактична середня витрата (${escapeHtml(mLabel)})</div>
+        <div class="metric-label">Фактична середня витрата (${escapeHtml(mLabel)})</div>
         <div class="metric-value" style="color: ${valColor};">${valHtml}</div>
         <div class="metric-sub">Спалено з бака: ${escapeHtml(formatLiters(mBurned))} за ${escapeHtml(formatHoursToHuman(mHours))}${escapeHtml(nomNote)} • лише для планування (не йде в Excel/PDF)</div>
       </div>`;
@@ -1343,7 +1343,7 @@ async function loadReport(isUserTriggered = false) {
   } finally {
     if (btn) {
       btn.disabled = false;
-      if (iconEl) iconEl.textContent = '🔄';
+      if (iconEl) iconEl.classList.remove('spinning');
       if (textEl) textEl.textContent = 'Сформувати звіт';
     }
   }

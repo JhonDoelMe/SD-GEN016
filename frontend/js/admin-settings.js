@@ -17,35 +17,11 @@ window.switchSettingsFuelProvider = function(prov) {
     const fp = cachedFuelPrices;
 
     if (tabWog) {
-      if (isOkko) {
-        tabWog.classList.remove('active-wog');
-        tabWog.style.borderColor = 'transparent';
-        tabWog.style.color = 'var(--text-muted)';
-        tabWog.style.background = 'transparent';
-        tabWog.style.boxShadow = 'none';
-      } else {
-        tabWog.classList.add('active-wog');
-        tabWog.style.borderColor = '#22c55e';
-        tabWog.style.color = '#4ade80';
-        tabWog.style.background = 'rgba(34, 197, 94, 0.22)';
-        tabWog.style.boxShadow = '0 0 10px rgba(34, 197, 94, 0.25)';
-      }
+      tabWog.classList.toggle('active-wog', !isOkko);
     }
 
     if (tabOkko) {
-      if (isOkko) {
-        tabOkko.classList.add('active-okko');
-        tabOkko.style.borderColor = '#eab308';
-        tabOkko.style.color = '#facc15';
-        tabOkko.style.background = 'rgba(234, 179, 8, 0.22)';
-        tabOkko.style.boxShadow = '0 0 10px rgba(234, 179, 8, 0.25)';
-      } else {
-        tabOkko.classList.remove('active-okko');
-        tabOkko.style.borderColor = 'transparent';
-        tabOkko.style.color = 'var(--text-muted)';
-        tabOkko.style.background = 'transparent';
-        tabOkko.style.boxShadow = 'none';
-      }
+      tabOkko.classList.toggle('active-okko', isOkko);
     }
 
     if (boardWog) boardWog.style.display = isOkko ? 'none' : 'grid';
@@ -77,15 +53,12 @@ window.switchSettingsFuelProvider = function(prov) {
     }
 
     if (btnRefresh) {
-      if (isOkko) {
-        btnRefresh.style.borderColor = '#eab308';
-        btnRefresh.style.color = '#facc15';
-        btnRefresh.textContent = '🟡 Оновити ціни OKKO';
-      } else {
-        btnRefresh.style.borderColor = '#22c55e';
-        btnRefresh.style.color = '#4ade80';
-        btnRefresh.textContent = '🟢 Оновити ціни WOG';
-      }
+      btnRefresh.classList.toggle('btn-toolbar-amber', isOkko);
+      btnRefresh.classList.toggle('btn-toolbar-green', !isOkko);
+      const labelSpan = btnRefresh.querySelector('span');
+      const nextLabel = isOkko ? 'Оновити ціни OKKO' : 'Оновити ціни WOG';
+      if (labelSpan) labelSpan.textContent = nextLabel;
+      else btnRefresh.textContent = nextLabel;
     }
 
     // Update hints under price inputs
@@ -113,9 +86,9 @@ function updateAdminPriceHintsForActiveProvider(prov) {
     const wogP = wogInfo ? Number(wogInfo.internet_price).toFixed(2) : defWog;
     const okkoP = okkoInfo ? Number(okkoInfo.internet_price).toFixed(2) : defOkko;
     const activeLabel = isOkko ? 'OKKO' : 'WOG';
-    const activeColor = isOkko ? '#facc15' : '#4ade80';
+    el.className = `admin-price-hint${isOkko ? ' is-okko' : ''}`;
     const effP = activeInfo ? Number(activeInfo.effective_price).toFixed(2) : (isOkko ? okkoP : wogP);
-    el.innerHTML = `WOG: ${wogP} грн/л | OKKO: ${okkoP} грн/л | Діюча (${activeLabel}): <b style="color: ${activeColor};">${effP} грн/л</b>`;
+    el.innerHTML = `WOG: ${wogP} грн/л | OKKO: ${okkoP} грн/л | Діюча (${activeLabel}): <b>${effP} грн/л</b>`;
   }
 }
 
@@ -137,7 +110,7 @@ function renderAdminFuelPricesHints(fp) {
     ];
     boardWog.innerHTML = lineup.map((item) => {
       const isMustang = String(item.brand || '').toLowerCase().includes('mustang');
-      const badgeColor = isMustang ? '#ef4444' : '#22c55e';
+      const badgeColor = isMustang ? 'var(--accent-red)' : 'var(--accent-green)';
       return `<div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-left: 3px solid ${badgeColor}; border-radius: 0.5rem; padding: 0.55rem 0.7rem; display: flex; justify-content: space-between; align-items: center; gap: 0.4rem;">
         <div>
           <div style="font-weight: 800; font-size: 0.95rem; color: var(--text-primary); line-height: 1.1;">${escapeHtml(item.type)}</div>
@@ -162,13 +135,13 @@ function renderAdminFuelPricesHints(fp) {
     ];
     boardOkko.innerHTML = okkoLineup.map((item) => {
       const isPulls = String(item.brand || '').toLowerCase().includes('pulls');
-      const badgeColor = isPulls ? '#ef4444' : '#eab308';
+      const badgeColor = isPulls ? 'var(--accent-red)' : 'var(--accent-amber)';
       return `<div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-left: 3px solid ${badgeColor}; border-radius: 0.5rem; padding: 0.55rem 0.7rem; display: flex; justify-content: space-between; align-items: center; gap: 0.4rem;">
         <div>
           <div style="font-weight: 800; font-size: 0.95rem; color: var(--text-primary); line-height: 1.1;">${escapeHtml(item.type)}</div>
           <div style="font-size: 0.72rem; color: ${isPulls ? 'var(--accent-red)' : 'var(--text-muted)'};">${escapeHtml(item.brand || 'Стандарт')}</div>
         </div>
-        <div style="font-weight: 800; font-size: 1.05rem; color: #facc15; white-space: nowrap;">${Number(item.price).toFixed(2)} <span style="font-size: 0.7rem; font-weight: 500; color: var(--text-muted);">₴</span></div>
+        <div style="font-weight: 800; font-size: 1.05rem; color: var(--accent-amber); white-space: nowrap;">${Number(item.price).toFixed(2)} <span style="font-size: 0.7rem; font-weight: 500; color: var(--text-muted);">₴</span></div>
       </div>`;
     }).join('');
   }
@@ -227,7 +200,7 @@ async function loadAdminSystemSettings() {
       const pIn = document.getElementById('sysSmtpPrimaryPassword');
       if (s.smtp_primary_password === '********') {
         pIn.value = '';
-        pIn.placeholder = '•••••••• (Пароль збережено, залиште порожнім щоб не змінювати)';
+        pIn.placeholder = 'Збережено (залиште порожнім)';
       } else {
         pIn.value = s.smtp_primary_password || '';
         pIn.placeholder = '16-значний пароль додатку Google';
@@ -244,7 +217,7 @@ async function loadAdminSystemSettings() {
       const fbIn = document.getElementById('sysSmtpFallbackPassword');
       if (s.smtp_fallback_password === '********') {
         fbIn.value = '';
-        fbIn.placeholder = '•••••••• (Пароль збережено, залиште порожнім щоб не змінювати)';
+        fbIn.placeholder = 'Збережено (залиште порожнім)';
       } else {
         fbIn.value = s.smtp_fallback_password || '';
         fbIn.placeholder = 'Пароль для зовнішніх програм Ukr.net';
@@ -366,7 +339,7 @@ window.saveDefaultChainSettings = async function() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerText = '💾 Зберегти ланцюжок за замовчуванням';
+      btn.innerText = 'Зберегти ланцюжок за замовчуванням';
     }
   }
 };
@@ -606,10 +579,10 @@ window.saveSystemSection = async function (sectionKey, btnEl = null) {
     return;
   }
 
-  const origText = btnEl ? btnEl.innerText : '';
+  const origHtml = btnEl ? btnEl.innerHTML : '';
   if (btnEl) {
     btnEl.disabled = true;
-    btnEl.innerText = '💾 Збереження...';
+    btnEl.textContent = 'Збереження...';
   }
 
   try {
@@ -635,7 +608,7 @@ window.saveSystemSection = async function (sectionKey, btnEl = null) {
   } finally {
     if (btnEl) {
       btnEl.disabled = false;
-      btnEl.innerText = origText;
+      btnEl.innerHTML = origHtml;
     }
   }
 };

@@ -4,11 +4,11 @@
 
 (function () {
   function genStatusBadgeHtml(status) {
-    if (status === 'RUNNING') return '<span class="badge badge-running">ПРАЦЮЄ</span>';
-    if (status === 'MAINTENANCE_REQUIRED') return '<span class="badge badge-maintenance">ПОТРІБНЕ ТО</span>';
-    if (status === 'FAULTY' || status === 'CRITICAL_FAULT' || status === 'FAULT') return '<span class="badge badge-faulty">НЕСПРАВНІСТЬ</span>';
-    if (status === 'BLOCKED') return '<span class="badge badge-blocked">ЗАБЛОКОВАНО</span>';
-    return '<span class="badge badge-stopped">ЗУПИНЕНО</span>';
+    if (status === 'RUNNING') return '<span class="badge badge-running">Працює</span>';
+    if (status === 'MAINTENANCE_REQUIRED') return '<span class="badge badge-maintenance">Потрібне ТО</span>';
+    if (status === 'FAULTY' || status === 'CRITICAL_FAULT' || status === 'FAULT') return '<span class="badge badge-faulty">Несправність</span>';
+    if (status === 'BLOCKED') return '<span class="badge badge-blocked">Заблоковано</span>';
+    return '<span class="badge badge-stopped">Зупинено</span>';
   }
 
   function alertBadgeHtml(alert) {

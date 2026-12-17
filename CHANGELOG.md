@@ -5,6 +5,25 @@
 
 ---
 
+## [v6.6.8] — 2026-12-17
+### 🎨 Комплексне UI/UX та мобільне полірування інтерфейсу (`Desktop + Mobile`, Світла й Темна теми, `versionCode: 66`)
+- **Сувора ізоляція світлої та темної тем (`frontend/css/base.css`, `views.css`, `admin.html`, `admin-settings.js`):**
+  - Додано явні директиви `color-scheme: dark` на `:root, :root[data-theme="dark"]` і `color-scheme: light` на `:root[data-theme="light"], [data-theme="light"]`, що виправляє чорні нативні чекбокси (*Налаштування Email*, *Показати тестові*), темні смуги прокрутки (*Поповер сповіщень*) і темні календарі у світлій темі.
+  - Замінено темні інлайн-hex та `rgba(0,0,0,0.35)` у `.fuel-provider-tabs`, `admin.html` і `admin-settings.js` на семантичні CSS-токени (`var(--bg-deep)`, `var(--accent-green)`, `var(--accent-amber)`, `var(--accent-blue)`, `var(--accent-purple)`).
+- **Єдина система висот і пропорцій кнопок (`views.css`, `layout.css`, вторинні HTML-вкладки, `dashboard.js`, `network.js`, `yasno.js`):**
+  - Уніфіковано висоту всіх `.header-pill` на десктопі (`height: 32px; box-sizing: border-box;`) — погода, лічильник подій, тривога та онлайн-статус мають однакову висоту без вертикального розтягування `Події`.
+  - Відокремлено великі плитки швидких дій (`.quick-actions .btn-action`, `.quick-actions-wrapper .btn-action`, `.btn-quick-tile`) від компактних панелей інструментів `.btn-toolbar` (`36px`, `flex-direction: row`) та `.btn-sm` (`32px`) — прибрано гігантські кнопки у розділах *ТО*, *Несправності*, *Паливо*, *Аудит*, *Об'єкти мережі* й *Адмінка*.
+  - У розділі *Звіти* (`reports.html`) поля `Початок періоду`, `Кінець періоду` та компактну кнопку `Сформувати звіт` (`38px`) вирівняно в один горизонтальний рядок `.report-filter-row`.
+  - Уніфіковано висоту бейджів `.badge` та `.gen-hours-chip` (`24px`), переведено статуси (`Зупинено`, `Працює`, `Потрібне ТО`, `Несправний`, `Заблоковано`) і таймер `Охолодження: X с` у Sentence Case без emoji-візуального шуму.
+- **Центр сповіщень (`#notificationsDropdown` в `layout.css` та `notifications.js`):**
+  - Виправлено горизонтальне та вертикальне позиціонування поповера (`left: 0` із контролем правого краю на десктопі та динамічний відступ під `.app-header` на мобільному навіть при відкритому PWA-банері).
+  - Прибрано жовту заливку непрочитаних записів (`.is-unread` тепер використовує нейтральний фон із чіткою лівою рамкою `var(--accent-cyan)` / `var(--accent-blue)` і крапкою) та замінено emoji-іконки (`⛽`, `🔴`, `🟢`, `🔧`) на охайні SVG/крапкові індикатори.
+- **Консистентність адмін-панелі та виправлення мобільної верстки на `390px` (`admin.html`, `admin-server.js`, `audit-reports.js`):**
+  - Вирівняно кольори заголовків усіх акордеонів `.admin-spoiler-title` (`var(--text-primary)`).
+  - Додано перенесення рядків (`.admin-subcard-header`, `.admin-spoiler-badge`, `.srv-input-action-row`) на `<= 640px`, скорочено статус-бейджі й плейсхолдери збережених секретів (`Збережено (залиште порожнім)`), замінено `CORS Origins` на `<textarea rows="2">` та очищено емодзі в `admin.html`, `reports.html`, `runs.html`, `fuel.js` та `core.js`.
+  - Усунено руйнівний червоний фон кнопки `+` на картці «Склад ПММ» на дашборді — обидві кнопки `+` («Бак» і «Склад») мають єдиний стиль.
+  - Оновлено версію та кеш-бастинг до **`v6.6.8` (`versionCode: 66`, `web_build: 66`)**.
+
 ## [v6.6.7] — 2026-12-16
 ### 🛡️ Завершення та посилення централізованого моніторингу TraceBox (`SD-GEN016 ↔ TraceBox`, `versionCode: 65`)
 - **Повноцінна інтеграція Python `logging` і надійний Python SDK ([`backend/app/core/tracebox.py`](backend/app/core/tracebox.py), [`backend/app/main.py`](backend/app/main.py)):**

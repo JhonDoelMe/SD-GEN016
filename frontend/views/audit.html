@@ -3,13 +3,13 @@
         <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
           <h3>Журнал аудиту та Системні коригування</h3>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button type="button" id="btnOpenExportAudit" class="btn-action" style="padding: 8px 14px; min-height: 36px; border-color: var(--accent-cyan); color: var(--accent-cyan);" onclick="openAuditExportModal()">Експорт аудиту в Excel</button>
-            <button id="btnOpenAdjustment" class="btn-action" style="padding: 8px 14px; min-height: 36px; border-color: rgba(167, 139, 250, 0.45); color: var(--accent-purple);" onclick="openAdjustmentModal()" title="Тільки для головного адміністратора">Системне коригування</button>
+            <button type="button" id="btnOpenExportAudit" class="btn-toolbar btn-toolbar-cyan" onclick="openAuditExportModal()">Експорт аудиту в Excel</button>
+            <button type="button" id="btnOpenAdjustment" class="btn-toolbar btn-toolbar-purple" onclick="openAdjustmentModal()" title="Тільки для головного адміністратора">Системне коригування</button>
           </div>
         </div>
 
         <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
-          🔒 Кожна операція фіксується в аудиті. Системні коригування дозволені виключно головному системному адміністратору з обов'язковою фіксацією причини зміни лічильників.
+          Кожна операція фіксується в аудиті. Системні коригування дозволені виключно головному системному адміністратору з обов'язковою фіксацією причини зміни лічильників.
         </p>
 
         <h4 style="margin: 1rem 0 0.5rem;">Останні записи аудиту</h4>

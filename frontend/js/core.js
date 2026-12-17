@@ -519,14 +519,14 @@ function applyRolePermissionsUI() {
 
   // Fuel stock creation button (Admin/Superadmin only)
   const canConfigFuel = hasPermission('fuel:configure');
-  setBtnState('btnFuelNewStock', canConfigFuel, 'Створення складу ПММ доступне лише Адміністратору 🔒', '📦 + Новий склад 🔒');
-  setBtnState('btnFuelNewCanisterPool', canConfigFuel, 'Налаштування пулів каністр доступне лише Адміністратору 🔒', '🛢️ + Пул каністр 🔒');
-  setBtnState('btnFuelReceipt', hasPermission('fuel:receipt'), 'Оприбуткування палива недоступне для вашої ролі 🔒', '📥 + Прийняти паливо 🔒');
-  setBtnState('btnFuelTransfer', hasPermission('fuel:transfer'), 'Заправка бака недоступна для вашої ролі 🔒', '⛽ Заправити бак 🔒');
+  setBtnState('btnFuelNewStock', canConfigFuel, 'Створення складу ПММ доступне лише Адміністратору 🔒', '+ Новий склад 🔒');
+  setBtnState('btnFuelNewCanisterPool', canConfigFuel, 'Налаштування пулів каністр доступне лише Адміністратору 🔒', '+ Пул каністр 🔒');
+  setBtnState('btnFuelReceipt', hasPermission('fuel:receipt'), 'Оприбуткування палива недоступне для вашої ролі 🔒', '+ Прийняти паливо 🔒');
+  setBtnState('btnFuelTransfer', hasPermission('fuel:transfer'), 'Заправка бака недоступна для вашої ролі 🔒', 'Заправити бак 🔒');
 
   // Maintenance buttons
   const canPerformSched = hasPermission('maintenance:perform_scheduled');
-  setBtnState('btnRecalculateMaint', canPerformSched, 'Перерахунок нормативу ТО доступний лише Адміністратору 🔒', '🔄 Перерахувати 🔒');
+  setBtnState('btnRecalculateMaint', canPerformSched, 'Перерахунок нормативу ТО доступний лише Адміністратору 🔒', 'Перерахувати за нормативом 🔒');
   setBtnState('btnOpenMaintModal', hasPermission('maintenance:create_intermediate') || canPerformSched, 'Фіксація ТО недоступна для вашої ролі 🔒', '+ Зафіксувати ТО 🔒');
 
   const btnAdminResetMaint = document.getElementById('btnAdminResetMaint');

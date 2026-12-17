@@ -155,7 +155,7 @@ window.updateMetricPlusBadges = function () {
 
   if (tankBadge) {
     tankBadge.style.display = canTransfer ? 'inline-flex' : 'none';
-    tankBadge.classList.toggle('metric-plus-alert', canTransfer && Boolean(currentGenerator) && tankHours < 2.0);
+    tankBadge.classList.remove('metric-plus-alert');
   }
   if (tankCard) {
     tankCard.classList.toggle('metric-card-readonly', !canTransfer);
@@ -163,7 +163,7 @@ window.updateMetricPlusBadges = function () {
 
   if (stockBadge) {
     stockBadge.style.display = canReceipt ? 'inline-flex' : 'none';
-    stockBadge.classList.toggle('metric-plus-alert', canReceipt && Boolean(window._lastFuelSummary) && stockHours < 10.0);
+    stockBadge.classList.remove('metric-plus-alert');
   }
   if (stockCard) {
     stockCard.classList.toggle('metric-card-readonly', !canReceipt);
@@ -278,7 +278,7 @@ async function loadGeneratorData() {
     const badge = document.getElementById('genStatusBadge');
     if (badge) {
       badge.className = 'badge';
-      badge.innerText = 'ВІДСУТНІЙ';
+      badge.innerText = 'Відсутній';
     }
     const btn = document.getElementById('mainActionBtn');
     if (btn) {
@@ -369,7 +369,7 @@ async function loadGeneratorData() {
     badge.className = 'badge';
     if (currentGenerator.status === 'RUNNING') {
       badge.classList.add('badge-running');
-      badge.innerText = 'ПРАЦЮЄ';
+      badge.innerText = 'Працює';
       btn.className = 'btn-hero btn-stop' + (canStartOrStop ? '' : ' btn-disabled-role');
       btn.disabled = !canStartOrStop;
       btn.innerHTML = '<span>⏹</span><span>ЗУПИНИТИ ГЕНЕРАТОР</span>';
@@ -380,7 +380,7 @@ async function loadGeneratorData() {
       }
     } else if (currentGenerator.status === 'MAINTENANCE_REQUIRED') {
       badge.classList.add('badge-maintenance');
-      badge.innerText = 'ПОТРІБНЕ ТО';
+      badge.innerText = 'Потрібне ТО';
       btn.className = 'btn-hero btn-start' + (isFuelDeficit ? ' btn-fuel-warning' : '') + (canStartOrStop ? '' : ' btn-disabled-role');
       btn.disabled = !canStartOrStop;
       btn.innerHTML = isFuelDeficit
@@ -395,7 +395,7 @@ async function loadGeneratorData() {
       }
     } else if (currentGenerator.status === 'FAULTY') {
       badge.classList.add('badge-faulty');
-      badge.innerText = 'НЕСПРАВНИЙ';
+      badge.innerText = 'Несправний';
       btn.className = 'btn-hero btn-start' + (canStartOrStop ? '' : ' btn-disabled-role');
       btn.disabled = !canStartOrStop;
       btn.innerHTML = '<span>⚠️</span><span>НЕСПРАВНІСТЬ (БЛОК)</span>';
@@ -406,7 +406,7 @@ async function loadGeneratorData() {
       }
     } else if (currentGenerator.status === 'BLOCKED') {
       badge.classList.add('badge-blocked');
-      badge.innerText = 'ЗАБЛОКОВАНО';
+      badge.innerText = 'Заблоковано';
       btn.className = 'btn-hero btn-start' + (canStartOrStop ? '' : ' btn-disabled-role');
       btn.disabled = !canStartOrStop;
       btn.innerHTML = '<span>🔒</span><span>ЗАБЛОКОВАНО</span>';
@@ -417,7 +417,7 @@ async function loadGeneratorData() {
       }
     } else {
       badge.classList.add('badge-stopped');
-      badge.innerText = 'ЗУПИНЕНО';
+      badge.innerText = 'Зупинено';
       btn.className = 'btn-hero btn-start' + (isFuelDeficit ? ' btn-fuel-warning' : '') + (canStartOrStop ? '' : ' btn-disabled-role');
       btn.disabled = !canStartOrStop;
       btn.innerHTML = isFuelDeficit
@@ -448,7 +448,7 @@ async function loadGeneratorData() {
       } else if (currentCooldownSeconds > 0 && currentCooldownGenId === currentGenerator.id) {
         btn.disabled = true;
         btn.className = 'btn-hero btn-cooldown';
-        btn.innerHTML = `<span>⏳</span><span>ОХОЛОДЖЕННЯ: ${currentCooldownSeconds} с</span>`;
+        btn.innerHTML = `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Охолодження: ${currentCooldownSeconds} с</span>`;
         btn.title = `Захист від випадкового/передчасного запуску. Повторний запуск буде доступний через ${currentCooldownSeconds} с (технологічна пауза 60 с).`;
       }
     } else {
@@ -625,7 +625,7 @@ function startCooldownTimer(seconds, generatorId = null) {
     if (currentCooldownSeconds > 0) {
       btn.disabled = true;
       btn.className = 'btn-hero btn-cooldown';
-      btn.innerHTML = `<span>⏳</span><span>ОХОЛОДЖЕННЯ: ${currentCooldownSeconds} с</span>`;
+      btn.innerHTML = `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Охолодження: ${currentCooldownSeconds} с</span>`;
       btn.title = `Захист від випадкового/передчасного запуску. Повторний запуск буде доступний через ${currentCooldownSeconds} с (технологічна пауза 60 с).`;
       if (warmupBtn) warmupBtn.disabled = true;
     } else {

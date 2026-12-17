@@ -369,7 +369,7 @@ async function checkPushSubscriptionStatus() {
       if (!nativeStatus || !nativeStatus.isFirebaseConfigured || (token && !serverConfigured)) {
         if (badge) {
           badge.className = 'badge badge-stopped';
-          badge.innerText = 'ОЧІКУЄ FIREBASE';
+          badge.innerText = 'Очікує Firebase';
         }
         if (infoText) {
           const missingClient = !nativeStatus || !nativeStatus.isFirebaseConfigured;
@@ -396,7 +396,7 @@ async function checkPushSubscriptionStatus() {
       if (perm === 'granted' && savedToken && !optedOut) {
         if (badge) {
           badge.className = 'badge badge-running';
-          badge.innerText = 'АКТИВНО (ANDROID) 📲';
+          badge.innerText = 'Активно (Android)';
         }
         if (infoText) {
           infoText.innerHTML = '✅ <b>Нативні Android Push-сповіщення увімкнено!</b> Повідомлення надходитимуть у шторку та на екран блокування через Firebase Cloud Messaging, навіть коли додаток закрито.';
@@ -406,7 +406,7 @@ async function checkPushSubscriptionStatus() {
       } else if (perm === 'denied') {
         if (badge) {
           badge.className = 'badge badge-faulty';
-          badge.innerText = 'ЗАБЛОКОВАНО';
+          badge.innerText = 'Заблоковано';
         }
         if (infoText) {
           infoText.innerHTML = '🚫 <b>Дозвіл на сповіщення вимкнено в налаштуваннях Android.</b> Відкрийте Налаштування → Програми → SD-GEN016 → Сповіщення та увімкніть їх.';
@@ -419,7 +419,7 @@ async function checkPushSubscriptionStatus() {
       } else {
         if (badge) {
           badge.className = 'badge badge-stopped';
-          badge.innerText = 'НЕ ПІДКЛЮЧЕНО';
+          badge.innerText = 'Не підключено';
         }
         if (infoText) {
           infoText.innerHTML = 'ℹ️ Натисніть кнопку нижче, щоб дозволити нативні push-сповіщення Android (тривоги, аварії, запуск/зупинка генератора, ТО та паливо).';
@@ -439,7 +439,7 @@ async function checkPushSubscriptionStatus() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     if (badge) {
       badge.className = 'badge badge-faulty';
-      badge.innerText = 'НЕ ПІДТРИМУЄТЬСЯ';
+      badge.innerText = 'Не підтримується';
     }
     if (infoText) {
       infoText.innerHTML = '⚠️ Ваш поточний браузер не підтримує Web Push API. Для отримання системних сповіщень у шторку використовуйте Google Chrome, Samsung Internet або встановіть додаток через меню PWA.';
@@ -457,7 +457,7 @@ async function checkPushSubscriptionStatus() {
     if (sub && permission === 'granted') {
       if (badge) {
         badge.className = 'badge badge-running';
-        badge.innerText = 'АКТИВНО 📲';
+        badge.innerText = 'Активно';
       }
       if (infoText) {
         infoText.innerHTML = '✅ <b>Сповіщення увімкнено!</b> Цей пристрій успішно підписаний на системні сповіщення (включно з повітряними тривогами та відбоями). Повідомлення надходитимуть у шторку пристрою, на екран блокування та на сайт.';
@@ -467,7 +467,7 @@ async function checkPushSubscriptionStatus() {
     } else if (permission === 'denied') {
       if (badge) {
         badge.className = 'badge badge-faulty';
-        badge.innerText = 'ЗАБЛОКОВАНО';
+        badge.innerText = 'Заблоковано';
       }
       if (infoText) {
         infoText.innerHTML = '🚫 <b>Дозвіл заблоковано в налаштуваннях браузера.</b> Щоб отримувати сповіщення, натисніть на значок замочка біля адреси сайту та дозвольте «Сповіщення».';
@@ -480,7 +480,7 @@ async function checkPushSubscriptionStatus() {
     } else {
       if (badge) {
         badge.className = 'badge badge-stopped';
-        badge.innerText = 'НЕ ПІДКЛЮЧЕНО';
+        badge.innerText = 'Не підключено';
       }
       if (infoText) {
         infoText.innerHTML = 'ℹ️ Сповіщення на цьому пристрої ще не увімкнені. Натисніть кнопку нижче, щоб отримувати сповіщення про повітряні тривоги, відбій, ТО, старт/стоп та залишок палива.';
@@ -1059,22 +1059,34 @@ document.addEventListener('DOMContentLoaded', () => {
 // ---------------------------------------------------------------------------
 // Header Notification Bell (🔔) Feed & Interactive Popover
 // ---------------------------------------------------------------------------
-const _BELL_EVENT_EMOJI = {
-  'GENERATOR_START': '🟢',
-  'GENERATOR_STOP': '🔴',
-  'GENERATOR_SAFETY_STOP': '🛑',
-  'GENERATOR_AUTO_STOP': '🕒',
-  'OUTSIDE_WORK_HOURS': '⏰',
-  'GENERATOR_HEARTBEAT': '⏱️',
-  'EMPTY_TANK': '🪫',
-  'LOW_FUEL': '⚠️',
-  'FUEL_DISCREPANCY': '⛽',
-  'MAINTENANCE_DUE': '🔧',
-  'CRITICAL_FAULT': '🚨',
-  'AIR_ALERT_START': '🚨',
-  'AIR_ALERT_END': '🟢',
-  'YASNO_OUTAGE_ALERT': '⚡'
-};
+function _renderBellEventIcon(eventType) {
+  const sevMap = {
+    GENERATOR_START: 'sev-ok',
+    AIR_ALERT_END: 'sev-ok',
+    GENERATOR_STOP: 'sev-danger',
+    GENERATOR_SAFETY_STOP: 'sev-danger',
+    EMPTY_TANK: 'sev-danger',
+    CRITICAL_FAULT: 'sev-danger',
+    AIR_ALERT_START: 'sev-danger',
+    LOW_FUEL: 'sev-warn',
+    FUEL_DISCREPANCY: 'sev-warn',
+    OUTSIDE_WORK_HOURS: 'sev-warn',
+    YASNO_OUTAGE_ALERT: 'sev-warn',
+    MAINTENANCE_DUE: 'sev-info',
+    GENERATOR_AUTO_STOP: 'sev-info',
+    GENERATOR_HEARTBEAT: 'sev-info'
+  };
+  const svgMap = {
+    FUEL_DISCREPANCY: '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg>',
+    EMPTY_TANK: '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+    LOW_FUEL: '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>',
+    MAINTENANCE_DUE: '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+    YASNO_OUTAGE_ALERT: '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>'
+  };
+  const cls = sevMap[eventType] || 'sev-info';
+  const inner = svgMap[eventType] || '<span class="ui-dot"></span>';
+  return `<span class="notifications-bell-icon ${cls}" aria-hidden="true">${inner}</span>`;
+}
 
 function _getBellTargetTab(eventType) {
   const viewer = typeof isViewerOnly === 'function' && isViewerOnly();
@@ -1138,8 +1150,6 @@ function _renderBellFeed(data) {
 
   listEl.innerHTML = items.map((item) => {
     const rawTitle = String(item.title || 'Сповіщення').trim();
-    const leadingEmojiMatch = rawTitle.match(/^([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?)\s*/u);
-    const icon = _BELL_EVENT_EMOJI[item.event_type] || (leadingEmojiMatch ? leadingEmojiMatch[1] : '🔔');
     const cleanTitle = rawTitle.replace(/^(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?\s*)+/u, '').trim() || rawTitle;
     const isUnread = item.is_read === false;
     const unreadCls = isUnread ? ' is-unread' : '';
@@ -1147,7 +1157,7 @@ function _renderBellFeed(data) {
     const timeStr = typeof formatDateTime === 'function' ? formatDateTime(item.created_at) : String(item.created_at || '');
     return `
       <button type="button" class="notifications-bell-item${unreadCls}" data-event-type="${escapeHtml(item.event_type || '')}">
-        <span class="notifications-bell-icon">${icon}</span>
+        ${_renderBellEventIcon(item.event_type)}
         <div class="notifications-bell-content">
           <div class="notifications-bell-title">
             <span>${escapeHtml(cleanTitle)}</span>
@@ -1190,6 +1200,28 @@ window.closeNotificationsBell = function() {
   if (btn) btn.setAttribute('aria-expanded', 'false');
 };
 
+function _alignNotificationsDropdown() {
+  const dd = document.getElementById('notificationsDropdown');
+  const wrap = document.getElementById('headerBellWrap');
+  if (!dd || !wrap) return;
+  if (window.innerWidth <= 768) {
+    dd.style.left = '';
+    dd.style.right = '';
+    const hdrRect = document.querySelector('.app-header')?.getBoundingClientRect();
+    dd.style.top = hdrRect ? `${Math.round(hdrRect.bottom + 8)}px` : '';
+    return;
+  }
+  dd.style.top = '';
+  dd.style.left = '0px';
+  dd.style.right = 'auto';
+  const wrapRect = wrap.getBoundingClientRect();
+  const ddWidth = dd.offsetWidth || 368;
+  const maxLeftOverflow = window.innerWidth - 16 - (wrapRect.left + ddWidth);
+  if (maxLeftOverflow < 0) {
+    dd.style.left = `${Math.max(-wrapRect.left + 8, maxLeftOverflow)}px`;
+  }
+}
+
 window.toggleNotificationsBell = function(e) {
   if (e) e.stopPropagation();
   const dd = document.getElementById('notificationsDropdown');
@@ -1203,6 +1235,7 @@ window.toggleNotificationsBell = function(e) {
     if (typeof window.closeHeaderTray === 'function') window.closeHeaderTray();
     if (typeof window.toggleNavDrawer === 'function') window.toggleNavDrawer(false);
     dd.style.display = 'block';
+    _alignNotificationsDropdown();
     if (btn) btn.setAttribute('aria-expanded', 'true');
     window.loadBellFeed(false);
   }
