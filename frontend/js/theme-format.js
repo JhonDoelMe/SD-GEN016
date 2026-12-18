@@ -357,7 +357,7 @@ function _renderTablePage(tableId) {
 
   let pageBtnsHtml = '';
   for (let p = startP; p <= endP; p++) {
-    pageBtnsHtml += `<button type="button" class="pagination-btn ${p === st.page ? 'active' : ''}" onclick="changeTablePage('${tableId}', ${p})">${p}</button>`;
+    pageBtnsHtml += `<button type="button" class="pagination-btn ${p === st.page ? 'active' : ''}" data-csp-click="changeTablePage" data-csp-arg="${tableId}" data-csp-arg2="${p}">${p}</button>`;
   }
 
   bar.style.display = 'flex';
@@ -366,9 +366,9 @@ function _renderTablePage(tableId) {
       Показано <b>${fromNum}–${toNum}</b> із <b>${total}</b> • Сторінка <b>${st.page}</b> з <b>${totalPages}</b>
     </div>
     <div class="pagination-controls">
-      <button type="button" class="pagination-btn" onclick="changeTablePage('${tableId}', ${st.page - 1})" ${st.page <= 1 ? 'disabled' : ''}>« Попередня</button>
+      <button type="button" class="pagination-btn" data-csp-click="changeTablePage" data-csp-arg="${tableId}" data-csp-arg2="${st.page - 1}" ${st.page <= 1 ? 'disabled' : ''}>« Попередня</button>
       ${pageBtnsHtml}
-      <button type="button" class="pagination-btn" onclick="changeTablePage('${tableId}', ${st.page + 1})" ${st.page >= totalPages ? 'disabled' : ''}>Наступна »</button>
+      <button type="button" class="pagination-btn" data-csp-click="changeTablePage" data-csp-arg="${tableId}" data-csp-arg2="${st.page + 1}" ${st.page >= totalPages ? 'disabled' : ''}>Наступна »</button>
     </div>
   `;
 }

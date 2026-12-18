@@ -365,8 +365,8 @@ async function loadFuelData() {
           <td>${formatDateTime(s.updated_at)}</td>
           <td style="white-space:nowrap; text-align:center;">
             ${hasPermission('fuel:configure') ? `
-              <button class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; display: inline-flex;" onclick="openEditStockModalById(${Number(s.id)})" title="Редагувати склад">✏️</button>
-              <button class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; display: inline-flex; border-color: #ef4444; color: #f87171;" onclick="deleteFuelStockById(${Number(s.id)})" title="Видалити склад">🗑️</button>
+              <button class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; display: inline-flex;" data-csp-click="openEditStockModalById" data-csp-arg="${Number(s.id)}" title="Редагувати склад">✏️</button>
+              <button class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; display: inline-flex; border-color: #ef4444; color: #f87171;" data-csp-click="deleteFuelStockById" data-csp-arg="${Number(s.id)}" title="Видалити склад">🗑️</button>
             ` : `
               <button class="btn-action btn-disabled-role" disabled style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; display: inline-flex; opacity: 0.35; cursor: not-allowed;" title="Редагування складу доступне лише Адміністратору">✏️</button>
               <button class="btn-action btn-disabled-role" disabled style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; display: inline-flex; opacity: 0.35; cursor: not-allowed; border-color: rgba(255,255,255,0.15); color: var(--text-muted);" title="Видалення складу доступне лише Адміністратору">🗑️</button>
@@ -401,17 +401,17 @@ async function loadFuelData() {
       const actionBtns = [];
       if (r.has_photo) {
         actionBtns.push(
-          `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.82rem; border-color: rgba(56,189,248,0.45);" onclick="openReceiptPhotoViewer(${Number(r.id)})" title="Переглянути фото чека">🧾</button>`
+          `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.82rem; border-color: rgba(56,189,248,0.45);" data-csp-click="openReceiptPhotoViewer" data-csp-arg="${Number(r.id)}" title="Переглянути фото чека">🧾</button>`
         );
       } else if (canAttachReceiptPhoto) {
         actionBtns.push(
-          `<button type="button" class="btn-action" style="padding: 0.25rem 0.45rem; min-height: auto; font-size: 0.82rem; opacity: 0.82;" onclick="triggerAttachReceiptPhoto(${Number(r.id)}, true)" title="Сфотографувати чек камерою">📸</button>`,
-          `<button type="button" class="btn-action" style="padding: 0.25rem 0.45rem; min-height: auto; font-size: 0.82rem; opacity: 0.78;" onclick="triggerAttachReceiptPhoto(${Number(r.id)}, false)" title="Обрати фото чека з галереї">🖼️</button>`
+          `<button type="button" class="btn-action" style="padding: 0.25rem 0.45rem; min-height: auto; font-size: 0.82rem; opacity: 0.82;" data-csp-click="triggerAttachReceiptPhoto" data-csp-arg="${Number(r.id)}" data-csp-arg2="true" title="Сфотографувати чек камерою">📸</button>`,
+          `<button type="button" class="btn-action" style="padding: 0.25rem 0.45rem; min-height: auto; font-size: 0.82rem; opacity: 0.78;" data-csp-click="triggerAttachReceiptPhoto" data-csp-arg="${Number(r.id)}" data-csp-arg2="false" title="Обрати фото чека з галереї">🖼️</button>`
         );
       }
       if (isEditable) {
         actionBtns.push(
-          `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.82rem;" onclick="openEditReceiptModal(${Number(r.id)})" title="Редагувати надходження (залишилось ~${Math.ceil(hoursLeft)} год)">✏️</button>`
+          `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.82rem;" data-csp-click="openEditReceiptModal" data-csp-arg="${Number(r.id)}" title="Редагувати надходження (залишилось ~${Math.ceil(hoursLeft)} год)">✏️</button>`
         );
       }
       const actionCell = actionBtns.length
@@ -1032,9 +1032,9 @@ function renderCanisterPoolsSection(pools, txs) {
             Склад: ${escapeHtml(p.stock_name || '-')} • Повні: <b style="color:#4ade80;">${Number(p.full_count)}/${Number(p.total_count)}</b> • Порожні: <b>${Number(p.empty_count)}</b> • На АЗС: <b style="color:#fbbf24;">${Number(p.away_refill_count)}</b>
           </div>
           <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
-            <button type="button" class="btn-action" style="padding: 0.35rem 0.65rem; min-height: auto; font-size: 0.8rem;" ${(!canTransfer || Number(p.empty_count) === 0) ? 'disabled' : ''} onclick="openCanisterActionModal(${Number(p.id)}, 'dispatch')">📤 На АЗС</button>
-            <button type="button" class="btn-action" style="padding: 0.35rem 0.65rem; min-height: auto; font-size: 0.8rem; border-color: #4ade80; color: #4ade80;" ${(!canReceipt || (Number(p.away_refill_count) === 0 && Number(p.empty_count) === 0)) ? 'disabled' : ''} onclick="openUnifiedCanisterReceiveModal(${Number(p.id)})">📥 Привезли</button>
-            ${Number(p.away_refill_count) > 0 && canTransfer ? `<button type="button" class="btn-action" style="padding: 0.35rem 0.65rem; min-height: auto; font-size: 0.8rem;" onclick="openCanisterActionModal(${Number(p.id)}, 'return')" title="Повернути каністри порожніми без заправки">↩️ Порожні</button>` : ''}
+            <button type="button" class="btn-action" style="padding: 0.35rem 0.65rem; min-height: auto; font-size: 0.8rem;" ${(!canTransfer || Number(p.empty_count) === 0) ? 'disabled' : ''} data-csp-click="openCanisterActionModal" data-csp-arg="${Number(p.id)}" data-csp-arg2="dispatch">📤 На АЗС</button>
+            <button type="button" class="btn-action" style="padding: 0.35rem 0.65rem; min-height: auto; font-size: 0.8rem; border-color: #4ade80; color: #4ade80;" ${(!canReceipt || (Number(p.away_refill_count) === 0 && Number(p.empty_count) === 0)) ? 'disabled' : ''} data-csp-click="openUnifiedCanisterReceiveModal" data-csp-arg="${Number(p.id)}">📥 Привезли</button>
+            ${Number(p.away_refill_count) > 0 && canTransfer ? `<button type="button" class="btn-action" style="padding: 0.35rem 0.65rem; min-height: auto; font-size: 0.8rem;" data-csp-click="openCanisterActionModal" data-csp-arg="${Number(p.id)}" data-csp-arg2="return" title="Повернути каністри порожніми без заправки">↩️ Порожні</button>` : ''}
           </div>
         </div>
       `).join('');
@@ -1057,12 +1057,12 @@ function renderCanisterPoolsSection(pools, txs) {
           <td><b style="color:#38bdf8;">${Number(p.reserve_liters).toFixed(1).replace('.', ',')} л</b></td>
           <td><b>${formatLiters(p.available_liters)}</b></td>
           <td style="white-space: nowrap; text-align: center;">
-            <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.78rem; display: inline-flex;" ${(!canTransfer || Number(p.empty_count) === 0) ? 'disabled' : ''} onclick="openCanisterActionModal(${Number(p.id)}, 'dispatch')" title="Віддати порожні каністри на заправку">📤 На АЗС</button>
-            <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.78rem; display: inline-flex; border-color: #4ade80; color: #4ade80;" ${(!canReceipt || (Number(p.away_refill_count) === 0 && Number(p.empty_count) === 0)) ? 'disabled' : ''} onclick="openUnifiedCanisterReceiveModal(${Number(p.id)})" title="Привезли заправлені каністри на склад">📥 Привезли</button>
-            ${Number(p.away_refill_count) > 0 && canTransfer ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.78rem; display: inline-flex;" onclick="openCanisterActionModal(${Number(p.id)}, 'return')" title="Повернути каністри порожніми без заправки">↩️</button>` : ''}
+            <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.78rem; display: inline-flex;" ${(!canTransfer || Number(p.empty_count) === 0) ? 'disabled' : ''} data-csp-click="openCanisterActionModal" data-csp-arg="${Number(p.id)}" data-csp-arg2="dispatch" title="Віддати порожні каністри на заправку">📤 На АЗС</button>
+            <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.78rem; display: inline-flex; border-color: #4ade80; color: #4ade80;" ${(!canReceipt || (Number(p.away_refill_count) === 0 && Number(p.empty_count) === 0)) ? 'disabled' : ''} data-csp-click="openUnifiedCanisterReceiveModal" data-csp-arg="${Number(p.id)}" title="Привезли заправлені каністри на склад">📥 Привезли</button>
+            ${Number(p.away_refill_count) > 0 && canTransfer ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.78rem; display: inline-flex;" data-csp-click="openCanisterActionModal" data-csp-arg="${Number(p.id)}" data-csp-arg2="return" title="Повернути каністри порожніми без заправки">↩️</button>` : ''}
             ${canConfigure ? `
-              <button type="button" class="btn-action" style="padding: 0.25rem 0.45rem; min-height: auto; font-size: 0.78rem; display: inline-flex;" onclick="openEditCanisterPoolModal(${Number(p.id)})" title="Редагувати пул">✏️</button>
-              <button type="button" class="btn-action" style="padding: 0.25rem 0.45rem; min-height: auto; font-size: 0.78rem; display: inline-flex; border-color: #ef4444; color: #f87171;" onclick="deleteCanisterPoolById(${Number(p.id)})" title="Видалити пул">🗑️</button>
+              <button type="button" class="btn-action" style="padding: 0.25rem 0.45rem; min-height: auto; font-size: 0.78rem; display: inline-flex;" data-csp-click="openEditCanisterPoolModal" data-csp-arg="${Number(p.id)}" title="Редагувати пул">✏️</button>
+              <button type="button" class="btn-action" style="padding: 0.25rem 0.45rem; min-height: auto; font-size: 0.78rem; display: inline-flex; border-color: #ef4444; color: #f87171;" data-csp-click="deleteCanisterPoolById" data-csp-arg="${Number(p.id)}" title="Видалити пул">🗑️</button>
             ` : ''}
           </td>
         </tr>

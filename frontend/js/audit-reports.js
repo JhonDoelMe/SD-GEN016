@@ -1307,7 +1307,7 @@ async function loadReport(isUserTriggered = false) {
       // Table 5: Measurements & Inventory (Paginated: 10 per page)
       window.renderPaginatedTable('repMeasurementsTable', measurements, row => {
         const pdfLink = isSuperAdmin()
-          ? ` <button type="button" class="btn-oq-chip btn-oq-chip-info" style="margin-left:0.35rem;" onclick="downloadMeasurementPdf(${Number(row.id)})">📥 PDF</button>`
+          ? ` <button type="button" class="btn-oq-chip btn-oq-chip-info" style="margin-left:0.35rem;" data-csp-click="downloadMeasurementPdf" data-csp-arg="${Number(row.id)}">📥 PDF</button>`
           : '';
         return `
           <tr>

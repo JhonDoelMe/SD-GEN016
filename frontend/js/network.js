@@ -153,7 +153,7 @@
                 <h4 style="margin: 0 0 0.15rem 0;">🏢 ${escapeHtml(fac.name)}</h4>
                 <small style="color: var(--text-muted);">${escapeHtml(fac.city || fac.address || 'Локація не вказана')}</small>
               </div>
-              <button type="button" class="btn-primary" style="padding: 0.4rem 0.85rem; font-size: 0.82rem; min-height: auto;" onclick="openNetworkFacility(${Number(fac.id)}, ${firstGenId})">Відкрити →</button>
+              <button type="button" class="btn-primary" style="padding: 0.4rem 0.85rem; font-size: 0.82rem; min-height: auto;" data-csp-click="openNetworkFacility" data-csp-arg="${Number(fac.id)}" data-csp-arg2="${firstGenId}">Відкрити →</button>
             </div>
 
             <div class="net-fac-pills">

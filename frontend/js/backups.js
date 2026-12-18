@@ -73,13 +73,13 @@ window.loadBackupsList = async function (isUserTriggered = false) {
               </td>
               <td style="text-align: center; white-space: nowrap;">
                 <div style="display: flex; gap: 0.4rem; justify-content: center; align-items: center;">
-                  <button type="button" class="btn-action" style="padding: 0.3rem 0.65rem; min-height: auto; font-size: 0.8rem; border-color: #38bdf8; color: #38bdf8;" onclick="downloadBackup('${fileSafe}')" title="Завантажити архів бекапу (.zip)">
+                  <button type="button" class="btn-action" style="padding: 0.3rem 0.65rem; min-height: auto; font-size: 0.8rem; border-color: #38bdf8; color: #38bdf8;" data-csp-click="downloadBackup" data-csp-arg="${fileSafe}" title="Завантажити архів бекапу (.zip)">
                     📥 Завантажити
                   </button>
-                  <button type="button" class="btn-action" style="padding: 0.3rem 0.65rem; min-height: auto; font-size: 0.8rem; border-color: #f97316; color: #fb923c;" onclick="openRestoreModal('${fileSafe}')" title="Відновити систему з цього бекапу">
+                  <button type="button" class="btn-action" style="padding: 0.3rem 0.65rem; min-height: auto; font-size: 0.8rem; border-color: #f97316; color: #fb923c;" data-csp-click="openRestoreModal" data-csp-arg="${fileSafe}" title="Відновити систему з цього бекапу">
                     🔄 Відновити
                   </button>
-                  <button type="button" class="btn-action" style="padding: 0.3rem 0.6rem; min-height: auto; font-size: 0.8rem; border-color: #ef4444; color: #f87171;" onclick="openDeleteBackupModal('${fileSafe}')" title="Видалити бекап">
+                  <button type="button" class="btn-action" style="padding: 0.3rem 0.6rem; min-height: auto; font-size: 0.8rem; border-color: #ef4444; color: #f87171;" data-csp-click="openDeleteBackupModal" data-csp-arg="${fileSafe}" title="Видалити бекап">
                     🗑️
                   </button>
                 </div>

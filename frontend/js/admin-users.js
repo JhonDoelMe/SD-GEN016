@@ -111,14 +111,14 @@ async function loadUsersData() {
       const avatarFallback = `<span style="width:28px;height:28px;border-radius:50%;background:${grad};color:#fff;font-size:0.72rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</span>`;
       const isCrossOriginApk = !!(typeof window.getApiBaseUrl === 'function' && window.getApiBaseUrl());
       const avatarChip = u.avatar_url
-        ? `<span style="position:relative;display:inline-flex;width:28px;height:28px;flex-shrink:0;"><img ${isCrossOriginApk ? `data-auth-img="${escapeHtml(u.avatar_url)}"` : `src="${escapeHtml(u.avatar_url)}"`} alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline-flex';" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,0.2);${isCrossOriginApk ? 'display:none;' : ''}"><span style="display:${isCrossOriginApk ? 'inline-flex' : 'none'};width:28px;height:28px;border-radius:50%;background:${grad};color:#fff;font-size:0.72rem;font-weight:700;align-items:center;justify-content:center;">${escapeHtml(initials)}</span></span>`
+        ? `<span style="position:relative;display:inline-flex;width:28px;height:28px;flex-shrink:0;"><img ${isCrossOriginApk ? `data-auth-img="${escapeHtml(u.avatar_url)}"` : `src="${escapeHtml(u.avatar_url)}"`} alt="" data-csp-img-error="hideShowNext" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,0.2);${isCrossOriginApk ? 'display:none;' : ''}"><span style="display:${isCrossOriginApk ? 'inline-flex' : 'none'};width:28px;height:28px;border-radius:50%;background:${grad};color:#fff;font-size:0.72rem;font-weight:700;align-items:center;justify-content:center;">${escapeHtml(initials)}</span></span>`
         : avatarFallback;
 
       const canViewAnalytics =
         canManage ||
         (!isSuper && currentUser?.facility_id != null && Number(u.facility_id) === Number(currentUser.facility_id));
       const analyticsBtn = canViewAnalytics
-        ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; border-color: rgba(56,189,248,0.45);" onclick="openUserAnalyticsModal(${Number(u.id)})" title="Аналітика активності користувача (входи, IP, пристрої, дії)">📊</button>`
+        ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; border-color: rgba(56,189,248,0.45);" data-csp-click="openUserAnalyticsModal" data-csp-arg="${Number(u.id)}" title="Аналітика активності користувача (входи, IP, пристрої, дії)">📊</button>`
         : '';
 
       const isExternal = Boolean(u.telegram_id || u.google_sub || u.auth_provider);
@@ -128,7 +128,7 @@ async function loadUsersData() {
         (hasPermission('users:manage') && (u.facility_id === null || u.facility_id === undefined || Number(u.facility_id) === Number(currentUser?.facility_id)))
       );
       const linkBtn = canLinkExternal
-        ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; border-color: rgba(34,197,94,0.5); color: #4ade80;" onclick="openLinkExternalUserModal(${Number(u.id)})" title="Прив'язати до існуючого акаунта або призначити об'єкт і роль">🔗</button>`
+        ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; border-color: rgba(34,197,94,0.5); color: #4ade80;" data-csp-click="openLinkExternalUserModal" data-csp-arg="${Number(u.id)}" title="Прив'язати до існуючого акаунта або призначити об'єкт і роль">🔗</button>`
         : '';
 
       let actionsHtml = '';
@@ -144,9 +144,9 @@ async function loadUsersData() {
           <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
             ${analyticsBtn}
             ${linkBtn}
-            <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem;" onclick="openEditUserModal(${Number(u.id)})" title="Редагувати користувача (ПІБ, логін, email, роль, статус)">✏️</button>
-            <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem;" onclick="openResetPasswordModal(${Number(u.id)})" title="Встановити новий пароль">🔑</button>
-            <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; color: #ef4444;" onclick="openDeleteUserModal(${Number(u.id)})" title="Видалити користувача">🗑️</button>
+            <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem;" data-csp-click="openEditUserModal" data-csp-arg="${Number(u.id)}" title="Редагувати користувача (ПІБ, логін, email, роль, статус)">✏️</button>
+            <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem;" data-csp-click="openResetPasswordModal" data-csp-arg="${Number(u.id)}" title="Встановити новий пароль">🔑</button>
+            <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; color: #ef4444;" data-csp-click="openDeleteUserModal" data-csp-arg="${Number(u.id)}" title="Видалити користувача">🗑️</button>
           </div>
         `;
       } else if (analyticsBtn || linkBtn) {

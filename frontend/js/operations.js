@@ -160,7 +160,7 @@ async function loadFaultsData() {
           <td>${formatDateOnly(f.created_at)}</td>
           <td>
             ${!isResolved ? (hasPermission('faults:manage') ? `
-              <button class="btn-action" onclick="openResolveFaultModalById(${Number(f.id)})" style="background:#22c55e; border:none; color:white; border-radius:4px; padding:0.35rem 0.65rem; cursor:pointer; font-size:0.8rem; font-weight:600;" title="Усунути несправність">Усунути</button>
+              <button class="btn-action" data-csp-click="openResolveFaultModalById" data-csp-arg="${Number(f.id)}" style="background:#22c55e; border:none; color:white; border-radius:4px; padding:0.35rem 0.65rem; cursor:pointer; font-size:0.8rem; font-weight:600;" title="Усунути несправність">Усунути</button>
             ` : `
               <button class="btn-action btn-disabled-role" disabled style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:var(--text-muted); border-radius:4px; padding:0.35rem 0.65rem; cursor:not-allowed; font-size:0.8rem; opacity:0.45;" title="Усунення дефектів доступне лише Адміністратору">Усунути (тільки Адмін 🔒)</button>
             `) : `<span style="color:#22c55e; font-size:0.85rem;" title="${resolvedInfo}">✓ Усунено</span>`}
@@ -310,19 +310,19 @@ async function loadRunsData() {
         if (isTest) {
           actionsHtml = `
             <div style="display:flex;gap:0.35rem;white-space:nowrap;">
-              <button type="button" class="btn-secondary" style="padding:0.2rem 0.45rem;font-size:0.75rem;width:auto;" title="Повернути в робочі пуски" onclick="toggleRunTestFlag(${Number(r.id)}, false)">↩️</button>
-              <button type="button" class="btn-secondary" style="padding:0.2rem 0.45rem;font-size:0.75rem;width:auto;color:#f87171;" title="Видалити тестовий пуск" onclick="deleteTestRunById(${Number(r.id)})">🗑️</button>
+              <button type="button" class="btn-secondary" style="padding:0.2rem 0.45rem;font-size:0.75rem;width:auto;" title="Повернути в робочі пуски" data-csp-click="toggleRunTestFlag" data-csp-arg="${Number(r.id)}" data-csp-arg2="false">↩️</button>
+              <button type="button" class="btn-secondary" style="padding:0.2rem 0.45rem;font-size:0.75rem;width:auto;color:#f87171;" title="Видалити тестовий пуск" data-csp-click="deleteTestRunById" data-csp-arg="${Number(r.id)}">🗑️</button>
             </div>`;
         } else {
           const endDt = r.end_time ? parseUTCDate(r.end_time) : null;
           const within48h = !!(endDt && (nowMs - endDt.getTime()) <= 48 * 3600 * 1000);
           const editBtn = within48h
-            ? `<button type="button" class="btn-secondary" style="padding:0.2rem 0.45rem;font-size:0.75rem;width:auto;color:#38bdf8;" title="Коригувати час початку/кінця (у неробочий час, 48 год)" onclick="openEditRunTimesModal(${Number(r.id)})">✏️</button>`
+            ? `<button type="button" class="btn-secondary" style="padding:0.2rem 0.45rem;font-size:0.75rem;width:auto;color:#38bdf8;" title="Коригувати час початку/кінця (у неробочий час, 48 год)" data-csp-click="openEditRunTimesModal" data-csp-arg="${Number(r.id)}">✏️</button>`
             : '';
           actionsHtml = `
             <div style="display:flex;gap:0.35rem;white-space:nowrap;">
               ${editBtn}
-              <button type="button" class="btn-secondary" style="padding:0.2rem 0.45rem;font-size:0.75rem;width:auto;" title="Позначити як тестовий (виключити зі звітів)" onclick="toggleRunTestFlag(${Number(r.id)}, true)">🧪</button>
+              <button type="button" class="btn-secondary" style="padding:0.2rem 0.45rem;font-size:0.75rem;width:auto;" title="Позначити як тестовий (виключити зі звітів)" data-csp-click="toggleRunTestFlag" data-csp-arg="${Number(r.id)}" data-csp-arg2="true">🧪</button>
             </div>`;
         }
       }

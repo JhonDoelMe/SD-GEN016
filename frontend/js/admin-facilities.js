@@ -25,11 +25,11 @@ window.renderAdminFacilitiesAndGenerators = async function(forceRefresh = false)
           : `<span class="badge badge-stopped">Вимк.</span>`;
         const locTxt = [f.city, f.address].filter(Boolean).join(', ') || '-';
         const deleteFacBtn = canDeleteFac
-          ? `<button type="button" class="btn-action" style="padding:0.25rem 0.5rem;min-height:auto;font-size:0.8rem;border-color:rgba(239,68,68,0.45);color:#f87171;" onclick="openDeleteFacilityModal(${Number(f.id)})" title="Видалити об'єкт">🗑️</button>`
+          ? `<button type="button" class="btn-action" style="padding:0.25rem 0.5rem;min-height:auto;font-size:0.8rem;border-color:rgba(239,68,68,0.45);color:#f87171;" data-csp-click="openDeleteFacilityModal" data-csp-arg="${Number(f.id)}" title="Видалити об'єкт">🗑️</button>`
           : `<button type="button" class="btn-action" disabled style="padding:0.25rem 0.5rem;min-height:auto;font-size:0.8rem;opacity:0.45;cursor:not-allowed;" title="Видалення об'єктів доступне лише Головному адміністратору">🔒</button>`;
         const actionsHtml = canFac ? `
           <div style="display:flex;gap:0.35rem;justify-content:center;">
-            <button type="button" class="btn-action" style="padding:0.25rem 0.5rem;min-height:auto;font-size:0.8rem;" onclick="openQuickEditFacilityModal(${Number(f.id)})" title="Налаштування об'єкта">✏️</button>
+            <button type="button" class="btn-action" style="padding:0.25rem 0.5rem;min-height:auto;font-size:0.8rem;" data-csp-click="openQuickEditFacilityModal" data-csp-arg="${Number(f.id)}" title="Налаштування об'єкта">✏️</button>
             ${deleteFacBtn}
           </div>` : '<span style="color:var(--text-muted);font-size:0.75rem;">Тільки перегляд</span>';
         return `
@@ -48,8 +48,8 @@ window.renderAdminFacilitiesAndGenerators = async function(forceRefresh = false)
       genTbody.innerHTML = (generators || []).map((g) => {
         const actionsHtml = canGen ? `
           <div style="display:flex;gap:0.35rem;justify-content:center;">
-            <button type="button" class="btn-action" style="padding:0.25rem 0.5rem;min-height:auto;font-size:0.8rem;" onclick="openQuickEditGeneratorModal(${Number(g.id)})" title="Редагувати генератор">✏️</button>
-            <button type="button" class="btn-action" style="padding:0.25rem 0.5rem;min-height:auto;font-size:0.8rem;border-color:rgba(239,68,68,0.45);color:#f87171;" onclick="openDeleteGeneratorModal(${Number(g.id)})" title="Видалити генератор">🗑️</button>
+            <button type="button" class="btn-action" style="padding:0.25rem 0.5rem;min-height:auto;font-size:0.8rem;" data-csp-click="openQuickEditGeneratorModal" data-csp-arg="${Number(g.id)}" title="Редагувати генератор">✏️</button>
+            <button type="button" class="btn-action" style="padding:0.25rem 0.5rem;min-height:auto;font-size:0.8rem;border-color:rgba(239,68,68,0.45);color:#f87171;" data-csp-click="openDeleteGeneratorModal" data-csp-arg="${Number(g.id)}" title="Видалити генератор">🗑️</button>
           </div>` : '<span style="color:var(--text-muted);font-size:0.75rem;">Тільки перегляд</span>';
         const hoursVal = Number(g.current_operating_hours ?? g.total_operating_hours ?? 0).toFixed(1).replace('.', ',');
         const consVal = Number(g.nominal_consumption_l_per_h || 0).toFixed(1).replace('.', ',');

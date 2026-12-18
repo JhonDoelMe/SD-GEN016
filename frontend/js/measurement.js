@@ -201,7 +201,7 @@ window.loadMeasurementTab = async function () {
         <div class="form-row-2" style="margin-top:0.75rem;">
           <div class="form-group">
             <label>Генератор для заміру</label>
-            <select id="measStartGenSelect" onchange="onMeasStartGenChange()">${genOptions || '<option value="">Немає генераторів</option>'}</select>
+            <select id="measStartGenSelect" data-csp-change="onMeasStartGenChange">${genOptions || '<option value="">Немає генераторів</option>'}</select>
           </div>
           <div class="form-group">
             <label>Умова старту</label>
@@ -211,8 +211,8 @@ window.loadMeasurementTab = async function () {
           </div>
         </div>
         <div style="display:flex; gap:0.6rem; flex-wrap:wrap; margin-top:0.5rem;">
-          <button type="button" id="btnStartMeasurement" class="btn-primary" style="width:auto; margin:0; padding:0.75rem 1.35rem;" ${!canStart ? 'disabled' : ''} onclick="startMeasurementMode()">📏 Увімкнути режим вимірювання</button>
-          ${!isFull && activeGen ? `<button type="button" class="btn-secondary" style="width:auto; margin:0;" onclick="openModal('modalTransfer')">⛽ Заправити бак до повного</button>` : ''}
+          <button type="button" id="btnStartMeasurement" class="btn-primary" style="width:auto; margin:0; padding:0.75rem 1.35rem;" ${!canStart ? 'disabled' : ''} data-csp-click="startMeasurementMode">📏 Увімкнути режим вимірювання</button>
+          ${!isFull && activeGen ? `<button type="button" class="btn-secondary" style="width:auto; margin:0;" data-csp-click="openModal" data-csp-arg="modalTransfer">⛽ Заправити бак до повного</button>` : ''}
         </div>
       </div>
     `;
@@ -231,7 +231,7 @@ window.loadMeasurementTab = async function () {
                 Старт: ${escapeHtml(formatDateTime(m.started_at))} • Мотогодини старту: <b>${Number(m.start_operating_hours).toFixed(1)}</b> • Поточні: <b>${Number(m.current_operating_hours).toFixed(1)}</b>
               </p>
             </div>
-            <button type="button" class="btn-oq-chip btn-oq-chip-danger" onclick="openCancelMeasurementModal(${Number(m.id)})">✖️ Аварійне скасування</button>
+            <button type="button" class="btn-oq-chip btn-oq-chip-danger" data-csp-click="openCancelMeasurementModal" data-csp-arg="${Number(m.id)}">✖️ Аварійне скасування</button>
           </div>
 
           <div class="meas-progress-wrap" style="margin:0.85rem 0;">
@@ -256,7 +256,7 @@ window.loadMeasurementTab = async function () {
             </div>
             <div class="form-group">
               <label>Завершення після фінальної заправки</label>
-              <button type="button" class="btn-primary" style="margin:0; width:100%;" ${!m.can_finish_full ? 'disabled' : ''} onclick="finishMeasurementFull(${Number(m.id)})">
+              <button type="button" class="btn-primary" style="margin:0; width:100%;" ${!m.can_finish_full ? 'disabled' : ''} data-csp-click="finishMeasurementFull" data-csp-arg="${Number(m.id)}">
                 ✅ Бак повний — завершити замір
               </button>
             </div>
@@ -318,10 +318,10 @@ window.loadMeasurementTab = async function () {
                 ⚡ Запуск та зупинка генератора працюють без обмежень (об'єкт готовий до роботи під час знеструмлення).
               </div>
             </div>
-            <button type="button" class="btn-oq-chip btn-oq-chip-danger" onclick="openCancelMeasurementModal(${Number(m.id)})">✖️ Аварійне скасування</button>
+            <button type="button" class="btn-oq-chip btn-oq-chip-danger" data-csp-click="openCancelMeasurementModal" data-csp-arg="${Number(m.id)}">✖️ Аварійне скасування</button>
           </div>
 
-          <form id="measInventoryForm" onsubmit="submitMeasurementInventoryForm(event, ${Number(m.id)})">
+          <form id="measInventoryForm" data-csp-submit="submitMeasurementInventoryForm" data-csp-arg="${Number(m.id)}">
             <div class="form-row-2" style="margin-top:0.75rem;">
               <div class="form-group">
                 <label>Стан баку генератора</label>
@@ -351,7 +351,7 @@ window.loadMeasurementTab = async function () {
                         <tr data-stock-id="${sid}" data-book="${Number(s.book_balance_l)}">
                           <td><b>${escapeHtml(s.stock_name)}</b><div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(s.fuel_type)}</div></td>
                           <td>${Number(s.book_balance_l).toFixed(1)} л</td>
-                          <td><input type="number" min="0" step="0.1" class="inv-stock-fact" style="width:115px;" value="${fv.toFixed(1)}" oninput="recalcInvStockRow(this)" required></td>
+                          <td><input type="number" min="0" step="0.1" class="inv-stock-fact" style="width:115px;" value="${fv.toFixed(1)}" data-csp-input="recalcInvStockRow" required></td>
                           <td class="inv-stock-breakdown">${previewHtml}</td>
                         </tr>`;
                     }).join('')}
@@ -362,7 +362,7 @@ window.loadMeasurementTab = async function () {
 
             <div style="display:flex; justify-content:space-between; align-items:center; margin:1rem 0 0.5rem;">
               <h4 style="margin:0; font-size:0.95rem;">👥 Склад комісії (мінімум 3 особи)</h4>
-              <button type="button" class="btn-oq-chip btn-oq-chip-info" onclick="addCommissionMemberRow()">+ Додати члена</button>
+              <button type="button" class="btn-oq-chip btn-oq-chip-info" data-csp-click="addCommissionMemberRow">+ Додати члена</button>
             </div>
             <div id="invCommissionList" style="display:flex; flex-direction:column; gap:0.5rem;">
               ${existingMembers.map((cm, idx) => _renderCommissionRowHtml(cm.role, cm.name, idx)).join('')}
@@ -377,10 +377,10 @@ window.loadMeasurementTab = async function () {
             <div class="offline-edit-box" style="margin-top:1.1rem; padding-top:1rem; border-top:1px solid var(--border-color);">
               <h4 style="margin:0 0 0.6rem; font-size:0.98rem;">📑 Крок 2–3: Підписання та погодження відомості (${escapeHtml(m.statement_number || '')})</h4>
               <div class="offline-toolbar-actions">
-                <button type="button" class="btn-secondary btn-oq-toolbar" onclick="downloadMeasurementPdf(${Number(m.id)})">
+                <button type="button" class="btn-secondary btn-oq-toolbar" data-csp-click="downloadMeasurementPdf" data-csp-arg="${Number(m.id)}">
                   📥 Завантажити PDF (А4 Альбом)
                 </button>
-                <button type="button" id="btnApproveMeasurement" class="btn-primary btn-oq-toolbar" ${!pdfDownloaded ? 'disabled' : ''} onclick="approveMeasurementMode(${Number(m.id)})">
+                <button type="button" id="btnApproveMeasurement" class="btn-primary btn-oq-toolbar" ${!pdfDownloaded ? 'disabled' : ''} data-csp-click="approveMeasurementMode" data-csp-arg="${Number(m.id)}">
                   ✅ Погоджено (Затвердити)
                 </button>
               </div>
@@ -420,7 +420,7 @@ window.loadMeasurementTab = async function () {
             <td>${item.total_fuel_consumed_l != null ? `${Number(item.total_fuel_consumed_l).toFixed(1)} л` : `${Number(item.measured_liters_total).toFixed(1)} л`}</td>
             <td>${Number(item.old_nominal_consumption_l_per_h).toFixed(2)} → <b style="color:#4ade80;">${item.calculated_consumption_l_per_h != null ? Number(item.calculated_consumption_l_per_h).toFixed(3) : '-'}</b></td>
             <td style="font-size:0.8rem;">${escapeHtml(commText)}</td>
-            <td>${canPdf ? `<button type="button" class="btn-oq-chip btn-oq-chip-info" onclick="downloadMeasurementPdf(${Number(item.id)})">📥 PDF</button>` : (item.cancel_reason ? `<span style="font-size:0.78rem; color:var(--text-muted);" title="${escapeHtml(item.cancel_reason)}">Причина в аудит</span>` : '-')}</td>
+            <td>${canPdf ? `<button type="button" class="btn-oq-chip btn-oq-chip-info" data-csp-click="downloadMeasurementPdf" data-csp-arg="${Number(item.id)}">📥 PDF</button>` : (item.cancel_reason ? `<span style="font-size:0.78rem; color:var(--text-muted);" title="${escapeHtml(item.cancel_reason)}">Причина в аудит</span>` : '-')}</td>
           </tr>`;
       }, 8, 'Замірів ще не проводилось', 10);
     } catch (_) {}
@@ -433,7 +433,7 @@ function _renderCommissionRowHtml(role = '', name = '', idx = 0) {
       <input type="text" class="inv-comm-role" value="${escapeHtml(role)}" placeholder="Посада (напр. Голова комісії)" required>
       <div style="display:flex; gap:0.4rem;">
         <input type="text" class="inv-comm-name" value="${escapeHtml(name)}" placeholder="Прізвище І.П." required style="flex:1;">
-        <button type="button" class="btn-oq-chip btn-oq-chip-danger" onclick="removeCommissionMemberRow(this)" title="Прибрати">✕</button>
+        <button type="button" class="btn-oq-chip btn-oq-chip-danger" data-csp-click="removeCommissionMemberRow" title="Прибрати">✕</button>
       </div>
     </div>`;
 }

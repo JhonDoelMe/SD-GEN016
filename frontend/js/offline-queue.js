@@ -957,8 +957,8 @@
       <div class="offline-edit-box">
         ${fieldsHtml}
         <div style="display:flex; gap:0.5rem; margin-top:0.65rem; flex-wrap:wrap;">
-          <button type="button" class="btn-oq-chip btn-oq-chip-primary" onclick="OfflineQueue.saveAndRetry('${esc(item.id)}')">✓ Зберегти й надіслати</button>
-          <button type="button" class="btn-oq-chip" onclick="OfflineQueue.toggleEdit('${esc(item.id)}')">Скасувати</button>
+          <button type="button" class="btn-oq-chip btn-oq-chip-primary" data-csp-click="oqSaveAndRetry" data-csp-arg="${esc(item.id)}">✓ Зберегти й надіслати</button>
+          <button type="button" class="btn-oq-chip" data-csp-click="oqToggleEdit" data-csp-arg="${esc(item.id)}">Скасувати</button>
         </div>
       </div>`;
   }
@@ -1119,9 +1119,9 @@
           ${isEditing ? _buildEditFormHtml(item) : ''}
           ${!isEditing ? `
             <div class="oq-actions" data-oq-id="${escapeHtml(item.id)}">
-              <button type="button" class="btn-oq-chip btn-oq-chip-info" ${!navigator.onLine ? 'disabled' : ''} onclick="OfflineQueue.retryItem(this.parentElement.dataset.oqId)">🔄 ${isConflict ? 'Повторити як є' : 'Надіслати'}</button>
-              <button type="button" class="btn-oq-chip" onclick="OfflineQueue.toggleEdit(this.parentElement.dataset.oqId)">✏️ Змінити</button>
-              <button type="button" class="btn-oq-chip btn-oq-chip-danger" onclick="OfflineQueue.removeItem(this.parentElement.dataset.oqId)">🗑️ Видалити</button>
+              <button type="button" class="btn-oq-chip btn-oq-chip-info" ${!navigator.onLine ? 'disabled' : ''} data-csp-click="oqRetryItem">🔄 ${isConflict ? 'Повторити як є' : 'Надіслати'}</button>
+              <button type="button" class="btn-oq-chip" data-csp-click="oqToggleEdit">✏️ Змінити</button>
+              <button type="button" class="btn-oq-chip btn-oq-chip-danger" data-csp-click="oqRemoveItem">🗑️ Видалити</button>
             </div>
           ` : ''}
         </div>

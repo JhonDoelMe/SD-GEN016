@@ -168,6 +168,46 @@
     testSelectedWeatherProvider: (el) => window.testSelectedWeatherProvider?.(el),
     testServerIntegration: (el) => window.testServerIntegration?.(el.dataset.cspArg, el),
     toggleReceiptCropPanel: () => window.toggleReceiptCropPanel?.(),
+
+    // Phase 5 (dynamic templates in frontend/js/*.js)
+    openDeleteFacilityModal: (el) => window.openDeleteFacilityModal?.(Number(el.dataset.cspArg)),
+    openQuickEditFacilityModal: (el) => window.openQuickEditFacilityModal?.(Number(el.dataset.cspArg)),
+    openQuickEditGeneratorModal: (el) => window.openQuickEditGeneratorModal?.(Number(el.dataset.cspArg)),
+    openDeleteGeneratorModal: (el) => window.openDeleteGeneratorModal?.(Number(el.dataset.cspArg)),
+    openUserAnalyticsModal: (el) => window.openUserAnalyticsModal?.(Number(el.dataset.cspArg)),
+    openLinkExternalUserModal: (el) => window.openLinkExternalUserModal?.(Number(el.dataset.cspArg)),
+    openEditUserModal: (el) => window.openEditUserModal?.(Number(el.dataset.cspArg)),
+    openResetPasswordModal: (el) => window.openResetPasswordModal?.(Number(el.dataset.cspArg)),
+    openDeleteUserModal: (el) => window.openDeleteUserModal?.(Number(el.dataset.cspArg)),
+    downloadMeasurementPdf: (el) => window.downloadMeasurementPdf?.(Number(el.dataset.cspArg)),
+    downloadBackup: (el) => window.downloadBackup?.(el.dataset.cspArg),
+    openRestoreModal: (el) => window.openRestoreModal?.(el.dataset.cspArg),
+    openDeleteBackupModal: (el) => window.openDeleteBackupModal?.(el.dataset.cspArg),
+    openEditStockModalById: (el) => window.openEditStockModalById?.(Number(el.dataset.cspArg)),
+    deleteFuelStockById: (el) => window.deleteFuelStockById?.(Number(el.dataset.cspArg)),
+    openReceiptPhotoViewer: (el) => window.openReceiptPhotoViewer?.(Number(el.dataset.cspArg)),
+    triggerAttachReceiptPhoto: (el) => window.triggerAttachReceiptPhoto?.(Number(el.dataset.cspArg), el.dataset.cspArg2 === 'true'),
+    openEditReceiptModal: (el) => window.openEditReceiptModal?.(Number(el.dataset.cspArg)),
+    openCanisterActionModal: (el) => window.openCanisterActionModal?.(Number(el.dataset.cspArg), el.dataset.cspArg2),
+    openUnifiedCanisterReceiveModal: (el) => window.openUnifiedCanisterReceiveModal?.(Number(el.dataset.cspArg)),
+    openEditCanisterPoolModal: (el) => window.openEditCanisterPoolModal?.(Number(el.dataset.cspArg)),
+    deleteCanisterPoolById: (el) => window.deleteCanisterPoolById?.(Number(el.dataset.cspArg)),
+    startMeasurementMode: () => window.startMeasurementMode?.(),
+    openCancelMeasurementModal: (el) => window.openCancelMeasurementModal?.(Number(el.dataset.cspArg)),
+    finishMeasurementFull: (el) => window.finishMeasurementFull?.(Number(el.dataset.cspArg)),
+    addCommissionMemberRow: () => window.addCommissionMemberRow?.(),
+    approveMeasurementMode: (el) => window.approveMeasurementMode?.(Number(el.dataset.cspArg)),
+    removeCommissionMemberRow: (el) => window.removeCommissionMemberRow?.(el),
+    openNetworkFacility: (el) => window.openNetworkFacility?.(Number(el.dataset.cspArg), el.dataset.cspArg2 === 'null' ? null : Number(el.dataset.cspArg2)),
+    oqSaveAndRetry: (el) => window.OfflineQueue?.saveAndRetry(el.dataset.cspArg),
+    oqToggleEdit: (el) => window.OfflineQueue?.toggleEdit(el.dataset.cspArg || el.parentElement?.dataset?.oqId),
+    oqRetryItem: (el) => window.OfflineQueue?.retryItem(el.parentElement?.dataset?.oqId),
+    oqRemoveItem: (el) => window.OfflineQueue?.removeItem(el.parentElement?.dataset?.oqId),
+    openResolveFaultModalById: (el) => window.openResolveFaultModalById?.(Number(el.dataset.cspArg)),
+    toggleRunTestFlag: (el) => window.toggleRunTestFlag?.(Number(el.dataset.cspArg), el.dataset.cspArg2 === 'true'),
+    deleteTestRunById: (el) => window.deleteTestRunById?.(Number(el.dataset.cspArg)),
+    openEditRunTimesModal: (el) => window.openEditRunTimesModal?.(Number(el.dataset.cspArg)),
+    changeTablePage: (el) => window.changeTablePage?.(el.dataset.cspArg, Number(el.dataset.cspArg2)),
   };
 
   const CHANGE_ACTIONS = {
@@ -200,6 +240,7 @@
     updateReceiptPriceEstimate: () => window.updateReceiptPriceEstimate?.(),
     updateTransferCapacityHint: () => window.updateTransferCapacityHint?.(),
     uploadManagedUserAvatar: (el) => window.uploadManagedUserAvatar?.(el),
+    onMeasStartGenChange: () => window.onMeasStartGenChange?.(),
   };
 
   const INPUT_ACTIONS = {
@@ -209,12 +250,14 @@
     updateCanisterPoolFormPreview: () => window.updateCanisterPoolFormPreview?.(),
     updateReceiptPriceEstimate: () => window.updateReceiptPriceEstimate?.(),
     validateTransferLitersInput: () => window.validateTransferLitersInput?.(),
+    recalcInvStockRow: (el) => window.recalcInvStockRow?.(el),
   };
 
   const SUBMIT_ACTIONS = {
     handleExportAuditExcel: (_el, ev) => window.handleExportAuditExcel?.(ev),
     saveNotificationSettings: (_el, ev) => window.saveNotificationSettings?.(ev),
     submitAdminResetMaint: (_el, ev) => window.submitAdminResetMaint?.(ev),
+    submitMeasurementInventoryForm: (el, ev) => window.submitMeasurementInventoryForm?.(ev, Number(el.dataset.cspArg)),
   };
 
   function getHandler(map, name) {
@@ -262,4 +305,14 @@
     const handler = getHandler(SUBMIT_ACTIONS, target.dataset.cspSubmit);
     if (handler) handler(target, event);
   });
+
+  // Error events on <img> do not bubble, so listen in capture phase
+  document.addEventListener('error', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || target.dataset.cspImgError !== 'hideShowNext') return;
+    target.style.display = 'none';
+    if (target.nextElementSibling) {
+      target.nextElementSibling.style.display = 'inline-flex';
+    }
+  }, true);
 })();
