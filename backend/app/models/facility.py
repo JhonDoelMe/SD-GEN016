@@ -1,8 +1,13 @@
 import datetime
-from typing import Optional, List
+from typing import TYPE_CHECKING, Optional, List
 from sqlalchemy import String, DateTime, Integer, Boolean, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from backend.app.database import Base, utc_now
+
+if TYPE_CHECKING:
+    from backend.app.models.generator import Generator
+    from backend.app.models.fuel import FuelStock
+    from backend.app.models.user import User
 
 
 class Facility(Base):

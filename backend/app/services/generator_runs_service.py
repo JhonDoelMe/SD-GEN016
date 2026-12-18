@@ -1,7 +1,7 @@
 """Generator retroactive manual runs, test-run flagging/cleanup, and off-hours run-time editing."""
 
 import datetime
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from fastapi import HTTPException, status
 from sqlalchemy import select, delete, func, or_, and_
 from sqlalchemy.orm import selectinload
@@ -473,7 +473,6 @@ async def edit_run_times(
       (і у резерв пулу каністр із автопідвищенням до повних каністр за наявності порожніх).
     """
     from decimal import Decimal
-    from backend.app.core.timezone import get_facility_tz
     from backend.app.models.canister import CanisterPool, CanisterTransaction
     from backend.app.models.fuel import FuelStock
     from backend.app.services.measurement_service import (

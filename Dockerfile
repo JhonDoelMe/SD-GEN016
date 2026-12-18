@@ -67,5 +67,8 @@ USER appuser:appuser
 
 EXPOSE 8000
 
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -fsS http://localhost:8000/api/health || exit 1
+
 # Startup script: safe Alembic migration and exec Uvicorn as PID 1 with unquoted forwarded-allow-ips (INF-12, INF-13, INF-16)
 CMD ["sh", "-c", "alembic upgrade head && exec uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=\"${FORWARDED_ALLOW_IPS:-127.0.0.1,172.16.0.0/12,192.168.0.0/16}\""]

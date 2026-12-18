@@ -22,7 +22,10 @@ from backend.app.schemas.generator import (
 )
 from backend.app.services.audit_service import log_audit
 from backend.app.services.settings_service import get_runtime_setting
-from backend.app.services.generator_service import _evaluate_generator_resting_status
+from backend.app.services.generator_service import (
+    _evaluate_generator_resting_status,
+    get_or_create_default_generator,
+)
 
 
 async def get_generators_list(
