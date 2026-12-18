@@ -5,6 +5,25 @@
 
 ---
 
+## [v6.6.9] — 2026-12-18
+### 🛠️ Стабільність моніторингу, сповіщень, iOS/Android діагностики та релізного процесу (`versionCode: 67`)
+- **Оновлена модалка «Про додаток» та нативна Android-діагностика (`frontend/views/modals-legal.html`, `frontend/js/auth-nav.js`, `frontend/css/views.css`, `OtaUpdaterPlugin.java`):**
+  - Замінено стару кнопку закриття на чіткий векторний хрестик SVG, уніфіковано іконки пунктів на монохромні `.ui-icon`.
+  - Додано інформаційні чіпи поточного релізу (версія APK / Web-OTA / джерело встановлення) та розгортуваний блок технічної діагностики пристрою (модель, Android SDK, версія WebView, статус оновлень, копіювання діагностики в 1 клік, ручна перевірка оновлень).
+  - Реалізовано нативний метод `OtaUpdaterPlugin.getAppDiagnostics()` у Capacitor-плагіні Android для точного зчитування параметрів пристрою, `versionName`/`versionCode` та інсталятора (`Google Play` / `OTA` / `Sideload`).
+- **Виправлення Telegram-сповіщень та Web Push (`backend/app/services/notification_service.py`, `frontend/js/notifications.js`, `frontend/js/auth-nav.js`):**
+  - Додано відсутній імпорт `User` та передачу `event_type` у `_dispatch_telegram_notifications`, що усунуло `NameError: name 'User' is not defined` при розсилці в Telegram.
+  - Штатне прострочення/відкликання Web Push підписки (`HTTP 404` / `410 Gone`) переведено на рівень `INFO` перед деактивацією без створення хибних попереджень у TraceBox.
+  - Додано коректну обробку недоступності Push-сервісу в WebView / обмежених браузерах (`AbortError` / `NotSupportedError`) та автоматичну відписку браузерного `PushManager` під час `window.logout()`, що усуває конфлікти `NOTIF-02` при зміні акаунта на спільному пристрої.
+- **Стійкість зовнішніх API тривог (`backend/app/services/alert_service.py`):**
+  - Для `alerts.in.ua` та `ukrainealarm.com` розділено мережеві винятки (`httpx.RequestError`) і неочікувані збої: порожні повідомлення таймаутів тепер завжди містять назву класу винятку (`ReadTimeout`, `ConnectTimeout`), а тимчасові обриви за наявності теплого кешу логуються як `INFO` без хибних `ERROR`-алертів.
+- **Чистий клієнтський моніторинг TraceBox (`frontend/js/tracebox.js`):**
+  - Додано фільтрацію неінформативних cross-origin / WebView `"Script error."` без файлу та рядка.
+  - Додано відстеження життєвого циклу сторінки (`pagehide` / `beforeunload` / `visibilityState === "hidden"`) та 180 мс мікро-перевірку для iOS Safari `TypeError: Load failed`, що прибрало серійний шум при згортанні вкладки чи блокуванні екрана.
+  - З `culprit` і `message` API-помилок прибрано волатильні query-параметри (`?_t=...`) для коректного групування в TraceBox.
+- **Документація та релізний процес (`AGENTS.md`, `README.md`, `CHANGELOG.md`):**
+  - Зафіксовано стратегію **Фастфікс vs Глобальне оновлення**, оновлено тести (**290/290 passed**), синхронізовано версію **`v6.6.9` (`versionCode: 67`, `web_build: 67`)** та опубліковано підписаний Android APK, Web-OTA ZIP і серверний інсталяційний ZIP.
+
 ## [v6.6.8] — 2026-12-17
 ### 🎨 Комплексне UI/UX та мобільне полірування інтерфейсу (`Desktop + Mobile`, Світла й Темна теми, `versionCode: 66`)
 - **Сувора ізоляція світлої та темної тем (`frontend/css/base.css`, `views.css`, `admin.html`, `admin-settings.js`):**

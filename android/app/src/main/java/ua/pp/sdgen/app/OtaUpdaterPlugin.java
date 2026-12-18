@@ -127,7 +127,8 @@ public class OtaUpdaterPlugin extends Plugin {
             ret.put("webBuild", state.effectiveWebBuild);
             ret.put("isWebOtaActive", state.isWebOtaActive);
             ret.put("hasPendingBoot", state.hasPendingBoot);
-            ret.put("buildType", BuildConfig.BUILD_TYPE);
+            boolean isDebuggable = (ctx.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+            ret.put("buildType", isDebuggable ? "debug" : "release");
             ret.put("installerPackage", installerPkg != null ? installerPkg : "");
             ret.put("installSource", installSource);
             ret.put("installSourceLabel", installSourceLabel);

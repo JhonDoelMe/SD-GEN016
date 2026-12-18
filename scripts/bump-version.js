@@ -100,7 +100,7 @@ function main() {
 
   replaceFile('frontend/index.html', (txt) =>
     txt
-      .replace(/\?v=\d+\.\d+\.\d+/g, `?v=${nextName}`)
+      .replace(/\?v=\d+\.\d+\.\d+(?:-[a-zA-Z0-9]+)?/g, `?v=${nextName}`)
       .replace(/SD-GEN016 • v\d+\.\d+\.\d+/g, `SD-GEN016 • v${nextName}`)
       .replace(/(release:\s*cfg\.release\s*\|\|\s*')[^']+(')/g, `$1${nextName}$2`)
   );
@@ -108,7 +108,7 @@ function main() {
   replaceFile('frontend/sw.js', (txt) =>
     txt
       .replace(/CACHE_NAME = 'sd-gen016-v[^']+'/, `CACHE_NAME = 'sd-gen016-v${nextName}'`)
-      .replace(/\?v=\d+\.\d+\.\d+/g, `?v=${nextName}`)
+      .replace(/\?v=\d+\.\d+\.\d+(?:-[a-zA-Z0-9]+)?/g, `?v=${nextName}`)
   );
 
   replaceFile('frontend/js/view-loader.js', (txt) =>
