@@ -9,7 +9,7 @@
             </div>
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <div id="genStatusBadge" class="badge badge-stopped">Зупинено</div>
-              <button type="button" id="genHoursChip" class="gen-hours-chip" onclick="switchTab('tab-maintenance')" title="Накопичувальні мотогодини (натисніть для переходу в ТО)">
+              <button type="button" id="genHoursChip" class="gen-hours-chip" data-csp-click="switchTab" data-csp-arg="tab-maintenance" title="Накопичувальні мотогодини (натисніть для переходу в ТО)">
                 <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                 <span id="cardHours">0,0</span> год
               </button>
@@ -17,7 +17,7 @@
           </div>
 
           <!-- Dynamic Maintenance Due Banner (shown ONLY when <= 25h remaining or overdue) -->
-          <div id="genMaintDueBanner" class="maint-due-banner" style="display: none;" onclick="switchTab('tab-maintenance')"></div>
+          <div id="genMaintDueBanner" class="maint-due-banner" style="display: none;" data-csp-click="switchTab" data-csp-arg="tab-maintenance"></div>
 
           <!-- Diesel Frost / Winter Fuel Notice (< 0°C, Diesel only) -->
           <div id="genDieselFrostBanner" class="diesel-frost-banner" style="display: none;"></div>
@@ -33,11 +33,11 @@
 
           <!-- Warmup Start & Manual Run Entry Buttons -->
           <div id="heroSecondaryActions" class="hero-secondary-actions">
-            <button type="button" id="btnWarmupStart" class="btn-hero-sec btn-warmup-sec" style="display: none;" onclick="startWarmupRun()" title="Запустити генератор у режимі короткого профілактичного прогріву">
+            <button type="button" id="btnWarmupStart" class="btn-hero-sec btn-warmup-sec" style="display: none;" data-csp-click="startWarmupRun" title="Запустити генератор у режимі короткого профілактичного прогріву">
               <svg class="btn-hero-sec-svg ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
               <span id="btnWarmupStartLabel" class="btn-hero-sec-text"><span class="label-desktop">Профілактичний прогрів (15 хв)</span><span class="label-mobile">Прогрів (15 хв)</span></span>
             </button>
-            <button type="button" id="btnOpenManualRun" class="btn-hero-sec btn-manual-sec" onclick="openManualRunModal()" title="Внести сеанс роботи генератора з паперового журналу (якщо не було зв'язку)">
+            <button type="button" id="btnOpenManualRun" class="btn-hero-sec btn-manual-sec" data-csp-click="openManualRunModal" title="Внести сеанс роботи генератора з паперового журналу (якщо не було зв'язку)">
               <svg class="btn-hero-sec-svg ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-cyan); flex-shrink: 0;" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
               <span class="btn-hero-sec-text"><span class="label-desktop">Внести сеанс роботи вручну</span><span class="label-mobile">Внести вручну</span></span>
             </button>
@@ -57,7 +57,7 @@
         <div class="dashboard-hero-side">
           <!-- Key Metrics Grid (2 symmetric interactive cards: Tank + Fuel Stock) -->
           <div class="metrics-grid metrics-grid-2">
-            <div class="metric-card metric-card-interactive" id="metricCardTank" onclick="onMetricTankClick()" role="button" tabindex="0" title="Натисніть, щоб заправити бак генератора">
+            <div class="metric-card metric-card-interactive" id="metricCardTank" data-csp-click="onMetricTankClick" role="button" tabindex="0" title="Натисніть, щоб заправити бак генератора">
               <span id="tankPlusBadge" class="metric-plus-badge" aria-hidden="true">+</span>
               <div class="metric-label">Бак генератора</div>
               <div class="metric-value"><span id="cardTank">0.0</span> <small style="font-size: 0.9rem;">л</small></div>
@@ -67,7 +67,7 @@
               <div class="metric-sub" id="cardTankCapSub" style="margin-top: 0.35rem; font-size: 0.78rem;">з 25,0 л (0%)</div>
               <div class="metric-sub" id="cardTankDeficitWarn" style="display: none; margin-top: 0.25rem; font-size: 0.74rem; color: #f59e0b; font-weight: 600;"></div>
             </div>
-            <div class="metric-card metric-card-interactive" id="metricCardStock" onclick="onMetricStockClick()" role="button" tabindex="0" title="Натисніть, щоб прийняти паливо на склад">
+            <div class="metric-card metric-card-interactive" id="metricCardStock" data-csp-click="onMetricStockClick" role="button" tabindex="0" title="Натисніть, щоб прийняти паливо на склад">
               <span id="stockPlusBadge" class="metric-plus-badge" aria-hidden="true">+</span>
               <div class="metric-label">Склад ПММ</div>
               <div class="metric-value"><span id="cardStock">0.0</span> <small style="font-size: 0.9rem;">л</small></div>
@@ -79,11 +79,11 @@
           <div class="quick-actions-wrapper">
             <h3 class="quick-actions-title">Швидкі дії оператора</h3>
             <div class="quick-actions quick-actions-2">
-              <button type="button" id="btnQuickMaint" class="btn-action btn-quick-tile" onclick="openModal('modalMaintenance')">
+              <button type="button" id="btnQuickMaint" class="btn-action btn-quick-tile" data-csp-click="openModal" data-csp-arg="modalMaintenance">
                 <span class="icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
                 <span>Зафіксувати ТО</span>
               </button>
-              <button type="button" id="btnQuickFault" class="btn-action btn-quick-tile" onclick="openModal('modalFault')">
+              <button type="button" id="btnQuickFault" class="btn-action btn-quick-tile" data-csp-click="openModal" data-csp-arg="modalFault">
                 <span class="icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
                 <span>Несправність</span>
               </button>
@@ -131,7 +131,7 @@
           </div>
           <div style="display: flex; align-items: center; gap: 8px;">
             <div id="yasnoStatusBadge" class="badge badge-success">Світло є</div>
-            <button type="button" id="btnRefreshYasno" class="btn-toolbar" style="width: 36px; padding: 0;" onclick="refreshYasnoSchedule(true)" title="Оновити графік YASNO" aria-label="Оновити графік YASNO"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></button>
+            <button type="button" id="btnRefreshYasno" class="btn-toolbar" style="width: 36px; padding: 0;" data-csp-click="refreshYasnoSchedule" data-csp-arg="true" title="Оновити графік YASNO" aria-label="Оновити графік YASNO"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></button>
           </div>
         </div>
 
@@ -147,7 +147,7 @@
         <!-- 24-hour visual timeline -->
         <div class="yasno-timeline-container">
           <div class="yasno-timeline-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; font-size: 0.82rem; color: var(--text-muted);">
-            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;"><span id="yasnoTimelineLabel">24-годинна шкала на сьогодні:</span><div id="yasnoDaySwitch" class="yasno-day-switch" style="display: none;"><button type="button" id="btnYasnoDayToday" class="yasno-day-btn active" onclick="switchYasnoTimelineDay('today')">Сьогодні</button><button type="button" id="btnYasnoDayTomorrow" class="yasno-day-btn" onclick="switchYasnoTimelineDay('tomorrow')">Завтра</button></div></div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;"><span id="yasnoTimelineLabel">24-годинна шкала на сьогодні:</span><div id="yasnoDaySwitch" class="yasno-day-switch" style="display: none;"><button type="button" id="btnYasnoDayToday" class="yasno-day-btn active" data-csp-click="switchYasnoTimelineDay" data-csp-arg="today">Сьогодні</button><button type="button" id="btnYasnoDayTomorrow" class="yasno-day-btn" data-csp-click="switchYasnoTimelineDay" data-csp-arg="tomorrow">Завтра</button></div></div>
             <span id="yasnoCurrentHourIndicator" style="color: var(--accent-cyan); font-weight: 600;"></span>
           </div>
           <div id="yasnoTimelineBar" class="yasno-timeline-bar">

@@ -1,9 +1,9 @@
   <!-- Modal: Account Profile, Avatar, Password & Device Push -->
-  <div id="modalAccountProfile" class="modal-overlay" style="display: none;" onclick="if (event.target === this) closeModal('modalAccountProfile')">
+  <div id="modalAccountProfile" class="modal-overlay" style="display: none;" data-csp-click-self="closeModal" data-csp-arg="modalAccountProfile">
     <div class="modal-content" style="max-width: 540px;">
       <div class="modal-header">
         <h3>👤 Мій обліковий запис</h3>
-        <button type="button" class="close-btn" onclick="closeModal('modalAccountProfile')">&times;</button>
+        <button type="button" class="close-btn" data-csp-click="closeModal" data-csp-arg="modalAccountProfile">&times;</button>
       </div>
 
       <!-- 1. Avatar & Identity Summary -->
@@ -20,9 +20,9 @@
           <div class="profile-avatar-btns">
             <label class="btn-action btn-compact-row" style="cursor: pointer; margin: 0;">
               <span>📷 Завантажити фото</span>
-              <input type="file" id="profileAvatarInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display: none;" onchange="uploadMyAvatar(this)">
+              <input type="file" id="profileAvatarInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display: none;" data-csp-change="uploadMyAvatar">
             </label>
-            <button type="button" id="btnDeleteMyAvatar" class="btn-action btn-compact-row" style="border-color: rgba(239,68,68,0.45); color: #f87171; display: none;" onclick="deleteMyAvatar()">
+            <button type="button" id="btnDeleteMyAvatar" class="btn-action btn-compact-row" style="border-color: rgba(239,68,68,0.45); color: #f87171; display: none;" data-csp-click="deleteMyAvatar">
               🗑️ Видалити
             </button>
           </div>
@@ -107,13 +107,13 @@
           Оцінка стану реєстрації пристрою...
         </p>
         <div style="display: flex; gap: 0.55rem; flex-wrap: wrap;">
-          <button type="button" id="btnSubscribePush" class="btn-primary" style="width: auto; margin: 0; padding: 0.5rem 1rem;" onclick="subscribeDevicePush()">
+          <button type="button" id="btnSubscribePush" class="btn-primary" style="width: auto; margin: 0; padding: 0.5rem 1rem;" data-csp-click="subscribeDevicePush">
             🔔 Увімкнути на пристрої
           </button>
-          <button type="button" id="btnUnsubscribePush" class="btn-action" style="min-height: auto; flex-direction: row; padding: 0.5rem 1rem; border-color: #ef4444; color: #f87171; display: none;" onclick="unsubscribeDevicePush()">
+          <button type="button" id="btnUnsubscribePush" class="btn-action" style="min-height: auto; flex-direction: row; padding: 0.5rem 1rem; border-color: #ef4444; color: #f87171; display: none;" data-csp-click="unsubscribeDevicePush">
             🔕 Вимкнути
           </button>
-          <button type="button" id="btnSendTestPush" class="btn-action" style="min-height: auto; flex-direction: row; padding: 0.5rem 1rem; border-color: var(--accent-cyan); color: var(--accent-cyan);" onclick="triggerTestPushNotification()">
+          <button type="button" id="btnSendTestPush" class="btn-action" style="min-height: auto; flex-direction: row; padding: 0.5rem 1rem; border-color: var(--accent-cyan); color: var(--accent-cyan);" data-csp-click="triggerTestPushNotification">
             📲 Тестове сповіщення
           </button>
         </div>
@@ -129,10 +129,10 @@
           Прив'яжіть свій Telegram для швидкого входу в 1 клік без пароля та перегляду статусу генераторів у боті.
         </p>
         <div style="display: flex; gap: 0.55rem; flex-wrap: wrap;">
-          <button type="button" id="btnLinkMyTelegram" class="btn-primary" style="width: auto; margin: 0; padding: 0.48rem 0.95rem; background: linear-gradient(135deg, #229ED9, #1d8ac0);" onclick="startLinkMyTelegram()">
+          <button type="button" id="btnLinkMyTelegram" class="btn-primary" style="width: auto; margin: 0; padding: 0.48rem 0.95rem; background: linear-gradient(135deg, #229ED9, #1d8ac0);" data-csp-click="startLinkMyTelegram">
             ✈️ Прив'язати Telegram
           </button>
-          <button type="button" id="btnUnlinkMyTelegram" class="btn-action" style="display: none; min-height: auto; flex-direction: row; padding: 0.48rem 0.95rem; border-color: #ef4444; color: #f87171;" onclick="unlinkMyTelegram()">
+          <button type="button" id="btnUnlinkMyTelegram" class="btn-action" style="display: none; min-height: auto; flex-direction: row; padding: 0.48rem 0.95rem; border-color: #ef4444; color: #f87171;" data-csp-click="unlinkMyTelegram">
             🔓 Відв'язати Telegram
           </button>
         </div>
@@ -148,10 +148,10 @@
           Прив'яжіть свій Google-акаунт для швидкого входу в 1 клік без пароля (Web, PWA та Android).
         </p>
         <div style="display: flex; gap: 0.55rem; flex-wrap: wrap;">
-          <button type="button" id="btnLinkMyGoogle" class="btn-primary" style="width: auto; margin: 0; padding: 0.48rem 0.95rem; background: #2563eb;" onclick="startLinkMyGoogle()">
+          <button type="button" id="btnLinkMyGoogle" class="btn-primary" style="width: auto; margin: 0; padding: 0.48rem 0.95rem; background: #2563eb;" data-csp-click="startLinkMyGoogle">
             🔵 Прив'язати Google
           </button>
-          <button type="button" id="btnUnlinkMyGoogle" class="btn-action" style="display: none; min-height: auto; flex-direction: row; padding: 0.48rem 0.95rem; border-color: #ef4444; color: #f87171;" onclick="unlinkMyGoogle()">
+          <button type="button" id="btnUnlinkMyGoogle" class="btn-action" style="display: none; min-height: auto; flex-direction: row; padding: 0.48rem 0.95rem; border-color: #ef4444; color: #f87171;" data-csp-click="unlinkMyGoogle">
             🔓 Відв'язати Google
           </button>
         </div>
@@ -160,11 +160,11 @@
   </div>
 
   <!-- Modal: Server Connection Settings -->
-  <div id="modalServerSettings" class="modal-overlay" style="display: none;" onclick="if (event.target === this) closeModal('modalServerSettings')">
+  <div id="modalServerSettings" class="modal-overlay" style="display: none;" data-csp-click-self="closeModal" data-csp-arg="modalServerSettings">
     <div class="modal-content modal-compact" style="max-width: 440px;">
       <div class="modal-header">
         <h3>🌐 Налаштування сервера</h3>
-        <button type="button" class="close-btn" onclick="closeModal('modalServerSettings')">&times;</button>
+        <button type="button" class="close-btn" data-csp-click="closeModal" data-csp-arg="modalServerSettings">&times;</button>
       </div>
       <div class="modal-body" style="padding: 1.25rem 0;">
         <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem; line-height: 1.5;">
@@ -183,8 +183,8 @@
         </div>
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" onclick="resetServerSettings()">Скинути</button>
-        <button type="button" class="btn-primary" onclick="saveServerSettings()">Зберегти та перевірити</button>
+        <button type="button" class="btn-secondary" data-csp-click="resetServerSettings">Скинути</button>
+        <button type="button" class="btn-primary" data-csp-click="saveServerSettings">Зберегти та перевірити</button>
       </div>
     </div>
   </div>
@@ -194,7 +194,7 @@
     <div class="modal-content" style="max-width: 440px;">
       <div class="modal-header">
         <h3 id="otaModalTitle" style="margin: 0; display: flex; align-items: center; gap: 8px;">🚀 Доступне оновлення</h3>
-        <button type="button" id="otaCloseBtn" class="close-btn" onclick="dismissOtaUpdateModal()" aria-label="Закрити">&times;</button>
+        <button type="button" id="otaCloseBtn" class="close-btn" data-csp-click="dismissOtaUpdateModal" aria-label="Закрити">&times;</button>
       </div>
       <div style="display: grid; gap: 12px;">
         <div id="otaVersionSummary" style="font-size: 0.9rem; line-height: 1.5; color: var(--text-muted);"></div>
@@ -208,8 +208,8 @@
         <div id="otaStatusMessage" style="display: none; padding: 10px 12px; border-radius: 8px; font-size: 0.86rem; line-height: 1.45;"></div>
       </div>
       <div class="modal-actions">
-        <button type="button" id="otaLaterBtn" class="btn-secondary" onclick="dismissOtaUpdateModal()">Пізніше</button>
-        <button type="button" id="otaInstallBtn" class="btn-primary" onclick="startOtaDownloadAndInstall()">Оновити зараз</button>
+        <button type="button" id="otaLaterBtn" class="btn-secondary" data-csp-click="dismissOtaUpdateModal">Пізніше</button>
+        <button type="button" id="otaInstallBtn" class="btn-primary" data-csp-click="startOtaDownloadAndInstall">Оновити зараз</button>
       </div>
     </div>
   </div>

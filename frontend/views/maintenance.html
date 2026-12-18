@@ -3,9 +3,9 @@
         <div class="panel-header">
           <h3>Технічне обслуговування генератора</h3>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button type="button" class="btn-toolbar btn-toolbar-primary" id="btnRecalculateMaint" onclick="recalculateMaintenanceSchedule()">Перерахувати за нормативом</button>
-            <button type="button" id="btnAdminResetMaint" class="btn-toolbar btn-toolbar-amber" style="display: none;" onclick="openAdminResetMaintModal()">Скидання лічильника ТО</button>
-            <button type="button" id="btnOpenMaintModal" class="btn-toolbar" onclick="openModal('modalMaintenance')">+ Зафіксувати ТО</button>
+            <button type="button" class="btn-toolbar btn-toolbar-primary" id="btnRecalculateMaint" data-csp-click="recalculateMaintenanceSchedule">Перерахувати за нормативом</button>
+            <button type="button" id="btnAdminResetMaint" class="btn-toolbar btn-toolbar-amber" style="display: none;" data-csp-click="openAdminResetMaintModal">Скидання лічильника ТО</button>
+            <button type="button" id="btnOpenMaintModal" class="btn-toolbar" data-csp-click="openModal" data-csp-arg="modalMaintenance">+ Зафіксувати ТО</button>
           </div>
         </div>
 
