@@ -115,6 +115,14 @@ function main() {
     txt.replace(/(const ASSET_VERSION = vMatch \? vMatch\[1\] : ')[^']+(')/, `$1${nextName}$2`)
   );
 
+  replaceFile('frontend/js/tracebox-init.js', (txt) =>
+    txt.replace(/(release:\s*cfg\.release\s*\|\|\s*')[^']+(')/, `$1${nextName}$2`)
+  );
+
+  replaceFile('frontend/setup.html', (txt) =>
+    txt.replace(/\?v=\d+\.\d+\.\d+(?:-[a-zA-Z0-9]+)?/g, `?v=${nextName}`)
+  );
+
   replaceFile('backend/app/main.py', (txt) =>
     txt.replace(/(\bapp = FastAPI\([\s\S]*?\bversion=)"[^"]+"/, `$1"${nextName}"`)
   );

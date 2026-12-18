@@ -4,14 +4,14 @@
 
 # SERVICE DESK ДЛЯ ЕКСПЛУАТАЦІЇ БЕНЗИНОВИХ ТА ДИЗЕЛЬНИХ ГЕНЕРАТОРІВ (SD-GEN016)
 
-[![Release](https://img.shields.io/badge/Release-v6.6.9-blue.svg)](https://github.com/JhonDoelMe/SD-GEN016/releases)
+[![Release](https://img.shields.io/badge/Release-v6.7.0-blue.svg)](https://github.com/JhonDoelMe/SD-GEN016/releases)
 [![Python](https://img.shields.io/badge/Python-3.14-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
 [![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0+-red.svg)](https://www.sqlalchemy.org/)
 [![Tests](https://img.shields.io/badge/Tests-288%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
 [![Auth](https://img.shields.io/badge/Auth-Telegram%20Bot%20%2B%20Google%20OAuth%202.0%20PKCE-229ED9.svg)]()
 [![Email](https://img.shields.io/badge/Email-PDF%20PAdES%20Digest%20%2B%20SMTP%20Failover-blue.svg)]()
-[![PWA](https://img.shields.io/badge/PWA-v6.6.9%20(Offline%20IndexedDB)-purple.svg)]()
+[![PWA](https://img.shields.io/badge/PWA-v6.7.0%20(Offline%20IndexedDB)-purple.svg)]()
 [![Android APK](https://img.shields.io/badge/Android%20APK-WorkManager%20%2B%20SQLite%20%2B%20Web--OTA%20%2B%20FCM-3DDC84.svg)]()
 [![Config](https://img.shields.io/badge/Setup-Zero--.env%20CMS%20Wizard%20%2B%20Fernet%20DB-orange.svg)]()
 [![Web Push](https://img.shields.io/badge/Push-VAPID%20Web%20%2B%20FCM%20v1-blue.svg)]()
@@ -295,7 +295,7 @@ python -m pytest backend/tests ota-server/tests -q
 
 Повний комплект документації доступний у директорії [`docs/`](docs/) та історії релізів ([`CHANGELOG.md`](CHANGELOG.md)):
 - 📘 **[`docs/USER_AND_ADMIN_MANUAL.md`](docs/USER_AND_ADMIN_MANUAL.md) — Повний посібник із початкового налаштування системи та щоденного користування (для адміністраторів та операторів)**;
-- [`CHANGELOG.md`](CHANGELOG.md) — Повна історія релізів проєкту до **`v6.6.9`** (оновлена модалка «Про додаток» із нативною Android-діагностикою `OtaUpdaterPlugin`, стабілізація Telegram/Web Push сповіщень, фільтрація iOS Safari `Load failed` та `Script error.` у TraceBox SDK, стійкість `alerts.in.ua`/`ukrainealarm`, комплексне UI/UX полірування для світлої й темної тем на Desktop і 390px Mobile, централізований моніторинг TraceBox із Zero-Leak скраббером, дизайн-система Industrial Graphite + Android native theme sync, модульний Telegram-бот, автосканер чеків `ReceiptScanner`, Android 17 Edge-to-Edge + FCM `HIGH`, електронна печатка PAdES + QR-портал `/verify`, Google OAuth 2.0 PKCE `S256`, Демо-режим, Web-OTA та Zero-`.env`);
+- [`CHANGELOG.md`](CHANGELOG.md) — Повна історія релізів проєкту до **`v6.7.0`** (строгий CSP `script-src 'self'` без `'unsafe-inline'`, міграція всіх інлайн-скриптів і обробників у `csp-actions.js`/`setup.js`, виправлення `F821`/`F811`/`ASYNC230`/`S112`, нативний `HEALTHCHECK` у `Dockerfile`, оновлені CI-гейти, оновлена модалка «Про додаток» із нативною Android-діагностикою `OtaUpdaterPlugin`, стабілізація Telegram/Web Push сповіщень, фільтрація iOS Safari `Load failed` та `Script error.` у TraceBox SDK, стійкість `alerts.in.ua`/`ukrainealarm`, комплексне UI/UX полірування для світлої й темної тем на Desktop і 390px Mobile, централізований моніторинг TraceBox із Zero-Leak скраббером, дизайн-система Industrial Graphite + Android native theme sync, модульний Telegram-бот, автосканер чеків `ReceiptScanner`, Android 17 Edge-to-Edge + FCM `HIGH`, електронна печатка PAdES + QR-портал `/verify`, Google OAuth 2.0 PKCE `S256`, Демо-режим, Web-OTA та Zero-`.env`);
 - [`RELEASE_NOTES_v6.5.0.md`](RELEASE_NOTES_v6.5.0.md) — **Глобальний реліз v6.5.0: новий плоский векторний логотип (`SD`), фікс автотеми та аватарів в Android APK, «ℹ️ Про додаток», розрахунок палива YASNO у межах робочого графіка, 100% українізація аналітики та UI-поліровка**;
 - [`RELEASE_NOTES_v6.4.5.md`](RELEASE_NOTES_v6.4.5.md) — **Консолідований реліз v6.1.0–v6.4.5: чистий 2-плитковий Dashboard (`< 2 год` / `< 10 год`), ізольований Демо-режим, функціональний Telegram-бот (`📲 Скачати APK` + `/api/v1/auth/open-app`), Google OAuth 2.0 PKCE, Тихий режим, безключова погода, фото чеків та оновлення політик**;
 - [`RELEASE_NOTES_v6.0.0.md`](RELEASE_NOTES_v6.0.0.md) — **Реліз v6.0.0: чесні рівні повітряних тривог, експорт звіту в PDF (A4 Landscape), спрощена зупинка при дефіциті пального, динамічні черги YASNO та живий резерв цін WOG/OKKO**;

@@ -5,6 +5,20 @@
 
 ---
 
+## [v6.7.0] — 2026-12-18
+### 🛡️ Строгий CSP (`script-src 'self'`), Production Hardening та оновлені CI-гейти (`versionCode: 68`)
+- **Повна міграція на строгий Content-Security-Policy (`script-src 'self'` без `'unsafe-inline'`, `backend/app/main.py`):**
+  - Винесено всі **4** інлайн-`<script>` блоки (`setup.html` → `setup.js`, `index.html` → `theme-init.js`, `tracebox-init.js`, `index-init.js`).
+  - Замінено **431** інлайн-обробник `on*=` (17 HTML-файлів + 10 JS-шаблонів) і всі `javascript:void(0)` посилання на єдиний allowlist-диспетчер `frontend/js/csp-actions.js` (`data-csp-click`, `data-csp-click-self`, `data-csp-change`, `data-csp-input`, `data-csp-submit` та capture-phase `data-csp-img-error`; `click 157/157`, `change 27/27`, `input 7/7`, `submit 4/4`, без `eval` чи `Function`).
+  - Нові bootstrap-скрипти додано до `STATIC_ASSETS` у `frontend/sw.js` для офлайн-PWA, а `scripts/bump-version.js` розширено на `tracebox-init.js` і `setup.html`.
+- **Production Hardening (`ruff` критичні правила):**
+  - Виправлено 6 `F821` (undefined-name) та 1 `F811` у `audit_format_service.py` (відсутній `import datetime`), `generator_crud_service.py` (імпорт `get_or_create_default_generator`), `generator_runs_service.py` (`List` + прибрано дубльований імпорт), `models/facility.py` (`TYPE_CHECKING`-імпорти).
+  - Усунено всі 5 блокуючих `open()` усередині `async def` (`ASYNC230`): потокове завантаження архіву в `backups.py` переведено на `aiofiles.open`, JSON `dump`/`load` у `backup_service.py` — в `asyncio.to_thread`.
+  - Тихі `S112` (`except Exception: continue`) у `audit_service.py`, `email_service.py` та `fuel_service.py` замінено на `logger.debug(...)`.
+  - Додано нативний `HEALTHCHECK` у `Dockerfile` (ідентичний `docker-compose.yml`).
+- **CI-гейти (`.github/workflows/ci.yml`):** додано `permissions: contents: read`, `ruff check backend/app --select F821,F811,ASYNC230,S112`, `pip-audit`, `ota-server/tests` та розширену перевірку чутливих файлів (`.env`, `.ota.env`, `*.jks`, `*.keystore`, `*.pem`, `*.key`).
+- **Версія та артефакти:** синхронізовано **`v6.7.0` (`versionCode: 68`, `web_build: 68`)**, перевірено `290 passed`, `pip-audit` `0` вразливостей, `ruff` `All checks passed!`, `node --check` `0` помилок на всіх 29 JS-файлах.
+
 ## [v6.6.9] — 2026-12-18
 ### 🛠️ Стабільність моніторингу, сповіщень, iOS/Android діагностики та релізного процесу (`versionCode: 67`)
 - **Оновлена модалка «Про додаток» та нативна Android-діагностика (`frontend/views/modals-legal.html`, `frontend/js/auth-nav.js`, `frontend/css/views.css`, `OtaUpdaterPlugin.java`):**
