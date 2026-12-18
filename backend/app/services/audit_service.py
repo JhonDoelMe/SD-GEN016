@@ -1,10 +1,13 @@
 import json
+import logging
 from typing import Optional, Any
 from sqlalchemy import select
 from sqlalchemy.orm import raiseload
 from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.database import utc_now
 from backend.app.models.audit import AuditLog, SystemAdjustment
+
+logger = logging.getLogger("audit_service")
 
 SENSITIVE_KEY_MARKERS = (
     "password", "passwd", "pwd", "secret", "token", "credential",
@@ -148,7 +151,8 @@ async def sanitize_historical_audit_logs(db: AsyncSession) -> int:
             continue
         try:
             parsed = json.loads(log.details_json)
-        except Exception:
+        except Exception as exc:
+            logger.debug("Skipping malformed audit log details_json (id=%s): %s", log.id, exc)
             continue
 
         sanitized = sanitize_audit_details(parsed)

@@ -265,8 +265,21 @@ async def create_backup(
         # 1. Export DB data to JSON (portable across SQLite and PostgreSQL)
         db_dump = await dump_all_tables_to_dict(session)
         db_dump_file = staging_dir / "database_export.json"
-        with open(db_dump_file, "w", encoding="utf-8") as f:
-            json.dump(db_dump["tables"], f, ensure_ascii=False, indent=2, default=lambda o: float(o) if isinstance(o, Decimal) else str(o))
+
+        def _write_json_sync(path: Path, payload: Any, use_default: bool = False) -> None:
+            with open(path, "w", encoding="utf-8") as fh:
+                if use_default:
+                    json.dump(
+                        payload,
+                        fh,
+                        ensure_ascii=False,
+                        indent=2,
+                        default=lambda o: float(o) if isinstance(o, Decimal) else str(o),
+                    )
+                else:
+                    json.dump(payload, fh, ensure_ascii=False, indent=2)
+
+        await asyncio.to_thread(_write_json_sync, db_dump_file, db_dump["tables"], True)
 
         included_components = ["database_export.json (дамп 20 таблиць БД)"]
 
@@ -393,8 +406,7 @@ async def create_backup(
         }
 
         manifest_file = staging_dir / "manifest.json"
-        with open(manifest_file, "w", encoding="utf-8") as f:
-            json.dump(manifest, f, ensure_ascii=False, indent=2)
+        await asyncio.to_thread(_write_json_sync, manifest_file, manifest, False)
 
         # 6. Build ZIP archive atomically into a temporary file in worker thread (BAK-04, BAK-19)
         tmp_zip_path = zip_path.with_suffix(".tmp")
@@ -642,24 +654,26 @@ async def restore_backup(
             _safe_extract_zip(zf, staging_dir)
 
         # 2. Validate manifest and database_export.json structure
+        def _read_json_sync(path: Path) -> Any:
+            with open(path, "r", encoding="utf-8") as fh:
+                return json.load(fh)
+
         manifest_file = staging_dir / "manifest.json"
         manifest = {}
         if manifest_file.exists():
-            with open(manifest_file, "r", encoding="utf-8") as f:
-                try:
-                    manifest = json.load(f)
-                except Exception as m_err:
-                    raise ValueError(f"Помилка структури manifest.json: {m_err}")
+            try:
+                manifest = await asyncio.to_thread(_read_json_sync, manifest_file)
+            except Exception as m_err:
+                raise ValueError(f"Помилка структури manifest.json: {m_err}")
 
         db_export_file = staging_dir / "database_export.json"
         if not db_export_file.exists():
             raise ValueError("У резервній копії відсутній обов'язковий файл 'database_export.json'!")
 
-        with open(db_export_file, "r", encoding="utf-8") as f:
-            try:
-                tables_data = json.load(f)
-            except Exception as j_err:
-                raise ValueError(f"Помилка структури JSON у 'database_export.json': {j_err}")
+        try:
+            tables_data = await asyncio.to_thread(_read_json_sync, db_export_file)
+        except Exception as j_err:
+            raise ValueError(f"Помилка структури JSON у 'database_export.json': {j_err}")
 
         if not isinstance(tables_data, dict):
             raise ValueError("Файл 'database_export.json' повинен містити кореневий об'єкт таблиць!")

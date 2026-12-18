@@ -174,7 +174,7 @@
 <body>
   <div class="wizard-card">
     <div class="wizard-header">
-      <img src="/frontend/icons/logo.png" alt="Logo" onerror="this.style.display='none'">
+      <img id="setupLogo" src="/frontend/icons/logo.png" alt="Logo">
       <div>
         <h1 class="wizard-title">Початкове налаштування SD-GEN016</h1>
         <p class="wizard-sub">Майстер першого запуску без редагування .env</p>
@@ -227,13 +227,13 @@
     <!-- Step 2 -->
     <div class="step-pane" id="step-2">
       <div class="db-choice">
-        <div class="db-option selected" id="optSqlite" onclick="selectDbType('sqlite')">
+        <div class="db-option selected" id="optSqlite">
           <strong>⚡ SQLite (Вбудована БД)</strong>
           <div style="font-size: 0.78rem; color: var(--muted); margin-top: 0.25rem;">
             Ідеально для швидкого старту з одного архіву або shared-хостингу без окремого сервера БД.
           </div>
         </div>
-        <div class="db-option" id="optPg" onclick="selectDbType('postgresql')">
+        <div class="db-option" id="optPg">
           <strong>🐘 PostgreSQL</strong>
           <div style="font-size: 0.78rem; color: var(--muted); margin-top: 0.25rem;">
             Рекомендовано для великих виробничих інсталяцій і високого навантаження.
@@ -273,7 +273,7 @@
         </div>
       </div>
 
-      <button type="button" class="btn" onclick="testDbConnection(this)">🔌 Перевірити з'єднання з БД</button>
+      <button type="button" class="btn" id="btnTestDb">🔌 Перевірити з'єднання з БД</button>
     </div>
 
     <!-- Step 3 -->
@@ -325,170 +325,14 @@
     </div>
 
     <div class="actions">
-      <button type="button" class="btn" id="btnPrev" onclick="moveStep(-1)" style="visibility: hidden;">← Назад</button>
+      <button type="button" class="btn" id="btnPrev" style="visibility: hidden;">← Назад</button>
       <div style="display: flex; gap: 0.6rem;">
-        <button type="button" class="btn btn-primary" id="btnNext" onclick="moveStep(1)">Далі →</button>
-        <button type="button" class="btn btn-success" id="btnFinish" onclick="submitSetup(this)" style="display: none;">✅ Завершити налаштування</button>
+        <button type="button" class="btn btn-primary" id="btnNext">Далі →</button>
+        <button type="button" class="btn btn-success" id="btnFinish" style="display: none;">✅ Завершити налаштування</button>
       </div>
     </div>
   </div>
 
-  <script>
-    let currentStep = 1;
-    let selectedDbType = 'sqlite';
-
-    (function initWizard() {
-      const domIn = document.getElementById('wizPrimaryDomain');
-      if (domIn && !domIn.value && window.location.hostname) {
-        domIn.value = window.location.hostname;
-      }
-      fetch('/api/v1/setup/status')
-        .then(r => r.json())
-        .then(d => {
-          if (!d.setup_required) window.location.replace('/');
-        })
-        .catch(() => {});
-    })();
-
-    function showBanner(msg, type = 'info') {
-      const el = document.getElementById('setupBanner');
-      el.textContent = msg;
-      el.className = `status-banner ${type}`;
-    }
-
-    function clearBanner() {
-      const el = document.getElementById('setupBanner');
-      el.className = 'status-banner';
-      el.textContent = '';
-    }
-
-    function selectDbType(type) {
-      selectedDbType = type;
-      document.getElementById('optSqlite').classList.toggle('selected', type === 'sqlite');
-      document.getElementById('optPg').classList.toggle('selected', type === 'postgresql');
-      document.getElementById('sqliteFields').style.display = type === 'sqlite' ? 'block' : 'none';
-      document.getElementById('pgFields').style.display = type === 'postgresql' ? 'block' : 'none';
-    }
-
-    function validateStep(step) {
-      clearBanner();
-      if (step === 1) {
-        if (document.getElementById('wizOrgName').value.trim().length < 2) {
-          showBanner('Вкажіть назву організації (мінімум 2 символи)', 'error');
-          return false;
-        }
-      }
-      if (step === 3) {
-        const login = document.getElementById('wizAdminLogin').value.trim();
-        const email = document.getElementById('wizAdminEmail').value.trim();
-        const pass = document.getElementById('wizAdminPass').value;
-        const pass2 = document.getElementById('wizAdminPassConfirm').value;
-        if (login.length < 3 || !email.includes('@')) {
-          showBanner('Вкажіть коректний логін та email адміністратора', 'error');
-          return false;
-        }
-        if (pass.length < 8) {
-          showBanner('Пароль повинен містити щонайменше 8 символів', 'error');
-          return false;
-        }
-        if (pass !== pass2) {
-          showBanner('Пароль та підтвердження не збігаються', 'error');
-          return false;
-        }
-      }
-      return true;
-    }
-
-    function moveStep(delta) {
-      if (delta > 0 && !validateStep(currentStep)) return;
-      currentStep = Math.max(1, Math.min(4, currentStep + delta));
-      for (let i = 1; i <= 4; i++) {
-        document.getElementById(`step-${i}`).classList.toggle('active', i === currentStep);
-        const pill = document.getElementById(`pill-${i}`);
-        pill.classList.toggle('active', i === currentStep);
-        pill.classList.toggle('done', i < currentStep);
-      }
-      document.getElementById('btnPrev').style.visibility = currentStep === 1 ? 'hidden' : 'visible';
-      document.getElementById('btnNext').style.display = currentStep < 4 ? 'inline-block' : 'none';
-      document.getElementById('btnFinish').style.display = currentStep === 4 ? 'inline-block' : 'none';
-    }
-
-    function buildDbPayload() {
-      return {
-        db_type: selectedDbType,
-        sqlite_filename: document.getElementById('wizSqliteFile').value.trim() || 'service_desk.db',
-        pg_host: document.getElementById('wizPgHost').value.trim() || 'localhost',
-        pg_port: parseInt(document.getElementById('wizPgPort').value || '5432', 10),
-        pg_db: document.getElementById('wizPgDb').value.trim() || 'sd_gen016',
-        pg_user: document.getElementById('wizPgUser').value.trim() || 'sd_user',
-        pg_password: document.getElementById('wizPgPassword').value || ''
-      };
-    }
-
-    async function testDbConnection(btn) {
-      clearBanner();
-      const orig = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = '⏳ Перевірка...';
-      try {
-        const res = await fetch('/api/v1/setup/test-db', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(buildDbPayload())
-        });
-        const data = await res.json();
-        showBanner(data.message || (data.ok ? 'Підключення успішне' : 'Помилка підключення'), data.ok ? 'success' : 'error');
-      } catch (e) {
-        showBanner('Помилка запиту перевірки БД', 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = orig;
-      }
-    }
-
-    async function submitSetup(btn) {
-      if (!validateStep(3)) {
-        moveStep(3 - currentStep);
-        return;
-      }
-      const orig = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = '⏳ Ініціалізація...';
-      const payload = {
-        ...buildDbPayload(),
-        organization_name: document.getElementById('wizOrgName').value.trim(),
-        primary_domain: document.getElementById('wizPrimaryDomain').value.trim(),
-        facility_timezone: document.getElementById('wizTimezone').value,
-        facility_name: document.getElementById('wizFacilityName').value.trim(),
-        facility_address: document.getElementById('wizFacilityAddress').value.trim(),
-        admin_login: document.getElementById('wizAdminLogin').value.trim(),
-        admin_email: document.getElementById('wizAdminEmail').value.trim(),
-        admin_full_name: document.getElementById('wizAdminFullName').value.trim(),
-        admin_password: document.getElementById('wizAdminPass').value,
-        openweather_api_key: document.getElementById('wizOwmKey').value.trim(),
-        alerts_in_ua_token: document.getElementById('wizAlertsToken').value.trim(),
-        ukraine_alarm_api_key: document.getElementById('wizUaAlarmKey').value.trim()
-      };
-      try {
-        const res = await fetch('/api/v1/setup/complete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showBanner(data.detail || 'Помилка завершення налаштування', 'error');
-          return;
-        }
-        showBanner(data.message || 'Готово! Перехід на екран входу...', 'success');
-        setTimeout(() => window.location.replace(data.redirect || '/'), 900);
-      } catch (e) {
-        showBanner('Мережева помилка при ініціалізації', 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = orig;
-      }
-    }
-  </script>
+  <script src="/frontend/js/setup.js?v=6.6.9"></script>
 </body>
 </html>

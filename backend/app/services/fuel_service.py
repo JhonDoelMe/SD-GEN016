@@ -1,5 +1,6 @@
 import datetime
 import json
+import logging
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional, List, Dict, Any
 from zoneinfo import ZoneInfo
@@ -10,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.models.fuel import FuelStock, FuelReceipt, FuelTransfer, utc_now
 from backend.app.models.canister import CanisterPool
+
+logger = logging.getLogger("fuel_service")
 from backend.app.models.generator import Generator, GeneratorRun
 from backend.app.models.facility import Facility
 from backend.app.models.audit import AuditLog
@@ -1257,7 +1260,8 @@ async def compute_monthly_fuel_analytics(
             shortage = float(det.get("fuel_shortage_l") or 0.0)
             if shortage > 0:
                 monthly_deficit += shortage
-        except Exception:
+        except Exception as exc:
+            logger.debug("Skipping malformed fuel deficit JSON row: %s", exc)
             continue
 
     # 2. Monthly runs (non-test) & transfers for target generators

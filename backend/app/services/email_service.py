@@ -45,7 +45,8 @@ def _get_email_logo_bytes() -> Optional[bytes]:
         try:
             if path.is_file():
                 return path.read_bytes()
-        except Exception:
+        except Exception as exc:
+            logger.debug("Failed to read email logo from %s: %s", path, exc)
             continue
     return None
 

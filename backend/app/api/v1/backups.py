@@ -1,6 +1,7 @@
 import datetime
 import zipfile
 import logging
+import aiofiles
 from typing import List, Optional, Dict, Any
 from pathlib import Path
 from pydantic import BaseModel, Field
@@ -338,20 +339,20 @@ async def upload_and_restore_backup(
     # Read uploaded file in chunks with strict size limit (100 MB)
     total_read = 0
     try:
-        with open(saved_path, "wb") as f:
+        async with aiofiles.open(saved_path, "wb") as f:
             while True:
                 chunk = await file.read(65536)
                 if not chunk:
                     break
                 total_read += len(chunk)
                 if total_read > MAX_BACKUP_UPLOAD_BYTES:
-                    f.close()
+                    await f.close()
                     saved_path.unlink(missing_ok=True)
                     raise HTTPException(
                         status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                         detail="Розмір завантажуваного архіву перевищує допустимий ліміт (100 МБ)"
                     )
-                f.write(chunk)
+                await f.write(chunk)
     except HTTPException:
         raise
     except Exception as e:

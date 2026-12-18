@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   backend-tests:
     name: Backend Pytest (${{ matrix.python-version }})
@@ -41,7 +44,13 @@ jobs:
       - name: Run pytest suite
         env:
           APP_ENV: testing
-        run: python -m pytest backend/tests -v --tb=short
+        run: python -m pytest backend/tests ota-server/tests -v --tb=short
+
+      - name: Run static quality gate (ruff critical rules)
+        run: |
+          pip install --quiet ruff pip-audit
+          ruff check backend/app --select F821,F811,ASYNC230,S112
+          pip-audit -r backend/requirements.txt --desc off
 
   frontend-and-hygiene:
     name: Frontend Syntax & Secret Hygiene
@@ -72,8 +81,10 @@ jobs:
 
       - name: Check for accidental committed secrets or .env
         run: |
-          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
-            echo "ERROR: .env file is tracked in git!"
+          BAD="$(git ls-files | grep -E '(^\.env($|\.)|\.ota\.env$|\.jks$|\.keystore$|\.pem$|\.key$)' | grep -v '\.example$' || true)"
+          if [ -n "$BAD" ]; then
+            echo "ERROR: Sensitive file(s) tracked in git:"
+            echo "$BAD"
             exit 1
           fi
           echo "Tracked files hygiene OK"
