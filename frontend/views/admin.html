@@ -1,13 +1,13 @@
     <!-- TAB 10: UNIFIED ADMIN HUB -->
     <section id="tab-admin" class="tab-pane" style="display: none;">
       <div class="admin-subtabs-bar" id="adminSubtabsBar" role="tablist">
-        <button type="button" class="admin-subtab-btn active" data-subtab="facilities" onclick="switchAdminSubtab('facilities')"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/></svg><span>Об'єкти та Генератори</span></button>
-        <button type="button" class="admin-subtab-btn" data-subtab="fuel-admin" onclick="switchAdminSubtab('fuel-admin')"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg><span>ПММ і Тарифи</span></button>
-        <button type="button" class="admin-subtab-btn" data-subtab="notifications" onclick="switchAdminSubtab('notifications')"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span>Сповіщення та Пошта</span></button>
-        <button type="button" class="admin-subtab-btn" data-subtab="system" onclick="switchAdminSubtab('system')"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Регламент та Система</span></button>
-        <button type="button" class="admin-subtab-btn" data-subtab="users" onclick="switchAdminSubtab('users')"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Користувачі</span></button>
-        <button type="button" class="admin-subtab-btn" data-subtab="backups" onclick="switchAdminSubtab('backups')"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg><span>Бекапи та БД</span></button>
-        <button type="button" class="admin-subtab-btn" data-subtab="server" onclick="switchAdminSubtab('server')" style="display: none;"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg><span>Сервер та Інтеграції</span></button>
+        <button type="button" class="admin-subtab-btn active" data-subtab="facilities" data-csp-click="switchAdminSubtab" data-csp-arg="facilities"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/></svg><span>Об'єкти та Генератори</span></button>
+        <button type="button" class="admin-subtab-btn" data-subtab="fuel-admin" data-csp-click="switchAdminSubtab" data-csp-arg="fuel-admin"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg><span>ПММ і Тарифи</span></button>
+        <button type="button" class="admin-subtab-btn" data-subtab="notifications" data-csp-click="switchAdminSubtab" data-csp-arg="notifications"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span>Сповіщення та Пошта</span></button>
+        <button type="button" class="admin-subtab-btn" data-subtab="system" data-csp-click="switchAdminSubtab" data-csp-arg="system"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Регламент та Система</span></button>
+        <button type="button" class="admin-subtab-btn" data-subtab="users" data-csp-click="switchAdminSubtab" data-csp-arg="users"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Користувачі</span></button>
+        <button type="button" class="admin-subtab-btn" data-subtab="backups" data-csp-click="switchAdminSubtab" data-csp-arg="backups"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg><span>Бекапи та БД</span></button>
+        <button type="button" class="admin-subtab-btn" data-subtab="server" data-csp-click="switchAdminSubtab" data-csp-arg="server" style="display: none;"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></svg><span>Сервер та Інтеграції</span></button>
       </div>
 
       <!-- SUBTAB 1: FACILITIES & GENERATORS -->
@@ -19,7 +19,7 @@
               <small style="color: var(--text-muted);">Керування об'єктами, регіонами тривог/погоди та графіками відключень YASNO</small>
             </div>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button type="button" id="addFacilityBtn" class="btn-toolbar" onclick="openCreateFacilityModal()">+ Створити об'єкт</button>
+              <button type="button" id="addFacilityBtn" class="btn-toolbar" data-csp-click="openCreateFacilityModal">+ Створити об'єкт</button>
             </div>
           </div>
           <div class="table-wrapper">
@@ -46,7 +46,7 @@
               <small style="color: var(--text-muted);">Параметри потужності, об'єму паливного бака, типу палива та витрати</small>
             </div>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button type="button" id="addGeneratorBtn" class="btn-toolbar" onclick="openCreateGeneratorModal()">+ Створити генератор</button>
+              <button type="button" id="addGeneratorBtn" class="btn-toolbar" data-csp-click="openCreateGeneratorModal">+ Створити генератор</button>
             </div>
           </div>
           <div class="table-wrapper">
@@ -85,7 +85,7 @@
             <div class="settings-grid-chain">
               <div class="form-group" style="margin-bottom: 0;">
                 <label>Об'єкт за замовчуванням</label>
-                <select id="sysDefaultFacilityId" onchange="onAdminDefaultFacilityChange()"></select>
+                <select id="sysDefaultFacilityId" data-csp-change="onAdminDefaultFacilityChange"></select>
               </div>
               <div class="form-group" style="margin-bottom: 0;">
                 <label>Генератор за замовчуванням</label>
@@ -97,7 +97,7 @@
               </div>
             </div>
             <div class="settings-card-actions">
-              <button type="button" id="btnSaveDefaultChain" class="btn-primary" style="width: auto;" onclick="saveDefaultChainSettings()">
+              <button type="button" id="btnSaveDefaultChain" class="btn-primary" style="width: auto;" data-csp-click="saveDefaultChainSettings">
                 Зберегти ланцюжок за замовчуванням
               </button>
             </div>
@@ -114,8 +114,8 @@
               <small style="color: var(--text-muted);">Налаштування складів палива та закріплених каністр обраного об'єкта</small>
             </div>
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-              <button type="button" id="btnFuelNewCanisterPool" class="btn-toolbar" onclick="openCreateCanisterPoolModal()">+ Пул каністр</button>
-              <button type="button" id="btnFuelNewStock" class="btn-toolbar" onclick="openModal('modalNewStock')">+ Новий склад</button>
+              <button type="button" id="btnFuelNewCanisterPool" class="btn-toolbar" data-csp-click="openCreateCanisterPoolModal">+ Пул каністр</button>
+              <button type="button" id="btnFuelNewStock" class="btn-toolbar" data-csp-click="openModal" data-csp-arg="modalNewStock">+ Новий склад</button>
             </div>
           </div>
 
@@ -172,14 +172,14 @@
                 <small style="color: var(--text-muted);">Ціни мереж WOG / OKKO та власні договірні тарифи підприємства</small>
               </div>
               <div class="fuel-provider-tabs">
-                <button type="button" id="tabFuelProviderWog" class="fuel-tab-btn active-wog" onclick="switchSettingsFuelProvider('wog')"><span class="fuel-provider-dot wog"></span><span>АЗК WOG</span></button>
-                <button type="button" id="tabFuelProviderOkko" class="fuel-tab-btn" onclick="switchSettingsFuelProvider('okko')"><span class="fuel-provider-dot okko"></span><span>АЗК OKKO</span></button>
+                <button type="button" id="tabFuelProviderWog" class="fuel-tab-btn active-wog" data-csp-click="switchSettingsFuelProvider" data-csp-arg="wog"><span class="fuel-provider-dot wog"></span><span>АЗК WOG</span></button>
+                <button type="button" id="tabFuelProviderOkko" class="fuel-tab-btn" data-csp-click="switchSettingsFuelProvider" data-csp-arg="okko"><span class="fuel-provider-dot okko"></span><span>АЗК OKKO</span></button>
               </div>
             </div>
             <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
               <a id="sysFuelProviderUrl" href="https://wog.ua/ua/fuels/" target="_blank" rel="noopener" class="admin-link-accent">wog.ua/ua/fuels</a>
               <span id="sysInternetPricesMeta" class="admin-meta-muted">Джерело: АЗК WOG</span>
-              <button type="button" id="btnRefreshFuelPrices" class="btn-toolbar btn-sm btn-toolbar-green" onclick="refreshFuelPricesFromInternet()"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span>Оновити ціни WOG</span></button>
+              <button type="button" id="btnRefreshFuelPrices" class="btn-toolbar btn-sm btn-toolbar-green" data-csp-click="refreshFuelPricesFromInternet"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span>Оновити ціни WOG</span></button>
             </div>
           </div>
 
@@ -218,7 +218,7 @@
           </div>
 
           <div class="settings-card-actions">
-            <button type="button" id="btnSaveFuelTariffs" class="btn-primary" style="width: auto;" onclick="saveSystemSection('fuel_tariffs', this)">
+            <button type="button" id="btnSaveFuelTariffs" class="btn-primary" style="width: auto;" data-csp-click="saveSystemSection" data-csp-arg="fuel_tariffs">
               Зберегти тарифи пального
             </button>
           </div>
@@ -241,7 +241,7 @@
             <small style="color: var(--text-muted);">Зміни застосовуються для всієї системи (Адмін)</small>
           </div>
 
-          <form id="notifSettingsForm" onsubmit="saveNotificationSettings(event)">
+          <form id="notifSettingsForm" data-csp-submit="saveNotificationSettings">
             <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.25rem;">
               <label style="display: flex; align-items: center; gap: 0.75rem; cursor: pointer; font-size: 0.95rem; color: var(--text-primary);">
                 <input type="checkbox" id="notifMasterEnabled" checked style="width: 1.1rem; height: 1.1rem; accent-color: var(--accent-cyan);">
@@ -412,7 +412,7 @@
           <div class="smtp-weekly-card" style="margin-bottom: 1rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
               <h5 class="smtp-weekly-title" style="margin: 0;">Параметри щотижневого звіту</h5>
-              <button type="button" class="btn-smtp-pill weekly" onclick="openSendWeeklyReportModal()">Надіслати звіт зараз</button>
+              <button type="button" class="btn-smtp-pill weekly" data-csp-click="openSendWeeklyReportModal">Надіслати звіт зараз</button>
             </div>
             <div class="smtp-weekly-grid">
               <div class="form-group smtp-weekly-group">
@@ -445,7 +445,7 @@
               </div>
               <div class="form-group smtp-weekly-group">
                 <label class="smtp-field-label">Об'єкт звіту</label>
-                <select id="sysEmailWeeklyFacilityId" onchange="onAdminEmailWeeklyFacilityChange()"></select>
+                <select id="sysEmailWeeklyFacilityId" data-csp-change="onAdminEmailWeeklyFacilityChange"></select>
               </div>
               <div class="form-group smtp-weekly-group">
                 <label class="smtp-field-label">Генератор звіту</label>
@@ -455,7 +455,7 @@
           </div>
 
           <div class="settings-card-actions">
-            <button type="button" id="btnSaveEmailReports" class="btn-primary" style="width: auto;" onclick="saveSystemSection('email_reports', this)">
+            <button type="button" id="btnSaveEmailReports" class="btn-primary" style="width: auto;" data-csp-click="saveSystemSection" data-csp-arg="email_reports">
               Зберегти Email та звіти
             </button>
           </div>
@@ -552,13 +552,13 @@
 
             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
               <span style="font-size: 0.8rem; color: var(--text-muted); margin-right: 0.35rem;">Тестування SMTP:</span>
-              <button type="button" class="btn-smtp-pill primary" onclick="openSmtpTestModal('primary')">Тест Primary SMTP</button>
-              <button type="button" class="btn-smtp-pill fallback" onclick="openSmtpTestModal('fallback')">Тест Fallback SMTP</button>
-              <button type="button" class="btn-smtp-pill failover" onclick="openSmtpTestModal('failover')">Тест Failover</button>
+              <button type="button" class="btn-smtp-pill primary" data-csp-click="openSmtpTestModal" data-csp-arg="primary">Тест Primary SMTP</button>
+              <button type="button" class="btn-smtp-pill fallback" data-csp-click="openSmtpTestModal" data-csp-arg="fallback">Тест Fallback SMTP</button>
+              <button type="button" class="btn-smtp-pill failover" data-csp-click="openSmtpTestModal" data-csp-arg="failover">Тест Failover</button>
             </div>
 
             <div class="settings-card-actions">
-              <button type="button" id="btnSaveSmtpGateways" class="btn-primary" style="width: auto;" onclick="saveSystemSection('smtp', this)">
+              <button type="button" id="btnSaveSmtpGateways" class="btn-primary" style="width: auto;" data-csp-click="saveSystemSection" data-csp-arg="smtp">
                 Зберегти SMTP-шлюзи
               </button>
             </div>
@@ -570,8 +570,8 @@
         <div class="panel-header" style="margin-top: 1.5rem; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
           <h4 style="margin: 0;">Журнал надісланих сповіщень</h4>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button type="button" class="btn-toolbar" onclick="loadNotificationLogs()"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span>Оновити</span></button>
-            <button type="button" id="btnClearNotifLogs" class="btn-toolbar btn-toolbar-danger" style="display: none;" onclick="clearNotificationLogs()"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg><span>Очистити історію</span></button>
+            <button type="button" class="btn-toolbar" data-csp-click="loadNotificationLogs"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span>Оновити</span></button>
+            <button type="button" id="btnClearNotifLogs" class="btn-toolbar btn-toolbar-danger" style="display: none;" data-csp-click="clearNotificationLogs"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg><span>Очистити історію</span></button>
           </div>
         </div>
         <div class="table-wrapper">
@@ -677,7 +677,7 @@
           </div>
 
           <div class="settings-card-actions">
-            <button type="button" id="btnSaveRegulation" class="btn-primary" style="width: auto;" onclick="saveSystemSection('regulation', this)">
+            <button type="button" id="btnSaveRegulation" class="btn-primary" style="width: auto;" data-csp-click="saveSystemSection" data-csp-arg="regulation">
               Зберегти регламент
             </button>
           </div>
@@ -713,7 +713,7 @@
             </div>
 
             <div class="settings-card-actions">
-              <button type="button" id="btnSaveOrgPassport" class="btn-primary" style="width: auto;" onclick="saveSystemSection('org_passport', this)">
+              <button type="button" id="btnSaveOrgPassport" class="btn-primary" style="width: auto;" data-csp-click="saveSystemSection" data-csp-arg="org_passport">
                 Зберегти паспорт підприємства
               </button>
             </div>
@@ -727,7 +727,7 @@
         <div class="panel-header">
           <h3>Користувачі системи</h3>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button type="button" id="btnOpenUserCreateModal" class="btn-toolbar" onclick="openModal('modalUserCreate')">+ Створити користувача</button>
+            <button type="button" id="btnOpenUserCreateModal" class="btn-toolbar" data-csp-click="openModal" data-csp-arg="modalUserCreate">+ Створити користувача</button>
           </div>
         </div>
 
@@ -765,19 +765,19 @@
             </p>
           </div>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <button type="button" id="btnOpenCreateBackup" class="btn-toolbar btn-toolbar-cyan" onclick="openCreateBackupModal()">
+            <button type="button" id="btnOpenCreateBackup" class="btn-toolbar btn-toolbar-cyan" data-csp-click="openCreateBackupModal">
               + Створити бекап зараз
             </button>
-            <button type="button" id="btnOpenUploadRestore" class="btn-toolbar btn-toolbar-green" onclick="openUploadRestoreModal()">
+            <button type="button" id="btnOpenUploadRestore" class="btn-toolbar btn-toolbar-green" data-csp-click="openUploadRestoreModal">
               Завантажити архів та відновити
             </button>
-            <button type="button" id="btnOpenBackupSettings" class="btn-toolbar btn-toolbar-purple" onclick="openBackupSettingsModal()">
+            <button type="button" id="btnOpenBackupSettings" class="btn-toolbar btn-toolbar-purple" data-csp-click="openBackupSettingsModal">
               Розклад автобекапу
             </button>
-            <button type="button" id="btnSystemReset" class="btn-toolbar btn-toolbar-danger" onclick="openSystemResetModal()">
+            <button type="button" id="btnSystemReset" class="btn-toolbar btn-toolbar-danger" data-csp-click="openSystemResetModal">
               Очищення даних / Скидання БД
             </button>
-            <button type="button" class="btn-toolbar" style="width: 36px; padding: 0;" onclick="loadBackupsList(true)" title="Оновити список бекапів" aria-label="Оновити список бекапів">
+            <button type="button" class="btn-toolbar" style="width: 36px; padding: 0;" data-csp-click="loadBackupsList" data-csp-arg="true" title="Оновити список бекапів" aria-label="Оновити список бекапів">
               <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
             </button>
           </div>
@@ -844,7 +844,7 @@
                 Централізоване керування доменом, сесіями та API-ключами без редагування .env. Усі секретні ключі шифруються (Fernet) в БД.
               </p>
             </div>
-            <button type="button" class="btn-toolbar" onclick="loadAdminServerConfig()" title="Оновити конфігурацію">
+            <button type="button" class="btn-toolbar" data-csp-click="loadAdminServerConfig" title="Оновити конфігурацію">
               <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
               <span>Оновити</span>
             </button>
@@ -907,7 +907,7 @@
                       <option value="met_no">Yr.no / Met.no (без ключа · Норвезький метеоінститут)</option>
                       <option value="openweather">OpenWeatherMap (потрібен API-ключ)</option>
                     </select>
-                    <button type="button" class="btn-toolbar" onclick="testSelectedWeatherProvider(this)" title="Перевірити обраного провайдера погоди">
+                    <button type="button" class="btn-toolbar" data-csp-click="testSelectedWeatherProvider" title="Перевірити обраного провайдера погоди">
                       <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
                       <span>Тест</span>
                     </button>
@@ -917,7 +917,7 @@
                   <label class="smtp-field-label" for="srvOpenWeatherKey">API Ключ OpenWeatherMap (необов'язково)</label>
                   <div class="srv-input-action-row">
                     <input type="password" id="srvOpenWeatherKey" autocomplete="new-password" placeholder="Введіть новий ключ або залиште порожнім">
-                    <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('openweather_api_key', 'OpenWeatherMap API Key')" title="Очистити ключ із БД" aria-label="Очистити ключ із БД">
+                    <button type="button" class="btn-toolbar btn-toolbar-danger" data-csp-click="clearServerSecretKey" data-csp-arg="openweather_api_key" data-csp-arg2="OpenWeatherMap API Key" title="Очистити ключ із БД" aria-label="Очистити ключ із БД">
                       <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                     </button>
                   </div>
@@ -942,11 +942,11 @@
                   <label class="smtp-field-label" for="srvAlertsInUaToken">Токен alerts.in.ua (Primary)</label>
                   <div class="srv-input-action-row">
                     <input type="password" id="srvAlertsInUaToken" autocomplete="new-password" placeholder="Токен Bearer alerts.in.ua">
-                    <button type="button" class="btn-toolbar" onclick="testServerIntegration('alerts_in_ua', this)" title="Перевірити alerts.in.ua">
+                    <button type="button" class="btn-toolbar" data-csp-click="testServerIntegration" data-csp-arg="alerts_in_ua" title="Перевірити alerts.in.ua">
                       <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
                       <span>Тест</span>
                     </button>
-                    <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('alerts_in_ua_token', 'alerts.in.ua Token')" title="Очистити токен із БД" aria-label="Очистити токен із БД">
+                    <button type="button" class="btn-toolbar btn-toolbar-danger" data-csp-click="clearServerSecretKey" data-csp-arg="alerts_in_ua_token" data-csp-arg2="alerts.in.ua Token" title="Очистити токен із БД" aria-label="Очистити токен із БД">
                       <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                     </button>
                   </div>
@@ -955,11 +955,11 @@
                   <label class="smtp-field-label" for="srvUkraineAlarmKey">Ключ UkraineAlarm (Failover)</label>
                   <div class="srv-input-action-row">
                     <input type="password" id="srvUkraineAlarmKey" autocomplete="new-password" placeholder="API ключ api.ukrainealarm.com">
-                    <button type="button" class="btn-toolbar" onclick="testServerIntegration('ukraine_alarm', this)" title="Перевірити UkraineAlarm">
+                    <button type="button" class="btn-toolbar" data-csp-click="testServerIntegration" data-csp-arg="ukraine_alarm" title="Перевірити UkraineAlarm">
                       <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
                       <span>Тест</span>
                     </button>
-                    <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('ukraine_alarm_api_key', 'UkraineAlarm API Key')" title="Очистити ключ із БД" aria-label="Очистити ключ із БД">
+                    <button type="button" class="btn-toolbar btn-toolbar-danger" data-csp-click="clearServerSecretKey" data-csp-arg="ukraine_alarm_api_key" data-csp-arg2="UkraineAlarm API Key" title="Очистити ключ із БД" aria-label="Очистити ключ із БД">
                       <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                     </button>
                   </div>
@@ -981,7 +981,7 @@
           </div>
 
           <div class="settings-card-actions" style="margin-top: 1.15rem;">
-            <button type="button" id="btnSaveServerConfig" class="btn-primary" style="width: auto;" onclick="saveAdminServerConfig(this)">
+            <button type="button" id="btnSaveServerConfig" class="btn-primary" style="width: auto;" data-csp-click="saveAdminServerConfig">
               Зберегти параметри сервера
             </button>
           </div>
@@ -1006,13 +1006,13 @@
             <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.75rem;">
               <label class="btn-toolbar" style="cursor: pointer; margin-bottom: 0;">
                 <span>Обрати .json файл</span>
-                <input type="file" id="srvFirebaseJsonFile" accept=".json,application/json" style="display: none;" onchange="handleFirebaseJsonFileUpload(this)">
+                <input type="file" id="srvFirebaseJsonFile" accept=".json,application/json" style="display: none;" data-csp-change="handleFirebaseJsonFileUpload">
               </label>
-              <button type="button" class="btn-toolbar" onclick="testServerIntegration('firebase', this)">
+              <button type="button" class="btn-toolbar" data-csp-click="testServerIntegration" data-csp-arg="firebase">
                 <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
                 <span>Перевірити Firebase OAuth2</span>
               </button>
-              <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('firebase_service_account_json', 'Firebase Service Account JSON')">
+              <button type="button" class="btn-toolbar btn-toolbar-danger" data-csp-click="clearServerSecretKey" data-csp-arg="firebase_service_account_json" data-csp-arg2="Firebase Service Account JSON">
                 <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                 <span>Видалити ключ з БД</span>
               </button>
@@ -1023,7 +1023,7 @@
             </div>
             <div id="srvTestRes-firebase" style="display: none; margin-top: 0.5rem; font-size: 0.82rem;"></div>
             <div class="settings-card-actions" style="margin-top: 0.75rem;">
-              <button type="button" class="btn-primary" style="width: auto;" onclick="saveAdminServerConfig(this)">
+              <button type="button" class="btn-primary" style="width: auto;" data-csp-click="saveAdminServerConfig">
                 Зберегти Firebase JSON
               </button>
             </div>
@@ -1047,11 +1047,11 @@
               <label class="smtp-field-label" for="srvTelegramBotToken">Telegram Bot API Token (шифрується у БД)</label>
               <div class="srv-input-action-row">
                 <input type="password" id="srvTelegramBotToken" autocomplete="new-password" placeholder="Введіть токен бота з @BotFather">
-                <button type="button" class="btn-toolbar" onclick="testServerIntegration('telegram', this)" title="Перевірити токен, очистити /команди та встановити Webhook">
+                <button type="button" class="btn-toolbar" data-csp-click="testServerIntegration" data-csp-arg="telegram" title="Перевірити токен, очистити /команди та встановити Webhook">
                   <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
                   <span>Тест і Webhook</span>
                 </button>
-                <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('telegram_bot_token', 'Telegram Bot Token')" title="Очистити токен із БД" aria-label="Очистити токен із БД">
+                <button type="button" class="btn-toolbar btn-toolbar-danger" data-csp-click="clearServerSecretKey" data-csp-arg="telegram_bot_token" data-csp-arg2="Telegram Bot Token" title="Очистити токен із БД" aria-label="Очистити токен із БД">
                   <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                 </button>
               </div>
@@ -1065,7 +1065,7 @@
             </label>
             <div id="srvTestRes-telegram" style="display: none; margin-bottom: 0.6rem; font-size: 0.82rem;"></div>
             <div class="settings-card-actions" style="margin-top: 0.5rem;">
-              <button type="button" class="btn-primary" style="width: auto;" onclick="saveAdminServerConfig(this)">
+              <button type="button" class="btn-primary" style="width: auto;" data-csp-click="saveAdminServerConfig">
                 Зберегти параметри Telegram
               </button>
             </div>
@@ -1093,11 +1093,11 @@
               <label class="smtp-field-label" for="srvGoogleClientSecret">Google OAuth Client Secret (шифрується у БД)</label>
               <div class="srv-input-action-row">
                 <input type="password" id="srvGoogleClientSecret" autocomplete="new-password" placeholder="GOCSPX-...">
-                <button type="button" class="btn-toolbar" onclick="testServerIntegration('google', this)" title="Перевірити доступність Google OIDC та параметри">
+                <button type="button" class="btn-toolbar" data-csp-click="testServerIntegration" data-csp-arg="google" title="Перевірити доступність Google OIDC та параметри">
                   <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
                   <span>Тест</span>
                 </button>
-                <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('google_client_secret', 'Google Client Secret')" title="Очистити Client Secret із БД" aria-label="Очистити Client Secret із БД">
+                <button type="button" class="btn-toolbar btn-toolbar-danger" data-csp-click="clearServerSecretKey" data-csp-arg="google_client_secret" data-csp-arg2="Google Client Secret" title="Очистити Client Secret із БД" aria-label="Очистити Client Secret із БД">
                   <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                 </button>
               </div>
@@ -1106,7 +1106,7 @@
               <label class="smtp-field-label" for="srvGoogleRedirectUri">Authorized Redirect URI (додайте цю адресу у Google Cloud Console)</label>
               <div class="srv-input-action-row">
                 <input type="text" id="srvGoogleRedirectUri" readonly value="https://sdgen.pp.ua/api/v1/auth/google/callback" style="font-family: monospace; font-size: 0.82rem; opacity: 0.88;">
-                <button type="button" class="btn-toolbar" onclick="navigator.clipboard?.writeText(document.getElementById('srvGoogleRedirectUri')?.value || '').then(() => showToast('Redirect URI скопійовано!', 'success'))">
+                <button type="button" class="btn-toolbar" data-csp-click="copyGoogleRedirectUri">
                   <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                   <span>Копіювати</span>
                 </button>
@@ -1135,7 +1135,7 @@
             </label>
             <div id="srvTestRes-google" style="display: none; margin-bottom: 0.6rem; font-size: 0.82rem;"></div>
             <div class="settings-card-actions" style="margin-top: 0.5rem;">
-              <button type="button" class="btn-primary" style="width: auto;" onclick="saveAdminServerConfig(this)">
+              <button type="button" class="btn-primary" style="width: auto;" data-csp-click="saveAdminServerConfig">
                 Зберегти параметри Google
               </button>
             </div>
@@ -1159,7 +1159,7 @@
               <label class="smtp-field-label" for="srvTraceBoxUrl">URL сервера TraceBox</label>
               <div class="srv-input-action-row">
                 <input type="url" id="srvTraceBoxUrl" placeholder="https://fix.sdgen.pp.ua" style="font-family: monospace; font-size: 0.85rem;">
-                <button type="button" class="btn-toolbar" onclick="testServerIntegration('tracebox', this)" title="Перевірити доступність сервера TraceBox (/health/ready)">
+                <button type="button" class="btn-toolbar" data-csp-click="testServerIntegration" data-csp-arg="tracebox" title="Перевірити доступність сервера TraceBox (/health/ready)">
                   <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6l-4.5 7.5A2 2 0 0 0 7.2 19.5h9.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M8.5 14h7"/></svg>
                   <span>Тест</span>
                 </button>
@@ -1169,7 +1169,7 @@
               <label class="smtp-field-label" for="srvTraceBoxApiKey">Backend API Key (server, шифрується у БД)</label>
               <div class="srv-input-action-row">
                 <input type="password" id="srvTraceBoxApiKey" autocomplete="new-password" placeholder="tbx_... (ключ типу server для Python-бекенду)">
-                <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('tracebox_api_key', 'TraceBox Backend API Key')" title="Очистити ключ із БД" aria-label="Очистити ключ із БД">
+                <button type="button" class="btn-toolbar btn-toolbar-danger" data-csp-click="clearServerSecretKey" data-csp-arg="tracebox_api_key" data-csp-arg2="TraceBox Backend API Key" title="Очистити ключ із БД" aria-label="Очистити ключ із БД">
                   <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                 </button>
               </div>
@@ -1178,14 +1178,14 @@
               <label class="smtp-field-label" for="srvTraceBoxBrowserApiKey">Browser API Key (browser, шифрується у БД)</label>
               <div class="srv-input-action-row">
                 <input type="password" id="srvTraceBoxBrowserApiKey" autocomplete="new-password" placeholder="tbx_... (ключ типу browser для Web/PWA/APK)">
-                <button type="button" class="btn-toolbar btn-toolbar-danger" onclick="clearServerSecretKey('tracebox_browser_api_key', 'TraceBox Browser API Key')" title="Очистити ключ із БД" aria-label="Очистити ключ із БД">
+                <button type="button" class="btn-toolbar btn-toolbar-danger" data-csp-click="clearServerSecretKey" data-csp-arg="tracebox_browser_api_key" data-csp-arg2="TraceBox Browser API Key" title="Очистити ключ із БД" aria-label="Очистити ключ із БД">
                   <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                 </button>
               </div>
             </div>
             <div id="srvTestRes-tracebox" style="display: none; margin-bottom: 0.6rem; font-size: 0.82rem;"></div>
             <div class="settings-card-actions" style="margin-top: 0.5rem;">
-              <button type="button" class="btn-primary" style="width: auto;" onclick="saveAdminServerConfig(this)">
+              <button type="button" class="btn-primary" style="width: auto;" data-csp-click="saveAdminServerConfig">
                 Зберегти параметри TraceBox
               </button>
             </div>
@@ -1210,7 +1210,7 @@
               <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0; max-width: 650px;">
                 Секрети завантаження (<code>app_secret_key</code>, рядок підключення до БД) зберігаються в ізольованому файлі <code>data/instance.config.json</code> (Zero-.env) або у змінних оточення.
               </p>
-              <button type="button" id="btnMigrateZeroEnv" class="btn-toolbar" onclick="migrateServerToZeroEnv(this)">
+              <button type="button" id="btnMigrateZeroEnv" class="btn-toolbar" data-csp-click="migrateServerToZeroEnv">
                 Зафіксувати в instance.config.json та БД
               </button>
             </div>
@@ -1235,10 +1235,10 @@
             </div>
 
             <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.85rem;">
-              <button type="button" class="btn-toolbar" onclick="loadSystemUpdateStatus(true, this)">
+              <button type="button" class="btn-toolbar" data-csp-click="loadSystemUpdateStatus" data-csp-arg="true">
                 Перевірити оновлення на OTA
               </button>
-              <button type="button" id="btnApplyOtaUpdate" class="btn-primary" style="width: auto; margin-top: 0; min-height: 36px; height: 36px; display: none;" onclick="applySystemUpdateFromOta(this)">
+              <button type="button" id="btnApplyOtaUpdate" class="btn-primary" style="width: auto; margin-top: 0; min-height: 36px; height: 36px; display: none;" data-csp-click="applySystemUpdateFromOta">
                 Завантажити та встановити з OTA
               </button>
             </div>
@@ -1250,10 +1250,10 @@
               <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-top: 0.45rem;">
                 <label class="btn-toolbar" style="cursor: pointer; margin-bottom: 0;">
                   <span>Обрати ZIP-файл</span>
-                  <input type="file" id="srvUpdateZipFile" accept=".zip,application/zip" style="display: none;" onchange="handleSystemUpdateZipSelect(this)">
+                  <input type="file" id="srvUpdateZipFile" accept=".zip,application/zip" style="display: none;" data-csp-change="handleSystemUpdateZipSelect">
                 </label>
                 <span id="srvUpdateZipFileName" style="font-size: 0.82rem; color: var(--text-muted); padding: 0.38rem 0.75rem; border-radius: 8px; border: 1px dashed var(--border-color); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Файл не обрано</span>
-                <button type="button" id="btnInstallUpdateZip" class="btn-primary" style="width: auto; margin-top: 0; min-height: 36px; height: 36px;" onclick="applySystemUpdateFromZip(this)">
+                <button type="button" id="btnInstallUpdateZip" class="btn-primary" style="width: auto; margin-top: 0; min-height: 36px; height: 36px;" data-csp-click="applySystemUpdateFromZip">
                   Встановити з ZIP-файлу
                 </button>
               </div>

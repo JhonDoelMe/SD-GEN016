@@ -2,7 +2,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Створити новий склад ПММ</h3>
-        <button class="close-btn" onclick="closeModal('modalNewStock')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalNewStock">&times;</button>
       </div>
       <form id="newStockForm">
         <div class="form-group">
@@ -27,7 +27,7 @@
           <input type="number" step="0.1" id="newStockInitialBalance" value="0.0" min="0">
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalNewStock')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalNewStock">Скасувати</button>
           <button type="submit" class="btn-primary">Створити склад</button>
         </div>
       </form>
@@ -38,7 +38,7 @@
     <div class="modal-content" style="max-width: 480px;">
       <div class="modal-header">
         <h3>Редагувати склад ПММ</h3>
-        <button class="close-btn" onclick="closeModal('modalEditStock')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalEditStock">&times;</button>
       </div>
       <form id="editStockForm">
         <input type="hidden" id="editStockId">
@@ -56,7 +56,7 @@
           </select>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalEditStock')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalEditStock">Скасувати</button>
           <button type="submit" class="btn-primary">Зберегти зміни</button>
         </div>
       </form>
@@ -67,18 +67,18 @@
     <div class="modal-content modal-compact">
       <div class="modal-header">
         <h3 id="canPoolModalTitle">🛢️ Налаштувати пул каністр об'єкта</h3>
-        <button class="close-btn" onclick="closeModal('modalCanisterPool')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalCanisterPool">&times;</button>
       </div>
       <form id="canisterPoolForm">
         <input type="hidden" id="canPoolId">
         <div class="form-row-2">
           <div class="form-group">
             <label>Об'єкт</label>
-            <select id="canPoolFacility" required onchange="onCanisterPoolFacilityChange()"></select>
+            <select id="canPoolFacility" required data-csp-change="onCanisterPoolFacilityChange"></select>
           </div>
           <div class="form-group">
             <label>Склад ПММ</label>
-            <select id="canPoolStock" required onchange="onCanisterPoolStockChange()"></select>
+            <select id="canPoolStock" required data-csp-change="onCanisterPoolStockChange"></select>
           </div>
         </div>
         <div class="form-row-2">
@@ -88,30 +88,30 @@
           </div>
           <div class="form-group">
             <label>Номінал 1 каністри (л)</label>
-            <input type="number" step="0.5" min="1" max="200" id="canPoolVolume" value="20" required oninput="updateCanisterPoolFormPreview()">
+            <input type="number" step="0.5" min="1" max="200" id="canPoolVolume" value="20" required data-csp-input="updateCanisterPoolFormPreview">
           </div>
         </div>
         <div class="form-row-3">
           <div class="form-group">
             <label>Повні (шт)</label>
-            <input type="number" step="1" min="0" id="canPoolFull" value="5" required oninput="updateCanisterPoolFormPreview()">
+            <input type="number" step="1" min="0" id="canPoolFull" value="5" required data-csp-input="updateCanisterPoolFormPreview">
           </div>
           <div class="form-group">
             <label>Порожні (шт)</label>
-            <input type="number" step="1" min="0" id="canPoolEmpty" value="0" required oninput="updateCanisterPoolFormPreview()">
+            <input type="number" step="1" min="0" id="canPoolEmpty" value="0" required data-csp-input="updateCanisterPoolFormPreview">
           </div>
           <div class="form-group">
             <label>На АЗС (шт)</label>
-            <input type="number" step="1" min="0" id="canPoolAway" value="0" required oninput="updateCanisterPoolFormPreview()">
+            <input type="number" step="1" min="0" id="canPoolAway" value="0" required data-csp-input="updateCanisterPoolFormPreview">
           </div>
         </div>
         <div class="form-group">
           <label>Резервна ємність (л)</label>
-          <input type="number" step="0.1" min="0" id="canPoolReserve" value="0.0" required oninput="updateCanisterPoolFormPreview()">
+          <input type="number" step="0.1" min="0" id="canPoolReserve" value="0.0" required data-csp-input="updateCanisterPoolFormPreview">
         </div>
         <div id="canPoolLiveHint" style="margin-bottom: 0.75rem; padding: 0.5rem 0.7rem; border-radius: 0.5rem; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); font-size: 0.8rem; color: var(--text-primary); line-height: 1.4;"></div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalCanisterPool')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalCanisterPool">Скасувати</button>
           <button type="submit" class="btn-primary">Зберегти пул</button>
         </div>
       </form>
@@ -124,9 +124,9 @@
         <h3 style="display: flex; align-items: center; gap: 0.5rem; color: #fbbf24;">
           <span>⚙️</span> <span>Скидання лічильника ТО</span>
         </h3>
-        <button class="close-btn" onclick="closeModal('modalAdminResetMaint')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalAdminResetMaint">&times;</button>
       </div>
-      <form id="adminResetMaintForm" onsubmit="submitAdminResetMaint(event)">
+      <form id="adminResetMaintForm" data-csp-submit="submitAdminResetMaint">
         <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 0.5rem; padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; line-height: 1.45;">
           ℹ️ <b>Для Адміністратора:</b> Фіксує виконання планового регламентного ТО (наприклад, сервісною службою), оновлює останню позначку та переносить наступне планове ТО на новий регламентний інтервал (+300 год).
         </div>
@@ -178,16 +178,16 @@
     </div>
   </div>
 
-  <div id="modalExportAudit" class="modal-overlay" onclick="if (event.target === this) closeModal('modalExportAudit')">
+  <div id="modalExportAudit" class="modal-overlay" data-csp-click-self="closeModal" data-csp-arg="modalExportAudit">
     <div class="modal-content" style="max-width: 480px;">
       <div class="modal-header">
         <h3>📊 Експорт аудиту в Excel</h3>
-        <button class="close-btn" onclick="closeModal('modalExportAudit')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalExportAudit">&times;</button>
       </div>
       <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
         🔒 Вивантаження офіційної книги Excel (.xlsx) за стандартом ДСТУ 4163:2020. Містить 2 аркуші: <b>«Журнал дій аудиту»</b> та <b>«Системні коригування»</b>.
       </p>
-      <form id="formExportAudit" onsubmit="handleExportAuditExcel(event)">
+      <form id="formExportAudit" data-csp-submit="handleExportAuditExcel">
         <div class="form-group" style="margin-bottom: 0.85rem;">
           <label for="auditExportStartDate" style="display: block; font-size: 0.9rem; margin-bottom: 0.35rem; color: var(--text-main);">Дата початку періоду (00:00):</label>
           <input type="date" id="auditExportStartDate" class="form-control" style="width: 100%;" />
@@ -197,13 +197,13 @@
           <input type="date" id="auditExportEndDate" class="form-control" style="width: 100%;" />
         </div>
         <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem; margin-bottom: 1.25rem;">
-          <button type="button" class="btn-action" style="flex: 1; padding: 0.4rem 0.5rem; font-size: 0.8rem; min-height: auto;" onclick="setAuditExportPeriod('today')">Сьогодні</button>
-          <button type="button" class="btn-action" style="flex: 1; padding: 0.4rem 0.5rem; font-size: 0.8rem; min-height: auto;" onclick="setAuditExportPeriod('week')">7 днів</button>
-          <button type="button" class="btn-action" style="flex: 1; padding: 0.4rem 0.5rem; font-size: 0.8rem; min-height: auto;" onclick="setAuditExportPeriod('month')">30 днів</button>
-          <button type="button" class="btn-action" style="flex: 1; padding: 0.4rem 0.5rem; font-size: 0.8rem; min-height: auto;" onclick="setAuditExportPeriod('all')">Весь час</button>
+          <button type="button" class="btn-action" style="flex: 1; padding: 0.4rem 0.5rem; font-size: 0.8rem; min-height: auto;" data-csp-click="setAuditExportPeriod" data-csp-arg="today">Сьогодні</button>
+          <button type="button" class="btn-action" style="flex: 1; padding: 0.4rem 0.5rem; font-size: 0.8rem; min-height: auto;" data-csp-click="setAuditExportPeriod" data-csp-arg="week">7 днів</button>
+          <button type="button" class="btn-action" style="flex: 1; padding: 0.4rem 0.5rem; font-size: 0.8rem; min-height: auto;" data-csp-click="setAuditExportPeriod" data-csp-arg="month">30 днів</button>
+          <button type="button" class="btn-action" style="flex: 1; padding: 0.4rem 0.5rem; font-size: 0.8rem; min-height: auto;" data-csp-click="setAuditExportPeriod" data-csp-arg="all">Весь час</button>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalExportAudit')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalExportAudit">Скасувати</button>
           <button type="submit" id="btnSubmitAuditExport" class="btn-primary">📥 Завантажити .xlsx</button>
         </div>
       </form>
@@ -214,7 +214,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Системне коригування (Головний адміністратор)</h3>
-        <button class="close-btn" onclick="closeModal('modalAdjustment')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalAdjustment">&times;</button>
       </div>
       <form id="adjustmentForm">
         <p style="color: #fbbf24; font-size: 0.85rem; margin-bottom: 1rem;">
@@ -222,13 +222,13 @@
         </p>
         <div class="form-group">
           <label>Об'єкт</label>
-          <select id="adjFacility" onchange="onAdjFacilityOrEntityChange()">
+          <select id="adjFacility" data-csp-change="onAdjFacilityOrEntityChange">
             <option value="1">Основний об'єкт</option>
           </select>
         </div>
         <div class="form-group">
           <label>Категорія сутності</label>
-          <select id="adjEntity" onchange="onAdjFacilityOrEntityChange()">
+          <select id="adjEntity" data-csp-change="onAdjFacilityOrEntityChange">
             <option value="FuelStock" selected>Склад ПММ</option>
             <option value="CanisterPool">Пул каністр</option>
             <option value="Generator">Генератор</option>
@@ -238,13 +238,13 @@
         </div>
         <div class="form-group">
           <label id="adjTargetLabel">Цільовий елемент</label>
-          <select id="adjTargetItem" onchange="onAdjTargetItemChange()">
+          <select id="adjTargetItem" data-csp-change="onAdjTargetItemChange">
             <option value="1">Основний склад палива</option>
           </select>
         </div>
         <div class="form-group">
           <label>Поле для коригування</label>
-          <select id="adjField" onchange="onAdjFieldChange()">
+          <select id="adjField" data-csp-change="onAdjFieldChange">
             <option value="current_balance_l">Залишок на складі (л)</option>
             <option value="name">Назва складу</option>
           </select>
@@ -261,7 +261,7 @@
           <textarea id="adjReason" required rows="2" placeholder="напр. Акт інвентаризації / звірки №42"></textarea>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalAdjustment')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalAdjustment">Скасувати</button>
           <button type="submit" class="btn-primary" style="background: var(--accent-purple);">Застосувати та зареєструвати в аудиті</button>
         </div>
       </form>
@@ -274,7 +274,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Створення нового користувача</h3>
-        <button class="close-btn" onclick="closeModal('modalUserCreate')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalUserCreate">&times;</button>
       </div>
       <form id="userCreateForm">
         <div class="form-group">
@@ -308,7 +308,7 @@
           </select>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalUserCreate')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalUserCreate">Скасувати</button>
           <button type="submit" class="btn-primary">Створити акаунт</button>
         </div>
       </form>
@@ -316,21 +316,21 @@
   </div>
 
   <!-- Modal: Per-User Activity Analytics (SuperAdmin: all, Admin: own facility only) -->
-  <div id="modalUserAnalytics" class="modal-overlay" onclick="if (event.target === this) closeModal('modalUserAnalytics')">
+  <div id="modalUserAnalytics" class="modal-overlay" data-csp-click-self="closeModal" data-csp-arg="modalUserAnalytics">
     <div class="modal-content" style="max-width: 740px;">
       <div class="modal-header">
         <h3 id="userAnalyticsTitle" style="margin: 0;">📊 Аналітика користувача</h3>
-        <button type="button" class="close-btn" onclick="closeModal('modalUserAnalytics')">&times;</button>
+        <button type="button" class="close-btn" data-csp-click="closeModal" data-csp-arg="modalUserAnalytics">&times;</button>
       </div>
 
       <div id="userAnalyticsHeader" style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.75rem 0.9rem; border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-subtle); margin-bottom: 0.8rem;"></div>
 
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
         <div id="userAnalyticsPeriodBar" style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
-          <button type="button" class="btn-action ua-period-btn" data-days="7" style="padding: 0.3rem 0.65rem; min-height: auto; font-size: 0.78rem;" onclick="setUserAnalyticsPeriod(7)">7 днів</button>
-          <button type="button" class="btn-action ua-period-btn" data-days="30" style="padding: 0.3rem 0.65rem; min-height: auto; font-size: 0.78rem;" onclick="setUserAnalyticsPeriod(30)">30 днів</button>
-          <button type="button" class="btn-action ua-period-btn" data-days="90" style="padding: 0.3rem 0.65rem; min-height: auto; font-size: 0.78rem;" onclick="setUserAnalyticsPeriod(90)">90 днів</button>
-          <button type="button" class="btn-action ua-period-btn" data-days="0" style="padding: 0.3rem 0.65rem; min-height: auto; font-size: 0.78rem;" onclick="setUserAnalyticsPeriod(0)">Весь час</button>
+          <button type="button" class="btn-action ua-period-btn" data-days="7" style="padding: 0.3rem 0.65rem; min-height: auto; font-size: 0.78rem;" data-csp-click="setUserAnalyticsPeriod" data-csp-arg="7">7 днів</button>
+          <button type="button" class="btn-action ua-period-btn" data-days="30" style="padding: 0.3rem 0.65rem; min-height: auto; font-size: 0.78rem;" data-csp-click="setUserAnalyticsPeriod" data-csp-arg="30">30 днів</button>
+          <button type="button" class="btn-action ua-period-btn" data-days="90" style="padding: 0.3rem 0.65rem; min-height: auto; font-size: 0.78rem;" data-csp-click="setUserAnalyticsPeriod" data-csp-arg="90">90 днів</button>
+          <button type="button" class="btn-action ua-period-btn" data-days="0" style="padding: 0.3rem 0.65rem; min-height: auto; font-size: 0.78rem;" data-csp-click="setUserAnalyticsPeriod" data-csp-arg="0">Весь час</button>
         </div>
         <span id="userAnalyticsLastSeen" style="font-size: 0.76rem; color: var(--text-muted);"></span>
       </div>
@@ -349,30 +349,30 @@
       </div>
 
       <div id="userAnalyticsCatBar" style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.6rem;">
-        <button type="button" class="btn-action ua-cat-btn" data-cat="all" style="padding: 0.28rem 0.6rem; min-height: auto; font-size: 0.76rem;" onclick="setUserAnalyticsCategory('all')">Усі</button>
-        <button type="button" class="btn-action ua-cat-btn" data-cat="auth" style="padding: 0.28rem 0.6rem; min-height: auto; font-size: 0.76rem;" onclick="setUserAnalyticsCategory('auth')">🔐 Вхід / Вихід</button>
-        <button type="button" class="btn-action ua-cat-btn" data-cat="generator" style="padding: 0.28rem 0.6rem; min-height: auto; font-size: 0.76rem;" onclick="setUserAnalyticsCategory('generator')">⚡ Генератор</button>
-        <button type="button" class="btn-action ua-cat-btn" data-cat="fuel" style="padding: 0.28rem 0.6rem; min-height: auto; font-size: 0.76rem;" onclick="setUserAnalyticsCategory('fuel')">⛽ Паливо</button>
-        <button type="button" class="btn-action ua-cat-btn" data-cat="maintenance" style="padding: 0.28rem 0.6rem; min-height: auto; font-size: 0.76rem;" onclick="setUserAnalyticsCategory('maintenance')">🔧 ТО / Аварії</button>
-        <button type="button" class="btn-action ua-cat-btn" data-cat="other" style="padding: 0.28rem 0.6rem; min-height: auto; font-size: 0.76rem;" onclick="setUserAnalyticsCategory('other')">⚙️ Інше</button>
+        <button type="button" class="btn-action ua-cat-btn" data-cat="all" style="padding: 0.28rem 0.6rem; min-height: auto; font-size: 0.76rem;" data-csp-click="setUserAnalyticsCategory" data-csp-arg="all">Усі</button>
+        <button type="button" class="btn-action ua-cat-btn" data-cat="auth" style="padding: 0.28rem 0.6rem; min-height: auto; font-size: 0.76rem;" data-csp-click="setUserAnalyticsCategory" data-csp-arg="auth">🔐 Вхід / Вихід</button>
+        <button type="button" class="btn-action ua-cat-btn" data-cat="generator" style="padding: 0.28rem 0.6rem; min-height: auto; font-size: 0.76rem;" data-csp-click="setUserAnalyticsCategory" data-csp-arg="generator">⚡ Генератор</button>
+        <button type="button" class="btn-action ua-cat-btn" data-cat="fuel" style="padding: 0.28rem 0.6rem; min-height: auto; font-size: 0.76rem;" data-csp-click="setUserAnalyticsCategory" data-csp-arg="fuel">⛽ Паливо</button>
+        <button type="button" class="btn-action ua-cat-btn" data-cat="maintenance" style="padding: 0.28rem 0.6rem; min-height: auto; font-size: 0.76rem;" data-csp-click="setUserAnalyticsCategory" data-csp-arg="maintenance">🔧 ТО / Аварії</button>
+        <button type="button" class="btn-action ua-cat-btn" data-cat="other" style="padding: 0.28rem 0.6rem; min-height: auto; font-size: 0.76rem;" data-csp-click="setUserAnalyticsCategory" data-csp-arg="other">⚙️ Інше</button>
       </div>
 
       <div id="userAnalyticsTimeline" style="display: grid; gap: 0.45rem; max-height: 320px; overflow-y: auto; padding-right: 0.2rem;"></div>
 
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.75rem; gap: 0.5rem;">
-        <button type="button" id="btnUserAnalyticsLoadMore" class="btn-action" style="display: none; padding: 0.4rem 0.85rem; min-height: auto; font-size: 0.8rem;" onclick="loadMoreUserAnalytics()">Показати ще</button>
+        <button type="button" id="btnUserAnalyticsLoadMore" class="btn-action" style="display: none; padding: 0.4rem 0.85rem; min-height: auto; font-size: 0.8rem;" data-csp-click="loadMoreUserAnalytics">Показати ще</button>
         <span id="userAnalyticsCountInfo" style="font-size: 0.76rem; color: var(--text-muted);"></span>
-        <button type="button" class="btn-secondary" style="margin-left: auto;" onclick="closeModal('modalUserAnalytics')">Закрити</button>
+        <button type="button" class="btn-secondary" style="margin-left: auto;" data-csp-click="closeModal" data-csp-arg="modalUserAnalytics">Закрити</button>
       </div>
     </div>
   </div>
 
   <!-- Modal: Link External (Telegram/Google) User to Existing Account OR Assign Facility & Role -->
-  <div id="modalLinkExternalUser" class="modal-overlay" onclick="if (event.target === this) closeModal('modalLinkExternalUser')">
+  <div id="modalLinkExternalUser" class="modal-overlay" data-csp-click-self="closeModal" data-csp-arg="modalLinkExternalUser">
     <div class="modal-content" style="max-width: 520px;">
       <div class="modal-header">
         <h3 style="margin: 0;">🔗 Керування зовнішнім акаунтом</h3>
-        <button type="button" class="close-btn" onclick="closeModal('modalLinkExternalUser')">&times;</button>
+        <button type="button" class="close-btn" data-csp-click="closeModal" data-csp-arg="modalLinkExternalUser">&times;</button>
       </div>
       <input type="hidden" id="extLinkSourceUserId">
       <div id="extLinkSourceInfo" style="padding: 0.65rem 0.8rem; border-radius: 8px; border: 1px solid rgba(56,189,248,0.35); background: rgba(56,189,248,0.08); font-size: 0.84rem; margin-bottom: 0.9rem;"></div>
@@ -383,7 +383,7 @@
         <div class="form-group" style="margin-bottom: 0.55rem;">
           <select id="extLinkTargetUserSelect"></select>
         </div>
-        <button type="button" id="btnConfirmExtLink" class="btn-primary" style="width: 100%; margin: 0;" onclick="submitLinkExternalToExisting(this)">🔗 Прив'язати до обраного акаунта</button>
+        <button type="button" id="btnConfirmExtLink" class="btn-primary" style="width: 100%; margin: 0;" data-csp-click="submitLinkExternalToExisting">🔗 Прив'язати до обраного акаунта</button>
       </div>
 
       <div style="border: 1px solid var(--border-color); border-radius: 10px; padding: 0.8rem; background: var(--bg-subtle);">
@@ -406,11 +406,11 @@
             </select>
           </div>
         </div>
-        <button type="button" id="btnConfirmExtAssign" class="btn-action" style="width: 100%; justify-content: center; border-color: rgba(34,197,94,0.5); color: #4ade80;" onclick="submitAssignExternalUser(this)">✅ Надати доступ як новому користувачу</button>
+        <button type="button" id="btnConfirmExtAssign" class="btn-action" style="width: 100%; justify-content: center; border-color: rgba(34,197,94,0.5); color: #4ade80;" data-csp-click="submitAssignExternalUser">✅ Надати доступ як новому користувачу</button>
       </div>
 
       <div class="modal-actions" style="margin-top: 0.85rem;">
-        <button type="button" class="btn-secondary" onclick="closeModal('modalLinkExternalUser')">Закрити</button>
+        <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalLinkExternalUser">Закрити</button>
       </div>
     </div>
   </div>
@@ -419,7 +419,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>✏️ Редагування користувача</h3>
-        <button class="close-btn" onclick="closeModal('modalUserEdit')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalUserEdit">&times;</button>
       </div>
       <form id="userEditForm">
         <input type="hidden" id="editUserId">
@@ -433,9 +433,9 @@
             <div class="profile-avatar-btns">
               <label class="btn-action btn-compact-row" style="cursor: pointer; margin: 0;">
                 <span>📷 Змінити фото</span>
-                <input type="file" id="editUserAvatarInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display: none;" onchange="uploadManagedUserAvatar(this)">
+                <input type="file" id="editUserAvatarInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display: none;" data-csp-change="uploadManagedUserAvatar">
               </label>
-              <button type="button" id="btnDeleteManagedAvatar" class="btn-action btn-compact-row" style="border-color: rgba(239,68,68,0.45); color: #f87171; display: none;" onclick="deleteManagedUserAvatar()">
+              <button type="button" id="btnDeleteManagedAvatar" class="btn-action btn-compact-row" style="border-color: rgba(239,68,68,0.45); color: #f87171; display: none;" data-csp-click="deleteManagedUserAvatar">
                 🗑️ Видалити
               </button>
             </div>
@@ -478,7 +478,7 @@
           <input type="password" id="editUserPassword" minlength="8" maxlength="128" placeholder="•••••••• (без змін)">
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalUserEdit')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalUserEdit">Скасувати</button>
           <button type="submit" class="btn-primary">Зберегти зміни</button>
         </div>
       </form>
@@ -488,7 +488,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>🔑 Встановлення нового пароля</h3>
-        <button class="close-btn" onclick="closeModal('modalUserResetPassword')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalUserResetPassword">&times;</button>
       </div>
       <form id="userResetPasswordForm">
         <input type="hidden" id="resetUserId">
@@ -504,7 +504,7 @@
           <input type="password" id="resetConfirmPassword" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Повторіть новий пароль">
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalUserResetPassword')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalUserResetPassword">Скасувати</button>
           <button type="submit" class="btn-primary">Оновити пароль</button>
         </div>
       </form>
@@ -515,7 +515,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>🗑️ Видалення користувача</h3>
-        <button class="close-btn" onclick="closeModal('modalUserDelete')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalUserDelete">&times;</button>
       </div>
       <div style="margin-bottom: 1.25rem; line-height: 1.5;">
         Ви дійсно бажаєте видалити користувача <b id="deleteUserDisplayLogin" style="color: #ef4444;"></b> (<span id="deleteUserDisplayName"></span>)?
@@ -525,7 +525,7 @@
       </div>
       <input type="hidden" id="deleteUserId">
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" onclick="closeModal('modalUserDelete')">Скасувати</button>
+        <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalUserDelete">Скасувати</button>
         <button type="button" id="confirmDeleteUserBtn" class="btn-danger">Видалити користувача</button>
       </div>
     </div>
@@ -535,7 +535,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Створення нового об'єкта (локації)</h3>
-        <button class="close-btn" onclick="closeModal('modalCreateFacility')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalCreateFacility">&times;</button>
       </div>
       <form id="facilityCreateForm">
         <div class="form-group">
@@ -567,14 +567,14 @@
               <span>⚡ Графік відключень YASNO</span>
             </label>
             <label class="switch-label" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; cursor: pointer;">
-              <input type="checkbox" id="newFacilityYasnoEnabled" onchange="onFacilityYasnoToggle('newFacility', this.checked)" style="cursor: pointer;">
+              <input type="checkbox" id="newFacilityYasnoEnabled" data-csp-change="onFacilityYasnoToggle" data-csp-arg="newFacility" style="cursor: pointer;">
               <span>Увімкнути</span>
             </label>
           </div>
           <div id="newFacilityYasnoFields" class="grid-2" style="display: none;">
             <div class="form-group" style="margin-bottom: 0.5rem;">
               <label style="font-size: 0.8rem;">Оператор (ОСР)</label>
-              <select id="newFacilityYasnoDso" class="form-control" style="font-size: 0.82rem;" onchange="loadYasnoOptionsForModal('newFacility', this.value)">
+              <select id="newFacilityYasnoDso" class="form-control" style="font-size: 0.82rem;" data-csp-change="loadYasnoOptionsForModal" data-csp-arg="newFacility">
                 <option value="301" data-region="3" selected>ДТЕК Дніпровські електромережі (ДнЕМ)</option>
                 <option value="303" data-region="3">ЦЕК (Центральна енергетична компанія)</option>
                 <option value="902" data-region="25">ПрАТ «ДТЕК Київські електромережі»</option>
@@ -583,9 +583,9 @@
             <div class="form-group" style="margin-bottom: 0.5rem;">
               <label style="font-size: 0.8rem; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;">
                 <span>Група / Черга</span>
-                <button type="button" class="btn-secondary" style="padding: 0.12rem 0.45rem; font-size: 0.72rem; min-height: auto; width: auto;" title="Оновити актуальні черги з API YASNO" onclick="loadYasnoOptionsForModal('newFacility', document.getElementById('newFacilityYasnoDso')?.value, null, true)">🔄 з YASNO</button>
+                <button type="button" class="btn-secondary" style="padding: 0.12rem 0.45rem; font-size: 0.72rem; min-height: auto; width: auto;" title="Оновити актуальні черги з API YASNO" data-csp-click="loadYasnoOptionsRefresh" data-csp-arg="newFacility" data-csp-arg2="newFacilityYasnoDso">🔄 з YASNO</button>
               </label>
-              <select id="newFacilityYasnoGroup" class="form-control" style="font-size: 0.82rem;" onchange="onFacilityYasnoGroupChange('newFacility')">
+              <select id="newFacilityYasnoGroup" class="form-control" style="font-size: 0.82rem;" data-csp-change="onFacilityYasnoGroupChange" data-csp-arg="newFacility">
                 <option value="__manual__">✏️ Ввести вручну...</option>
               </select>
               <input type="text" id="newFacilityYasnoGroupManual" class="form-control" maxlength="20" placeholder="напр. 14.1 або 3.2" style="display: none; margin-top: 0.4rem; font-size: 0.82rem;">
@@ -594,7 +594,7 @@
           </div>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalCreateFacility')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalCreateFacility">Скасувати</button>
           <button type="submit" class="btn-primary">Зберегти об'єкт</button>
         </div>
       </form>
@@ -605,7 +605,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Додавання нового генератора</h3>
-        <button class="close-btn" onclick="closeModal('modalCreateGenerator')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalCreateGenerator">&times;</button>
       </div>
       <form id="generatorCreateForm">
         <div class="form-grid">
@@ -663,7 +663,7 @@
           </div>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalCreateGenerator')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalCreateGenerator">Скасувати</button>
           <button type="submit" class="btn-primary">Створити генератор</button>
         </div>
       </form>
@@ -674,7 +674,7 @@
     <div class="modal-content" style="max-width: 440px;">
       <div class="modal-header">
         <h3 style="color: #ef4444;">Видалення генератора</h3>
-        <button class="close-btn" onclick="closeModal('modalDeleteGenerator')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalDeleteGenerator">&times;</button>
       </div>
       <div style="padding: 0.5rem 0 1rem;">
         <p id="deleteGenConfirmText" style="font-size: 0.95rem; line-height: 1.5; color: var(--text-color);">
@@ -685,8 +685,8 @@
         </p>
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" onclick="closeModal('modalDeleteGenerator')">Скасувати</button>
-        <button type="button" class="btn-danger" id="confirmDeleteGenBtn" onclick="confirmDeleteCurrentGenerator()">Підтвердити видалення</button>
+        <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalDeleteGenerator">Скасувати</button>
+        <button type="button" class="btn-danger" id="confirmDeleteGenBtn" data-csp-click="confirmDeleteCurrentGenerator">Підтвердити видалення</button>
       </div>
     </div>
   </div>
@@ -697,7 +697,7 @@
         <h3 style="color: #ef4444; display: flex; align-items: center; gap: 0.5rem;">
           <span>🏢</span> <span>Видалення об'єкта</span>
         </h3>
-        <button class="close-btn" onclick="closeModal('modalDeleteFacility')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalDeleteFacility">&times;</button>
       </div>
       <div style="padding: 0.5rem 0 1rem;">
         <p id="deleteFacilityConfirmText" style="font-size: 0.95rem; line-height: 1.5; color: var(--text-color);">
@@ -719,8 +719,8 @@
         </div>
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" onclick="closeModal('modalDeleteFacility')">Скасувати</button>
-        <button type="button" class="btn-danger" id="confirmDeleteFacilityBtn" onclick="confirmDeleteCurrentFacility()">Підтвердити видалення</button>
+        <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalDeleteFacility">Скасувати</button>
+        <button type="button" class="btn-danger" id="confirmDeleteFacilityBtn" data-csp-click="confirmDeleteCurrentFacility">Підтвердити видалення</button>
       </div>
     </div>
   </div>
@@ -729,7 +729,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>⚙️ Налаштування поточного об'єкта</h3>
-        <button class="close-btn" onclick="closeModal('modalQuickEditFacility')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalQuickEditFacility">&times;</button>
       </div>
       <form id="quickEditFacilityForm">
         <input type="hidden" id="quickEditFacilityId">
@@ -762,14 +762,14 @@
               <span>⚡ Графік відключень YASNO</span>
             </label>
             <label class="switch-label" style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; cursor: pointer;">
-              <input type="checkbox" id="quickEditFacilityYasnoEnabled" onchange="onFacilityYasnoToggle('quickEditFacility', this.checked)" style="cursor: pointer;">
+              <input type="checkbox" id="quickEditFacilityYasnoEnabled" data-csp-change="onFacilityYasnoToggle" data-csp-arg="quickEditFacility" style="cursor: pointer;">
               <span>Увімкнути</span>
             </label>
           </div>
           <div id="quickEditFacilityYasnoFields" class="grid-2" style="display: none;">
             <div class="form-group" style="margin-bottom: 0.5rem;">
               <label style="font-size: 0.8rem;">Оператор (ОСР)</label>
-              <select id="quickEditFacilityYasnoDso" class="form-control" style="font-size: 0.82rem;" onchange="loadYasnoOptionsForModal('quickEditFacility', this.value)">
+              <select id="quickEditFacilityYasnoDso" class="form-control" style="font-size: 0.82rem;" data-csp-change="loadYasnoOptionsForModal" data-csp-arg="quickEditFacility">
                 <option value="301" data-region="3" selected>ДТЕК Дніпровські електромережі (ДнЕМ)</option>
                 <option value="303" data-region="3">ЦЕК (Центральна енергетична компанія)</option>
                 <option value="902" data-region="25">ПрАТ «ДТЕК Київські електромережі»</option>
@@ -778,9 +778,9 @@
             <div class="form-group" style="margin-bottom: 0.5rem;">
               <label style="font-size: 0.8rem; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;">
                 <span>Група / Черга</span>
-                <button type="button" class="btn-secondary" style="padding: 0.12rem 0.45rem; font-size: 0.72rem; min-height: auto; width: auto;" title="Оновити актуальні черги з API YASNO" onclick="loadYasnoOptionsForModal('quickEditFacility', document.getElementById('quickEditFacilityYasnoDso')?.value, null, true)">🔄 з YASNO</button>
+                <button type="button" class="btn-secondary" style="padding: 0.12rem 0.45rem; font-size: 0.72rem; min-height: auto; width: auto;" title="Оновити актуальні черги з API YASNO" data-csp-click="loadYasnoOptionsRefresh" data-csp-arg="quickEditFacility" data-csp-arg2="quickEditFacilityYasnoDso">🔄 з YASNO</button>
               </label>
-              <select id="quickEditFacilityYasnoGroup" class="form-control" style="font-size: 0.82rem;" onchange="onFacilityYasnoGroupChange('quickEditFacility')">
+              <select id="quickEditFacilityYasnoGroup" class="form-control" style="font-size: 0.82rem;" data-csp-change="onFacilityYasnoGroupChange" data-csp-arg="quickEditFacility">
                 <option value="__manual__">✏️ Ввести вручну...</option>
               </select>
               <input type="text" id="quickEditFacilityYasnoGroupManual" class="form-control" maxlength="20" placeholder="напр. 14.1 або 3.2" style="display: none; margin-top: 0.4rem; font-size: 0.82rem;">
@@ -789,7 +789,7 @@
           </div>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalQuickEditFacility')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalQuickEditFacility">Скасувати</button>
           <button type="submit" class="btn-primary">Зберегти зміни</button>
         </div>
       </form>
@@ -800,7 +800,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>⚙️ Налаштування генератора</h3>
-        <button class="close-btn" onclick="closeModal('modalQuickEditGenerator')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalQuickEditGenerator">&times;</button>
       </div>
       <form id="quickEditGeneratorForm">
         <input type="hidden" id="quickEditGenId">
@@ -847,7 +847,7 @@
           <input type="number" step="10" min="10" id="quickEditGenMaintInterval" required placeholder="напр. 200 або 300">
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalQuickEditGenerator')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalQuickEditGenerator">Скасувати</button>
           <button type="submit" class="btn-primary">Зберегти налаштування</button>
         </div>
       </form>
@@ -857,7 +857,7 @@
     <div class="modal-content" style="max-width: 560px; border-color: rgba(239, 68, 68, 0.45);">
       <div class="modal-header">
         <h3 style="color: #f87171;">🧹 Очищення даних та Скидання БД</h3>
-        <button class="close-btn" onclick="closeModal('modalSystemReset')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalSystemReset">&times;</button>
       </div>
       <form id="systemResetForm">
         <div style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 0.5rem; padding: 0.85rem; margin-bottom: 1rem; font-size: 0.85rem; color: #fca5a5;">
@@ -866,7 +866,7 @@
 
         <div class="form-group">
           <label>Оберіть режим очищення</label>
-          <select id="resetModeSelect" required onchange="toggleResetFacilitySelect()">
+          <select id="resetModeSelect" required data-csp-change="toggleResetFacilitySelect">
             <option value="facility_clean">🏢 Очистити журнали та звіти обраного об'єкта (лічильники в 0)</option>
             <option value="reports_clean">📊 Очистити ВСІ журнали та звіти по всій системі (зберегти об'єкти і користувачів)</option>
             <option value="settings_reset">⚙️ Скинути системні налаштування до стандартних заводських</option>
@@ -890,7 +890,7 @@
         </div>
 
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalSystemReset')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalSystemReset">Скасувати</button>
           <button type="submit" class="btn-danger">Підтвердити та виконати очищення</button>
         </div>
       </form>
@@ -901,7 +901,7 @@
     <div class="modal-content" style="max-width: 520px;">
       <div class="modal-header">
         <h3>💾 Створення резервної копії (Бекап)</h3>
-        <button class="close-btn" onclick="closeModal('modalCreateBackup')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalCreateBackup">&times;</button>
       </div>
       <form id="createBackupForm">
         <p style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1.2rem; line-height: 1.5;">
@@ -938,7 +938,7 @@
         </div>
 
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalCreateBackup')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalCreateBackup">Скасувати</button>
           <button type="submit" id="btnSubmitCreateBackup" class="btn-primary">
             🚀 Запустити створення
           </button>
@@ -951,7 +951,7 @@
     <div class="modal-content" style="max-width: 540px;">
       <div class="modal-header">
         <h3>⚙️ Налаштування автоматичного резервного копіювання</h3>
-        <button class="close-btn" onclick="closeModal('modalBackupSettings')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalBackupSettings">&times;</button>
       </div>
       <form id="backupSettingsForm">
         <p style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1.2rem; line-height: 1.5;">
@@ -997,7 +997,7 @@
         </div>
 
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalBackupSettings')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalBackupSettings">Скасувати</button>
           <button type="submit" id="btnSubmitSaveBackupSettings" class="btn-primary">
             💾 Зберегти налаштування
           </button>
@@ -1010,7 +1010,7 @@
     <div class="modal-content" style="max-width: 520px;">
       <div class="modal-header">
         <h3 style="color: #fb923c;">🔄 Відновлення системи з бекапу</h3>
-        <button class="close-btn" onclick="closeModal('modalConfirmRestore')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalConfirmRestore">&times;</button>
       </div>
       <form id="confirmRestoreForm">
         <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 0.5rem; padding: 0.85rem; margin-bottom: 1rem;">
@@ -1047,7 +1047,7 @@
         <input type="hidden" id="restoreFilenameHidden">
 
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalConfirmRestore')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalConfirmRestore">Скасувати</button>
           <button type="submit" id="btnSubmitRestore" class="btn-primary" style="background: linear-gradient(135deg, #ea580c, #c2410c); border-color: #f97316;">
             🔄 Підтвердити та відновити
           </button>
@@ -1060,7 +1060,7 @@
     <div class="modal-content" style="max-width: 520px;">
       <div class="modal-header">
         <h3 style="color: #34d399;">📤 Завантаження архіву та відновлення</h3>
-        <button class="close-btn" onclick="closeModal('modalUploadRestore')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalUploadRestore">&times;</button>
       </div>
       <form id="uploadRestoreForm">
         <p style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1.2rem; line-height: 1.5;">
@@ -1096,7 +1096,7 @@
         </div>
 
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalUploadRestore')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalUploadRestore">Скасувати</button>
           <button type="submit" id="btnSubmitUploadRestore" class="btn-primary" style="background: linear-gradient(135deg, #059669, #047857); border-color: #10b981;">
             🚀 Завантажити та відновити
           </button>
@@ -1109,7 +1109,7 @@
     <div class="modal-content" style="max-width: 440px;">
       <div class="modal-header">
         <h3 style="color: #ef4444;">🗑️ Видалення бекапу</h3>
-        <button class="close-btn" onclick="closeModal('modalDeleteBackup')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalDeleteBackup">&times;</button>
       </div>
       <div style="padding: 0.5rem 0 1rem;">
         <p style="font-size: 0.95rem; line-height: 1.5; color: var(--text-color);">
@@ -1122,8 +1122,8 @@
       </div>
       <input type="hidden" id="deleteBackupFilenameHidden">
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" onclick="closeModal('modalDeleteBackup')">Скасувати</button>
-        <button type="button" class="btn-danger" id="confirmDeleteBackupBtn" onclick="confirmDeleteCurrentBackup()">Підтвердити видалення</button>
+        <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalDeleteBackup">Скасувати</button>
+        <button type="button" class="btn-danger" id="confirmDeleteBackupBtn" data-csp-click="confirmDeleteCurrentBackup">Підтвердити видалення</button>
       </div>
     </div>
   </div>
@@ -1134,7 +1134,7 @@
         <h3 style="display: flex; align-items: center; gap: 0.5rem;">
           <span>🧪</span> <span>Тестування поштового шлюзу (Email / SMTP)</span>
         </h3>
-        <button class="close-btn" onclick="closeModal('modalSmtpTest')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalSmtpTest">&times;</button>
       </div>
 
       <div style="padding-top: 0.25rem;">
@@ -1143,13 +1143,13 @@
           Оберіть канал для перевірки:
         </label>
         <div class="test-provider-tabs">
-          <button type="button" class="test-provider-btn active" id="tabBtnSmtpPrimary" onclick="switchSmtpTestTab('primary')">
+          <button type="button" class="test-provider-btn active" id="tabBtnSmtpPrimary" data-csp-click="switchSmtpTestTab" data-csp-arg="primary">
             🌐 1. Primary (Gmail)
           </button>
-          <button type="button" class="test-provider-btn" id="tabBtnSmtpFallback" onclick="switchSmtpTestTab('fallback')">
+          <button type="button" class="test-provider-btn" id="tabBtnSmtpFallback" data-csp-click="switchSmtpTestTab" data-csp-arg="fallback">
             🛡️ 2. Fallback (Ukr.net)
           </button>
-          <button type="button" class="test-provider-btn" id="tabBtnSmtpFailover" onclick="switchSmtpTestTab('failover')">
+          <button type="button" class="test-provider-btn" id="tabBtnSmtpFailover" data-csp-click="switchSmtpTestTab" data-csp-arg="failover">
             🔄 3. Failover (Авто)
           </button>
         </div>
@@ -1189,8 +1189,8 @@
         <div id="smtpTestResultCard" style="display: none;"></div>
 
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalSmtpTest')">Закрити</button>
-          <button type="button" id="btnRunSmtpTest" class="btn-primary" onclick="executeSmtpModalTest()">
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalSmtpTest">Закрити</button>
+          <button type="button" id="btnRunSmtpTest" class="btn-primary" data-csp-click="executeSmtpModalTest">
             🚀 Надіслати тестовий лист
           </button>
         </div>
@@ -1204,7 +1204,7 @@
         <h3 style="display: flex; align-items: center; gap: 0.5rem;">
           <span>📊</span> <span>Щотижневий звіт</span>
         </h3>
-        <button class="close-btn" onclick="closeModal('modalSendWeeklyReport')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalSendWeeklyReport">&times;</button>
       </div>
 
       <div style="padding-top: 0.25rem;">
@@ -1215,7 +1215,7 @@
         <div class="grid-2">
           <div class="form-group" style="margin-bottom: 0;">
             <label style="font-weight: 600; font-size: 0.88rem;">🏢 Об'єкт звіту:</label>
-            <select id="weeklyReportFacilitySelect" class="form-input" onchange="onWeeklyReportModalFacilityChange()"></select>
+            <select id="weeklyReportFacilitySelect" class="form-input" data-csp-change="onWeeklyReportModalFacilityChange"></select>
           </div>
           <div class="form-group" style="margin-bottom: 0;">
             <label style="font-weight: 600; font-size: 0.88rem;">⚡ Генератор звіту:</label>
@@ -1236,8 +1236,8 @@
         <div id="weeklyReportResultBox" style="display: none;"></div>
 
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalSendWeeklyReport')">Закрити</button>
-          <button type="button" id="btnSubmitWeeklyReport" class="btn-primary" style="background: #a855f7; border-color: #a855f7;" onclick="executeSendWeeklyReport()">
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalSendWeeklyReport">Закрити</button>
+          <button type="button" id="btnSubmitWeeklyReport" class="btn-primary" style="background: #a855f7; border-color: #a855f7;" data-csp-click="executeSendWeeklyReport">
             ✉️ Надіслати звіт зараз
           </button>
         </div>
@@ -1249,7 +1249,7 @@
     <div class="modal-content modal-compact">
       <div class="modal-header">
         <h3>✖️ Аварійне скасування вимірювання</h3>
-        <button type="button" class="close-btn" onclick="closeModal('modalMeasurementCancel')">&times;</button>
+        <button type="button" class="close-btn" data-csp-click="closeModal" data-csp-arg="modalMeasurementCancel">&times;</button>
       </div>
       <p style="font-size:0.86rem; color:var(--text-muted); margin-bottom:0.85rem;">
         Запис контрольного вимірювання буде позначено як скасований, номінальна норма витрат та залишки на складі/в баку залишаться без змін, а блокування операцій об'єкта буде знято. Дія фіксується у журналі аудиту.
@@ -1261,7 +1261,7 @@
           <textarea id="cancelMeasurementReason" rows="3" minlength="5" required placeholder="Наприклад: хибний старт, заміна датчика рівня, перебої електропостачання..."></textarea>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalMeasurementCancel')">Назад</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalMeasurementCancel">Назад</button>
           <button type="submit" class="btn-danger">Підтвердити скасування</button>
         </div>
       </form>

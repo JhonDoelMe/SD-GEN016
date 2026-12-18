@@ -2,8 +2,9 @@
   'use strict';
 
   /**
-   * Explicit allowlist dispatcher for declarative data-csp-click, data-csp-click-self,
-   * and data-csp-change actions. Eliminates inline on*="..." attributes without eval/Function.
+   * Explicit allowlist dispatcher for declarative data-csp-* actions:
+   * click, click-self, change, input, submit.
+   * Eliminates inline on*="..." attributes without eval/Function.
    */
   const CLICK_ACTIONS = {
     // Phase 2 (index.html)
@@ -108,12 +109,112 @@
     unlinkMyGoogle: () => window.unlinkMyGoogle?.(),
     unlinkMyTelegram: () => window.unlinkMyTelegram?.(),
     unsubscribeDevicePush: () => window.unsubscribeDevicePush?.(),
+
+    // Phase 4 (modals-ops.html, admin.html, modals-admin.html)
+    applySystemUpdateFromOta: (el) => window.applySystemUpdateFromOta?.(el),
+    applySystemUpdateFromZip: (el) => window.applySystemUpdateFromZip?.(el),
+    clearNotificationLogs: () => window.clearNotificationLogs?.(),
+    clearReceiptPhotoSelection: () => window.clearReceiptPhotoSelection?.(),
+    clearServerSecretKey: (el) => window.clearServerSecretKey?.(el.dataset.cspArg, el.dataset.cspArg2),
+    closeReceiptPhotoViewer: () => window.closeReceiptPhotoViewer?.(),
+    confirmDeleteCurrentBackup: () => window.confirmDeleteCurrentBackup?.(),
+    confirmDeleteCurrentFacility: () => window.confirmDeleteCurrentFacility?.(),
+    confirmDeleteCurrentGenerator: () => window.confirmDeleteCurrentGenerator?.(),
+    deleteCurrentReceiptPhoto: () => window.deleteCurrentReceiptPhoto?.(),
+    deleteManagedUserAvatar: () => window.deleteManagedUserAvatar?.(),
+    executeSendWeeklyReport: () => window.executeSendWeeklyReport?.(),
+    executeSmtpModalTest: () => window.executeSmtpModalTest?.(),
+    fillTransferTankMax: () => window.fillTransferTankMax?.(),
+    loadAdminServerConfig: () => window.loadAdminServerConfig?.(),
+    loadBackupsList: (el) => window.loadBackupsList?.(el.dataset.cspArg === 'true'),
+    loadMoreUserAnalytics: () => window.loadMoreUserAnalytics?.(),
+    loadNotificationLogs: () => window.loadNotificationLogs?.(),
+    loadSystemUpdateStatus: (el) => window.loadSystemUpdateStatus?.(el.dataset.cspArg === 'true', el),
+    loadYasnoOptionsRefresh: (el) => {
+      const prefix = el.dataset.cspArg;
+      const dsoEl = document.getElementById(el.dataset.cspArg2);
+      window.loadYasnoOptionsForModal?.(prefix, dsoEl?.value, null, true);
+    },
+    migrateServerToZeroEnv: (el) => window.migrateServerToZeroEnv?.(el),
+    copyGoogleRedirectUri: () => {
+      const val = document.getElementById('srvGoogleRedirectUri')?.value || '';
+      navigator.clipboard?.writeText(val).then(() => window.showToast?.('Redirect URI скопійовано!', 'success'));
+    },
+    openBackupSettingsModal: () => window.openBackupSettingsModal?.(),
+    openCreateBackupModal: () => window.openCreateBackupModal?.(),
+    openCreateCanisterPoolModal: () => window.openCreateCanisterPoolModal?.(),
+    openCreateFacilityModal: () => window.openCreateFacilityModal?.(),
+    openCreateGeneratorModal: () => window.openCreateGeneratorModal?.(),
+    openSendWeeklyReportModal: () => window.openSendWeeklyReportModal?.(),
+    openSmtpTestModal: (el) => window.openSmtpTestModal?.(el.dataset.cspArg),
+    openSystemResetModal: () => window.openSystemResetModal?.(),
+    openUploadRestoreModal: () => window.openUploadRestoreModal?.(),
+    refreshFuelPricesFromInternet: () => window.refreshFuelPricesFromInternet?.(),
+    replaceCurrentReceiptPhoto: (el) => window.replaceCurrentReceiptPhoto?.(el.dataset.cspArg === 'true'),
+    resetReceiptAutoCrop: () => window.resetReceiptAutoCrop?.(),
+    rotateReceiptPhotoPreview: () => window.rotateReceiptPhotoPreview?.(),
+    saveAdminServerConfig: (el) => window.saveAdminServerConfig?.(el),
+    saveDefaultChainSettings: () => window.saveDefaultChainSettings?.(),
+    saveSystemSection: (el) => window.saveSystemSection?.(el.dataset.cspArg, el),
+    setAuditExportPeriod: (el) => window.setAuditExportPeriod?.(el.dataset.cspArg),
+    setReceiptScanMode: (el) => window.setReceiptScanMode?.(el.dataset.cspArg),
+    setUserAnalyticsCategory: (el) => window.setUserAnalyticsCategory?.(el.dataset.cspArg),
+    setUserAnalyticsPeriod: (el) => window.setUserAnalyticsPeriod?.(Number(el.dataset.cspArg)),
+    submitAssignExternalUser: (el) => window.submitAssignExternalUser?.(el),
+    submitLinkExternalToExisting: (el) => window.submitLinkExternalToExisting?.(el),
+    switchAdminSubtab: (el) => window.switchAdminSubtab?.(el.dataset.cspArg),
+    switchSettingsFuelProvider: (el) => window.switchSettingsFuelProvider?.(el.dataset.cspArg),
+    switchSmtpTestTab: (el) => window.switchSmtpTestTab?.(el.dataset.cspArg),
+    testSelectedWeatherProvider: (el) => window.testSelectedWeatherProvider?.(el),
+    testServerIntegration: (el) => window.testServerIntegration?.(el.dataset.cspArg, el),
+    toggleReceiptCropPanel: () => window.toggleReceiptCropPanel?.(),
   };
 
   const CHANGE_ACTIONS = {
+    // Phase 3
     loadRunsData: () => window.loadRunsData?.(),
     onReportCustomDateChange: () => window.onReportCustomDateChange?.(),
     uploadMyAvatar: (el) => window.uploadMyAvatar?.(el),
+
+    // Phase 4
+    calculateManualRunEstimates: () => window.calculateManualRunEstimates?.(),
+    handleAttachReceiptPhotoFile: (el) => window.handleAttachReceiptPhotoFile?.(el),
+    handleFirebaseJsonFileUpload: (el) => window.handleFirebaseJsonFileUpload?.(el),
+    handleReceiptPhotoSelect: (el) => window.handleReceiptPhotoSelect?.(el),
+    handleSystemUpdateZipSelect: (el) => window.handleSystemUpdateZipSelect?.(el),
+    syncStopTestRunUi: (el) => window.syncStopTestRunUi?.(el.checked),
+    loadYasnoOptionsForModal: (el) => window.loadYasnoOptionsForModal?.(el.dataset.cspArg, el.value),
+    onAdjFacilityOrEntityChange: () => window.onAdjFacilityOrEntityChange?.(),
+    onAdjFieldChange: () => window.onAdjFieldChange?.(),
+    onAdjTargetItemChange: () => window.onAdjTargetItemChange?.(),
+    onAdminDefaultFacilityChange: () => window.onAdminDefaultFacilityChange?.(),
+    onAdminEmailWeeklyFacilityChange: () => window.onAdminEmailWeeklyFacilityChange?.(),
+    onCanisterPoolFacilityChange: () => window.onCanisterPoolFacilityChange?.(),
+    onCanisterPoolStockChange: () => window.onCanisterPoolStockChange?.(),
+    onFacilityYasnoGroupChange: (el) => window.onFacilityYasnoGroupChange?.(el.dataset.cspArg),
+    onFacilityYasnoToggle: (el) => window.onFacilityYasnoToggle?.(el.dataset.cspArg, el.checked),
+    onReceiptFuelProviderChange: () => window.onReceiptFuelProviderChange?.(),
+    onReceiptStockChange: () => window.onReceiptStockChange?.(),
+    onWeeklyReportModalFacilityChange: () => window.onWeeklyReportModalFacilityChange?.(),
+    toggleResetFacilitySelect: () => window.toggleResetFacilitySelect?.(),
+    updateReceiptPriceEstimate: () => window.updateReceiptPriceEstimate?.(),
+    updateTransferCapacityHint: () => window.updateTransferCapacityHint?.(),
+    uploadManagedUserAvatar: (el) => window.uploadManagedUserAvatar?.(el),
+  };
+
+  const INPUT_ACTIONS = {
+    onEditReceiptLitersOrCostChange: () => window.onEditReceiptLitersOrCostChange?.(),
+    onEditReceiptPricePerLChange: () => window.onEditReceiptPricePerLChange?.(),
+    onReceiptCropSliderChange: () => window.onReceiptCropSliderChange?.(),
+    updateCanisterPoolFormPreview: () => window.updateCanisterPoolFormPreview?.(),
+    updateReceiptPriceEstimate: () => window.updateReceiptPriceEstimate?.(),
+    validateTransferLitersInput: () => window.validateTransferLitersInput?.(),
+  };
+
+  const SUBMIT_ACTIONS = {
+    handleExportAuditExcel: (_el, ev) => window.handleExportAuditExcel?.(ev),
+    saveNotificationSettings: (_el, ev) => window.saveNotificationSettings?.(ev),
+    submitAdminResetMaint: (_el, ev) => window.submitAdminResetMaint?.(ev),
   };
 
   function getHandler(map, name) {
@@ -124,7 +225,6 @@
     const rawTarget = event.target instanceof Element ? event.target : null;
     if (!rawTarget) return;
 
-    // Self-only click (e.g., modal backdrop close)
     if (rawTarget.hasAttribute('data-csp-click-self')) {
       const handler = getHandler(CLICK_ACTIONS, rawTarget.dataset.cspClickSelf);
       if (handler) handler(rawTarget, event);
@@ -146,6 +246,20 @@
     const target = event.target instanceof Element ? event.target.closest('[data-csp-change]') : null;
     if (!target) return;
     const handler = getHandler(CHANGE_ACTIONS, target.dataset.cspChange);
+    if (handler) handler(target, event);
+  });
+
+  document.addEventListener('input', (event) => {
+    const target = event.target instanceof Element ? event.target.closest('[data-csp-input]') : null;
+    if (!target) return;
+    const handler = getHandler(INPUT_ACTIONS, target.dataset.cspInput);
+    if (handler) handler(target, event);
+  });
+
+  document.addEventListener('submit', (event) => {
+    const target = event.target instanceof Element ? event.target.closest('[data-csp-submit]') : null;
+    if (!target) return;
+    const handler = getHandler(SUBMIT_ACTIONS, target.dataset.cspSubmit);
     if (handler) handler(target, event);
   });
 })();

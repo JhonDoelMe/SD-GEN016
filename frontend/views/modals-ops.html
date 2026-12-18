@@ -2,7 +2,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Зупинка генератора</h3>
-        <button class="close-btn" onclick="closeModal('modalStopGen')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalStopGen">&times;</button>
       </div>
       <form id="stopGenForm">
         <div id="stopModalRedAlertNotice" class="red-alert-safety-info" style="display: none; margin-bottom: 0.85rem;"></div>
@@ -36,7 +36,7 @@
         </div>
         <div id="stopTestRunBox" style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 0.5rem; padding: 0.7rem 0.85rem; margin-bottom: 1rem;">
           <label style="display: flex; align-items: flex-start; gap: 0.55rem; cursor: pointer; margin: 0;">
-            <input type="checkbox" id="stopIsTest" onchange="if (typeof syncStopTestRunUi === 'function') syncStopTestRunUi(this.checked)" style="margin-top: 0.2rem; width: 1.05rem; height: 1.05rem; accent-color: #f59e0b; flex-shrink: 0;">
+            <input type="checkbox" id="stopIsTest" data-csp-change="syncStopTestRunUi" style="margin-top: 0.2rem; width: 1.05rem; height: 1.05rem; accent-color: #f59e0b; flex-shrink: 0;">
             <span style="font-size: 0.88rem; line-height: 1.35;">
               <b>🧪 Тестовий / хибний пуск</b>
               <span style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem;">Не враховувати у звітах, мотогодинах і не списувати паливо з бака</span>
@@ -52,7 +52,7 @@
     <div class="modal-content modal-compact">
       <div class="modal-header">
         <h3 id="recModalTitle">📥 Прийом палива на склад</h3>
-        <button class="close-btn" onclick="closeModal('modalReceipt')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalReceipt">&times;</button>
       </div>
       <form id="receiptForm">
         <div class="form-row-2">
@@ -62,7 +62,7 @@
           </div>
           <div class="form-group">
             <label>Склад ПММ</label>
-            <select id="recStock" required onchange="onReceiptStockChange()"></select>
+            <select id="recStock" required data-csp-change="onReceiptStockChange"></select>
           </div>
         </div>
 
@@ -70,11 +70,11 @@
           <div class="form-row-2">
             <div class="form-group">
               <label>Пул каністр</label>
-              <select id="recCanisterPool" onchange="updateReceiptPriceEstimate()"></select>
+              <select id="recCanisterPool" data-csp-change="updateReceiptPriceEstimate"></select>
             </div>
             <div class="form-group">
               <label id="recCanisterCountLabel">Привезено каністр (шт.)</label>
-              <input type="number" step="1" min="1" id="recCanisterCount" value="1" oninput="updateReceiptPriceEstimate()">
+              <input type="number" step="1" min="1" id="recCanisterCount" value="1" data-csp-input="updateReceiptPriceEstimate">
             </div>
           </div>
         </div>
@@ -86,7 +86,7 @@
           <div class="form-row-2">
             <div class="form-group">
               <label>Тип палива</label>
-              <select id="recFuelType" onchange="updateReceiptPriceEstimate()">
+              <select id="recFuelType" data-csp-change="updateReceiptPriceEstimate">
                 <option value="А-95" selected>А-95 (WOG 95 Євро5-Е10)</option>
                 <option value="А-95 Mustang">А-95 Mustang (WOG 95 Mustang)</option>
                 <option value="ДП">ДП (WOG ДП Євро5)</option>
@@ -97,7 +97,7 @@
             </div>
             <div class="form-group">
               <label>Кількість літрів</label>
-              <input type="number" step="0.1" id="recLiters" placeholder="напр. 60.0" oninput="updateReceiptPriceEstimate()">
+              <input type="number" step="0.1" id="recLiters" placeholder="напр. 60.0" data-csp-input="updateReceiptPriceEstimate">
             </div>
           </div>
         </div>
@@ -105,7 +105,7 @@
         <div class="form-row-2">
           <div class="form-group">
             <label>Мережа АЗС</label>
-            <select id="recFuelProvider" onchange="onReceiptFuelProviderChange()">
+            <select id="recFuelProvider" data-csp-change="onReceiptFuelProviderChange">
               <option value="wog" selected>АЗК WOG</option>
               <option value="okko">АЗК OKKO</option>
               <option value="other">Інша АЗС</option>
@@ -113,7 +113,7 @@
           </div>
           <div class="form-group">
             <label>Сума чека (грн, опц.)</label>
-            <input type="number" step="0.01" min="0" id="recCostTotal" placeholder="Авторозрахунок" oninput="updateReceiptPriceEstimate()">
+            <input type="number" step="0.01" min="0" id="recCostTotal" placeholder="Авторозрахунок" data-csp-input="updateReceiptPriceEstimate">
           </div>
         </div>
 
@@ -142,14 +142,14 @@
           <div style="display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap;">
             <label class="btn-action" style="padding: 0.42rem 0.78rem; min-height: auto; flex-direction: row; cursor: pointer; margin: 0;">
               <span>📸 Камера</span>
-              <input type="file" id="recPhotoCameraInput" accept="image/*" capture="environment" style="display: none;" onchange="handleReceiptPhotoSelect(this)">
+              <input type="file" id="recPhotoCameraInput" accept="image/*" capture="environment" style="display: none;" data-csp-change="handleReceiptPhotoSelect">
             </label>
             <label class="btn-action" style="padding: 0.42rem 0.78rem; min-height: auto; flex-direction: row; cursor: pointer; margin: 0;">
               <span>🖼️ Галерея</span>
-              <input type="file" id="recPhotoInput" accept="image/*" style="display: none;" onchange="handleReceiptPhotoSelect(this)">
+              <input type="file" id="recPhotoInput" accept="image/*" style="display: none;" data-csp-change="handleReceiptPhotoSelect">
             </label>
             <span id="recPhotoFileName" style="font-size: 0.8rem; color: var(--text-muted); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Файл не обрано</span>
-            <button type="button" id="btnClearRecPhoto" class="btn-action" style="display: none; padding: 0.3rem 0.55rem; min-height: auto; flex-direction: row; color: #f87171;" onclick="clearReceiptPhotoSelection()" title="Прибрати фото">✕</button>
+            <button type="button" id="btnClearRecPhoto" class="btn-action" style="display: none; padding: 0.3rem 0.55rem; min-height: auto; flex-direction: row; color: #f87171;" data-csp-click="clearReceiptPhotoSelection" title="Прибрати фото">✕</button>
           </div>
           <div id="recPhotoPreviewWrap" style="display: none; margin-top: 0.55rem; padding: 0.6rem; border-radius: 10px; border: 1px solid var(--border-color); background: rgba(15, 23, 42, 0.35);">
             <div style="text-align: center; position: relative;">
@@ -157,39 +157,39 @@
             </div>
             <div id="recPhotoScanStatus" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.4rem; text-align: center;"></div>
             <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: center; margin-top: 0.45rem;">
-              <button type="button" id="btnRecModeScan" class="btn-action" style="padding: 0.32rem 0.65rem; min-height: auto; flex-direction: row; font-size: 0.78rem;" onclick="setReceiptScanMode('scan')">✨ Скан чека</button>
-              <button type="button" id="btnRecModeOrig" class="btn-action" style="padding: 0.32rem 0.65rem; min-height: auto; flex-direction: row; font-size: 0.78rem;" onclick="setReceiptScanMode('original')">🖼️ Оригінал</button>
-              <button type="button" id="btnRecToggleCrop" class="btn-action" style="padding: 0.32rem 0.65rem; min-height: auto; flex-direction: row; font-size: 0.78rem;" onclick="toggleReceiptCropPanel()">✂️ Підрізати</button>
-              <button type="button" class="btn-action" style="padding: 0.32rem 0.6rem; min-height: auto; flex-direction: row; font-size: 0.78rem;" onclick="rotateReceiptPhotoPreview()" title="Повернути на 90°">↻ 90°</button>
+              <button type="button" id="btnRecModeScan" class="btn-action" style="padding: 0.32rem 0.65rem; min-height: auto; flex-direction: row; font-size: 0.78rem;" data-csp-click="setReceiptScanMode" data-csp-arg="scan">✨ Скан чека</button>
+              <button type="button" id="btnRecModeOrig" class="btn-action" style="padding: 0.32rem 0.65rem; min-height: auto; flex-direction: row; font-size: 0.78rem;" data-csp-click="setReceiptScanMode" data-csp-arg="original">🖼️ Оригінал</button>
+              <button type="button" id="btnRecToggleCrop" class="btn-action" style="padding: 0.32rem 0.65rem; min-height: auto; flex-direction: row; font-size: 0.78rem;" data-csp-click="toggleReceiptCropPanel">✂️ Підрізати</button>
+              <button type="button" class="btn-action" style="padding: 0.32rem 0.6rem; min-height: auto; flex-direction: row; font-size: 0.78rem;" data-csp-click="rotateReceiptPhotoPreview" title="Повернути на 90°">↻ 90°</button>
             </div>
             <div id="recPhotoCropPanel" style="display: none; margin-top: 0.55rem; padding-top: 0.5rem; border-top: 1px dashed var(--border-color);">
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 0.75rem; font-size: 0.76rem; color: var(--text-muted);">
                 <label style="display: flex; flex-direction: column; gap: 0.15rem;">
                   <span>Верх: <strong id="recCropTopVal">0%</strong></span>
-                  <input type="range" id="recCropTop" min="0" max="42" step="1" value="0" oninput="onReceiptCropSliderChange()">
+                  <input type="range" id="recCropTop" min="0" max="42" step="1" value="0" data-csp-input="onReceiptCropSliderChange">
                 </label>
                 <label style="display: flex; flex-direction: column; gap: 0.15rem;">
                   <span>Низ: <strong id="recCropBottomVal">0%</strong></span>
-                  <input type="range" id="recCropBottom" min="0" max="42" step="1" value="0" oninput="onReceiptCropSliderChange()">
+                  <input type="range" id="recCropBottom" min="0" max="42" step="1" value="0" data-csp-input="onReceiptCropSliderChange">
                 </label>
                 <label style="display: flex; flex-direction: column; gap: 0.15rem;">
                   <span>Ліво: <strong id="recCropLeftVal">0%</strong></span>
-                  <input type="range" id="recCropLeft" min="0" max="42" step="1" value="0" oninput="onReceiptCropSliderChange()">
+                  <input type="range" id="recCropLeft" min="0" max="42" step="1" value="0" data-csp-input="onReceiptCropSliderChange">
                 </label>
                 <label style="display: flex; flex-direction: column; gap: 0.15rem;">
                   <span>Право: <strong id="recCropRightVal">0%</strong></span>
-                  <input type="range" id="recCropRight" min="0" max="42" step="1" value="0" oninput="onReceiptCropSliderChange()">
+                  <input type="range" id="recCropRight" min="0" max="42" step="1" value="0" data-csp-input="onReceiptCropSliderChange">
                 </label>
               </div>
               <div style="text-align: right; margin-top: 0.35rem;">
-                <button type="button" class="btn-action" style="padding: 0.25rem 0.6rem; min-height: auto; flex-direction: row; font-size: 0.75rem;" onclick="resetReceiptAutoCrop()">↺ Автокадрування</button>
+                <button type="button" class="btn-action" style="padding: 0.25rem 0.6rem; min-height: auto; flex-direction: row; font-size: 0.75rem;" data-csp-click="resetReceiptAutoCrop">↺ Автокадрування</button>
               </div>
             </div>
           </div>
         </div>
 
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalReceipt')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalReceipt">Скасувати</button>
           <button type="submit" class="btn-primary">Зберегти надходження</button>
         </div>
       </form>
@@ -197,15 +197,15 @@
   </div>
 
   <!-- Hidden file inputs for attaching/replacing photo on existing receipts (Gallery & Camera) -->
-  <input type="file" id="attachReceiptPhotoInput" accept="image/*" style="display: none;" onchange="handleAttachReceiptPhotoFile(this)">
-  <input type="file" id="attachReceiptPhotoCameraInput" accept="image/*" capture="environment" style="display: none;" onchange="handleAttachReceiptPhotoFile(this)">
+  <input type="file" id="attachReceiptPhotoInput" accept="image/*" style="display: none;" data-csp-change="handleAttachReceiptPhotoFile">
+  <input type="file" id="attachReceiptPhotoCameraInput" accept="image/*" capture="environment" style="display: none;" data-csp-change="handleAttachReceiptPhotoFile">
 
   <!-- Modal: Fuel Receipt Photo Lightbox Viewer -->
-  <div id="modalReceiptPhotoViewer" class="modal-overlay" onclick="if (event.target === this) closeReceiptPhotoViewer()">
+  <div id="modalReceiptPhotoViewer" class="modal-overlay" data-csp-click-self="closeReceiptPhotoViewer">
     <div class="modal-content" style="max-width: 620px;">
       <div class="modal-header">
         <h3 id="receiptPhotoModalTitle" style="margin: 0;">🧾 Фото чека</h3>
-        <button type="button" class="close-btn" onclick="closeReceiptPhotoViewer()">&times;</button>
+        <button type="button" class="close-btn" data-csp-click="closeReceiptPhotoViewer">&times;</button>
       </div>
       <div id="receiptPhotoMeta" style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.65rem;"></div>
       <div style="background: rgba(15, 23, 42, 0.55); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.5rem; text-align: center; min-height: 220px; display: flex; align-items: center; justify-content: center;">
@@ -215,11 +215,11 @@
       <div class="modal-actions" style="justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem;">
         <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
           <a id="btnDownloadReceiptPhoto" class="btn-action" style="padding: 0.45rem 0.8rem; min-height: auto; flex-direction: row; text-decoration: none;" download="receipt.webp">⬇️ Зберегти</a>
-          <button type="button" id="btnReplaceReceiptPhotoCam" class="btn-action" style="padding: 0.45rem 0.8rem; min-height: auto; flex-direction: row; display: none;" onclick="replaceCurrentReceiptPhoto(true)">📸 Камера</button>
-          <button type="button" id="btnReplaceReceiptPhoto" class="btn-action" style="padding: 0.45rem 0.8rem; min-height: auto; flex-direction: row; display: none;" onclick="replaceCurrentReceiptPhoto(false)">🖼️ Галерея</button>
-          <button type="button" id="btnDeleteReceiptPhoto" class="btn-action" style="padding: 0.45rem 0.8rem; min-height: auto; flex-direction: row; color: #f87171; border-color: rgba(239,68,68,0.45); display: none;" onclick="deleteCurrentReceiptPhoto()">🗑️ Видалити</button>
+          <button type="button" id="btnReplaceReceiptPhotoCam" class="btn-action" style="padding: 0.45rem 0.8rem; min-height: auto; flex-direction: row; display: none;" data-csp-click="replaceCurrentReceiptPhoto" data-csp-arg="true">📸 Камера</button>
+          <button type="button" id="btnReplaceReceiptPhoto" class="btn-action" style="padding: 0.45rem 0.8rem; min-height: auto; flex-direction: row; display: none;" data-csp-click="replaceCurrentReceiptPhoto" data-csp-arg="false">🖼️ Галерея</button>
+          <button type="button" id="btnDeleteReceiptPhoto" class="btn-action" style="padding: 0.45rem 0.8rem; min-height: auto; flex-direction: row; color: #f87171; border-color: rgba(239,68,68,0.45); display: none;" data-csp-click="deleteCurrentReceiptPhoto">🗑️ Видалити</button>
         </div>
-        <button type="button" class="btn-secondary" onclick="closeReceiptPhotoViewer()">Закрити</button>
+        <button type="button" class="btn-secondary" data-csp-click="closeReceiptPhotoViewer">Закрити</button>
       </div>
     </div>
   </div>
@@ -228,7 +228,7 @@
     <div class="modal-content modal-compact" style="max-width: 520px;">
       <div class="modal-header">
         <h3>✏️ Редагування надходження ПММ</h3>
-        <button class="close-btn" onclick="closeModal('modalEditReceipt')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalEditReceipt">&times;</button>
       </div>
       <form id="editReceiptForm">
         <input type="hidden" id="editRecId">
@@ -245,18 +245,18 @@
           </div>
           <div class="form-group">
             <label for="editRecLiters">Кількість (л) *</label>
-            <input type="number" step="0.01" min="0.01" id="editRecLiters" required oninput="onEditReceiptLitersOrCostChange()">
+            <input type="number" step="0.01" min="0.01" id="editRecLiters" required data-csp-input="onEditReceiptLitersOrCostChange">
           </div>
         </div>
 
         <div class="form-row-2">
           <div class="form-group">
             <label for="editRecCostTotal">Загальна сума (грн) *</label>
-            <input type="number" step="0.01" min="0.01" id="editRecCostTotal" required oninput="onEditReceiptLitersOrCostChange()">
+            <input type="number" step="0.01" min="0.01" id="editRecCostTotal" required data-csp-input="onEditReceiptLitersOrCostChange">
           </div>
           <div class="form-group">
             <label for="editRecPricePerL">Ціна за літр (грн/л)</label>
-            <input type="number" step="0.01" min="0.01" id="editRecPricePerL" oninput="onEditReceiptPricePerLChange()">
+            <input type="number" step="0.01" min="0.01" id="editRecPricePerL" data-csp-input="onEditReceiptPricePerLChange">
           </div>
         </div>
 
@@ -282,7 +282,7 @@
         </div>
 
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalEditReceipt')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalEditReceipt">Скасувати</button>
           <button type="submit" id="btnSubmitEditReceipt" class="btn-primary">💾 Зберегти зміни</button>
         </div>
       </form>
@@ -293,7 +293,7 @@
     <div class="modal-content modal-compact" style="max-width: 460px;">
       <div class="modal-header">
         <h3 id="canActionTitle">🛢️ Операція з каністрами</h3>
-        <button class="close-btn" onclick="closeModal('modalCanisterAction')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalCanisterAction">&times;</button>
       </div>
       <form id="canisterActionForm">
         <input type="hidden" id="canActionPoolId">
@@ -308,7 +308,7 @@
           <input type="text" id="canActionComment" placeholder="Необов'язковий коментар">
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalCanisterAction')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalCanisterAction">Скасувати</button>
           <button type="submit" id="canActionSubmitBtn" class="btn-primary">Підтвердити</button>
         </div>
       </form>
@@ -319,7 +319,7 @@
     <div class="modal-content" style="max-width: 520px;">
       <div class="modal-header">
         <h3 style="display: flex; align-items: center; gap: 0.5rem;">📝 Внесення роботи генератора з журналу</h3>
-        <button class="close-btn" onclick="closeModal('modalManualRun')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalManualRun">&times;</button>
       </div>
       <form id="manualRunForm">
         <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.4; margin-bottom: 1rem;">
@@ -329,11 +329,11 @@
         <div class="grid-2">
           <div class="form-group">
             <label>Дата та час запуску *</label>
-            <input type="datetime-local" id="manualRunStartTime" required onchange="calculateManualRunEstimates()">
+            <input type="datetime-local" id="manualRunStartTime" required data-csp-change="calculateManualRunEstimates">
           </div>
           <div class="form-group">
             <label>Дата та час зупинки *</label>
-            <input type="datetime-local" id="manualRunEndTime" required onchange="calculateManualRunEstimates()">
+            <input type="datetime-local" id="manualRunEndTime" required data-csp-change="calculateManualRunEstimates">
           </div>
         </div>
 
@@ -371,7 +371,7 @@
         </div>
 
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalManualRun')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalManualRun">Скасувати</button>
           <button type="submit" class="btn-primary">Зберегти сеанс у журнал</button>
         </div>
       </form>
@@ -382,7 +382,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Заправити бак генератора</h3>
-        <button class="close-btn" onclick="closeModal('modalTransfer')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalTransfer">&times;</button>
       </div>
       <form id="transferForm">
         <div id="transferModalRedAlertNotice" class="red-alert-safety-info" style="display: none; margin-bottom: 0.85rem;"></div>
@@ -391,22 +391,22 @@
         </p>
         <div class="form-group">
           <label>Зі складу ПММ</label>
-          <select id="transStock" required onchange="updateTransferCapacityHint()"></select>
+          <select id="transStock" required data-csp-change="updateTransferCapacityHint"></select>
         </div>
         <div class="form-group">
           <label>Генератор (куди заправити)</label>
-          <select id="transGenerator" required onchange="updateTransferCapacityHint()"></select>
+          <select id="transGenerator" required data-csp-change="updateTransferCapacityHint"></select>
         </div>
         <div class="form-group">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;"><label style="margin-bottom: 0;">Кількість літрів для заправки</label><button type="button" id="btnTransFillTank" onclick="fillTransferTankMax()" style="display: none; background: rgba(56, 189, 248, 0.14); color: var(--accent-cyan); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 0.18rem 0.55rem; font-size: 0.76rem; font-weight: 600; cursor: pointer;">⚡ До повного</button></div>
-          <input type="number" step="any" min="0.01" id="transLiters" required placeholder="напр. 20.0" oninput="validateTransferLitersInput()"><div id="transCapacityHint" style="margin-top: 0.4rem; font-size: 0.8rem; color: var(--text-muted); line-height: 1.4;"></div><div id="transCanisterBreakdownHint" style="margin-top: 0.35rem; font-size: 0.8rem; color: var(--accent-cyan); line-height: 1.4; display: none;"></div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;"><label style="margin-bottom: 0;">Кількість літрів для заправки</label><button type="button" id="btnTransFillTank" data-csp-click="fillTransferTankMax" style="display: none; background: rgba(56, 189, 248, 0.14); color: var(--accent-cyan); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 0.18rem 0.55rem; font-size: 0.76rem; font-weight: 600; cursor: pointer;">⚡ До повного</button></div>
+          <input type="number" step="any" min="0.01" id="transLiters" required placeholder="напр. 20.0" data-csp-input="validateTransferLitersInput"><div id="transCapacityHint" style="margin-top: 0.4rem; font-size: 0.8rem; color: var(--text-muted); line-height: 1.4;"></div><div id="transCanisterBreakdownHint" style="margin-top: 0.35rem; font-size: 0.8rem; color: var(--accent-cyan); line-height: 1.4; display: none;"></div>
         </div>
         <div class="form-group">
           <label>Коментар</label>
           <textarea id="transComment" rows="2" placeholder="Заправка перед зміною"></textarea>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalTransfer')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalTransfer">Скасувати</button>
           <button type="submit" class="btn-primary">⛽ Заправити бак</button>
         </div>
       </form>
@@ -417,7 +417,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Фіксація технічного обслуговування</h3>
-        <button class="close-btn" onclick="closeModal('modalMaintenance')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalMaintenance">&times;</button>
       </div>
       <form id="maintForm">
         <div class="form-group">
@@ -440,7 +440,7 @@
           <input type="number" step="0.01" id="maintCost" value="0.0" placeholder="0.00">
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalMaintenance')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalMaintenance">Скасувати</button>
           <button type="submit" class="btn-primary">Зафіксувати ТО</button>
         </div>
       </form>
@@ -451,7 +451,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Повідомити про несправність</h3>
-        <button class="close-btn" onclick="closeModal('modalFault')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalFault">&times;</button>
       </div>
       <form id="faultForm">
         <div class="form-group">
@@ -472,7 +472,7 @@
           <textarea id="faultDesc" required rows="3" placeholder="Опишіть характер несправності, звуки, прояви"></textarea>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalFault')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalFault">Скасувати</button>
           <button type="submit" class="btn-danger">Надіслати заявку</button>
         </div>
       </form>
@@ -483,7 +483,7 @@
     <div class="modal-content" style="max-width: 480px;">
       <div class="modal-header">
         <h3 style="color: #22c55e;">🛠️ Усунення несправності</h3>
-        <button class="close-btn" onclick="closeModal('modalResolveFault')">&times;</button>
+        <button class="close-btn" data-csp-click="closeModal" data-csp-arg="modalResolveFault">&times;</button>
       </div>
       <form id="resolveFaultForm">
         <input type="hidden" id="resolveFaultId">
@@ -496,7 +496,7 @@
           <textarea id="resolveFaultNotes" required rows="3" placeholder="напр. Замінено паливний шланг та фільтр, виконано перевірку герметичності"></textarea>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalResolveFault')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalResolveFault">Скасувати</button>
           <button type="submit" class="btn-primary">Позначити як усунену</button>
         </div>
       </form>
@@ -507,7 +507,7 @@
     <div class="modal-content" style="max-width: 480px;">
       <div class="modal-header">
         <h3>✏️ Коригування часу зміни <span id="editRunTimesTitleId" style="color: var(--accent-cyan);"></span></h3>
-        <button type="button" class="close-btn" onclick="closeModal('modalEditRunTimes')">&times;</button>
+        <button type="button" class="close-btn" data-csp-click="closeModal" data-csp-arg="modalEditRunTimes">&times;</button>
       </div>
       <form id="editRunTimesForm">
         <input type="hidden" id="editRunTimesId">
@@ -529,7 +529,7 @@
           <input type="text" id="editRunReason" required minlength="3" maxlength="500" placeholder="напр. Оператор забув натиснути Стоп о 14:30">
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" onclick="closeModal('modalEditRunTimes')">Скасувати</button>
+          <button type="button" class="btn-secondary" data-csp-click="closeModal" data-csp-arg="modalEditRunTimes">Скасувати</button>
           <button type="submit" id="btnSubmitEditRunTimes" class="btn-primary">💾 Зберегти та перерахувати</button>
         </div>
       </form>
