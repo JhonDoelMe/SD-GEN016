@@ -668,6 +668,27 @@ window.logout = async function () {
   const pendingOverlay = document.getElementById('pendingAccessOverlay');
   if (pendingOverlay) pendingOverlay.style.display = 'none';
   try {
+    // Best-effort cleanup of browser Web Push subscription on logout so the next user on a shared browser
+    // does not inherit the previous user's endpoint and trigger NOTIF-02 403 conflicts.
+    if (token && 'serviceWorker' in navigator && 'PushManager' in window) {
+      await Promise.race([
+        (async () => {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+          if (sub && sub.endpoint) {
+            await fetch('/api/v1/notifications/unsubscribe', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+              body: JSON.stringify({ endpoint: sub.endpoint }),
+            }).catch(() => {});
+            await sub.unsubscribe().catch(() => {});
+          }
+        })(),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]);
+    }
+  } catch (_) {}
+  try {
     await api('/auth/logout', { method: 'POST', suppressToast: true });
   } catch (_) {}
   if (typeof window.OfflineQueue === 'object') {

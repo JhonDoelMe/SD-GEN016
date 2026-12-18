@@ -38,6 +38,7 @@
   let consoleInstalled = false;
   let fetchInstalled = false;
   let inConsoleCapture = false;
+  let isPageUnloading = false;
   let origConsoleWarn = null;
   let origConsoleError = null;
   let origFetch = null;
@@ -391,8 +392,9 @@
     const status = typeof info.status === "number" ? info.status : null;
     const method = String(info.method || "GET").toUpperCase();
     const cleanUrl = sanitizeUrl(String(info.url || ""));
+    const groupedPath = stripQueryForGrouping(cleanUrl);
     const level = info.level || (status && status >= 500 ? "error" : "warning");
-    const msg = info.message || (status ? `API ${method} ${cleanUrl} failed with HTTP ${status}` : `API ${method} ${cleanUrl} network error`);
+    const msg = info.message || (status ? `API ${method} ${groupedPath} failed with HTTP ${status}` : `API ${method} ${groupedPath} network error`);
     const eventId = generateUuid4();
 
     return sendPayload({
@@ -404,7 +406,7 @@
       platform: config.platform,
       exception_type: status ? `HTTP${status}Error` : "ApiNetworkError",
       message: String(msg),
-      culprit: `${method} ${cleanUrl}`.slice(0, 255),
+      culprit: `${method} ${groupedPath}`.slice(0, 255),
       request: buildRequestContext({
         method: method,
         url: cleanUrl,
@@ -497,6 +499,27 @@
     return false;
   }
 
+  function isPageHiddenOrUnloading() {
+    if (isPageUnloading) return true;
+    try {
+      if (root.document && root.document.visibilityState === "hidden") return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function isTransientBrowserNetworkAbort(err) {
+    if (!err) return false;
+    if (err.name === "AbortError") return true;
+    const msg = String(err.message || err || "").trim();
+    return /^(?:Load failed|Failed to fetch|NetworkError when attempting to fetch resource\.?|cancelled|The Internet connection appears to be offline\.?)$/i.test(msg);
+  }
+
+  function stripQueryForGrouping(cleanUrl) {
+    if (!cleanUrl || typeof cleanUrl !== "string") return "";
+    const qIdx = cleanUrl.indexOf("?");
+    return qIdx === -1 ? cleanUrl : cleanUrl.slice(0, qIdx);
+  }
+
   function installFetchInterception() {
     if (fetchInstalled || typeof root.fetch !== "function") return;
     origFetch = root.fetch;
@@ -540,15 +563,28 @@
             const isOnline = !root.navigator || root.navigator.onLine !== false;
             const isAbort = err && err.name === "AbortError";
             addBreadcrumb("http", `${method} ${cleanUrl} -> network error`, "warning");
-            if (isOnline && !isAbort) {
-              captureApiError({
-                method: method,
-                url: cleanUrl,
-                status: null,
-                level: "warning",
-                message: `Fetch ${method} ${cleanUrl} failed: ${(err && err.message) || "NetworkError"}`,
-                tags: { source: "fetch" },
-              });
+            if (isOnline && !isAbort && !isPageHiddenOrUnloading()) {
+              const groupedPath = stripQueryForGrouping(cleanUrl);
+              const errMsg = (err && err.message) || "NetworkError";
+              const reportNetworkErr = function () {
+                const stillOnline = !root.navigator || root.navigator.onLine !== false;
+                if (!stillOnline || isPageHiddenOrUnloading()) return;
+                captureApiError({
+                  method: method,
+                  url: cleanUrl,
+                  status: null,
+                  level: "warning",
+                  message: `Fetch ${method} ${groupedPath} failed: ${errMsg}`,
+                  tags: { source: "fetch" },
+                });
+              };
+              // iOS Safari / WebKit often rejects in-flight fetches with "TypeError: Load failed"
+              // milliseconds BEFORE firing visibilitychange/pagehide when backgrounding or locking the phone.
+              if (isTransientBrowserNetworkAbort(err)) {
+                setTimeout(reportNetworkErr, 180);
+              } else {
+                reportNetworkErr();
+              }
             }
           } catch (_) {}
           throw err;
@@ -607,6 +643,16 @@
         true
       );
     }
+
+    root.addEventListener("pagehide", function () {
+      isPageUnloading = true;
+    });
+    root.addEventListener("beforeunload", function () {
+      isPageUnloading = true;
+    });
+    root.addEventListener("pageshow", function () {
+      isPageUnloading = false;
+    });
 
     root.addEventListener("hashchange", function () {
       addBreadcrumb("navigation", root.location ? sanitizeUrl(root.location.href) : "", "info");

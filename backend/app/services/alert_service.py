@@ -483,8 +483,16 @@ class AlertsInUaProvider(BaseAlertProvider):
                         logger.warning(f"alerts.in.ua API status: {res.status_code}")
                         if fetched_at == 0.0:
                             return None
+            except httpx.RequestError as e:
+                err_desc = f"{type(e).__name__}: {e}" if str(e).strip() else type(e).__name__
+                if fetched_at == 0.0:
+                    logger.warning("Помилка alerts.in.ua запиту (кеш порожній): %s", err_desc)
+                    return None
+                logger.info("Тимчасова мережева помилка alerts.in.ua (%s) — використовуємо кеш", err_desc)
+                cached_alerts = _GLOBAL_ALERTS_IN_UA_CACHE["alerts"]
             except Exception as e:
-                logger.error(f"Помилка alerts.in.ua запиту: {e}")
+                err_desc = f"{type(e).__name__}: {e}" if str(e).strip() else type(e).__name__
+                logger.error("Неочікувана помилка alerts.in.ua запиту: %s", err_desc)
                 if fetched_at == 0.0:
                     return None
                 cached_alerts = _GLOBAL_ALERTS_IN_UA_CACHE["alerts"]
@@ -758,8 +766,15 @@ class UkraineAlarmProvider(BaseAlertProvider):
                         logger.warning(f"ukrainealarm API status: {res.status_code}")
                         if fetched_at == 0.0:
                             return None
+            except httpx.RequestError as e:
+                err_desc = f"{type(e).__name__}: {e}" if str(e).strip() else type(e).__name__
+                if fetched_at == 0.0:
+                    logger.warning("Помилка ukrainealarm запиту (кеш порожній): %s", err_desc)
+                    return None
+                logger.info("Тимчасова мережева помилка ukrainealarm (%s) — використовуємо кеш", err_desc)
             except Exception as e:
-                logger.error(f"Помилка ukrainealarm запиту: {e}")
+                err_desc = f"{type(e).__name__}: {e}" if str(e).strip() else type(e).__name__
+                logger.error("Неочікувана помилка ukrainealarm запиту: %s", err_desc)
                 if fetched_at == 0.0:
                     return None
 

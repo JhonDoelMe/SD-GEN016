@@ -251,10 +251,14 @@ def _send_single_webpush_sync(sub_info: Dict[str, Any], payload_str: str, vapid_
         return True, False
     except pywebpush.WebPushException as ex:
         status_code = getattr(getattr(ex, "response", None), "status_code", None)
-        logger.warning("NOTIF-08: WebPushException для endpoint %s (status=%s): %s", masked_ep, status_code, ex)
-        # Only 404 or 410 mean the subscription is definitively expired or unsubscribed
+        # Only 404 or 410 mean the subscription is definitively expired or unsubscribed (expected lifecycle)
         if status_code in (404, 410):
+            logger.info(
+                "NOTIF-08: Push-підписка %s прострочена або відкликана (status=%s), буде деактивована.",
+                masked_ep, status_code
+            )
             return False, True
+        logger.warning("NOTIF-08: WebPushException для endpoint %s (status=%s): %s", masked_ep, status_code, ex)
         return False, False
     except Exception as ex:
         logger.error("NOTIF-08: Непередбачена помилка відправки Web Push для %s: %s", masked_ep, ex)

@@ -635,25 +635,57 @@ async def test_notif_low_fuel_cooldown(db_session: AsyncSession):
     assert "менше 3 годин тому" in res2.get("reason", "")
 
 
-def test_notif_webpush_error_handling_404_410():
-    """NOTIF-08: Тільки HTTP 404 та 410 позначають підписку як прострочену"""
+def test_notif_webpush_error_handling_404_410(caplog):
+    """NOTIF-08: Тільки HTTP 404 та 410 позначають підписку як прострочену і логуються як INFO (без шуму WARNING)."""
+    import logging
     from pywebpush import WebPushException
 
     class MockResponse:
         def __init__(self, code):
             self.status_code = code
 
-    # Temporary network / 500 error -> is_expired must be False
-    with patch("pywebpush.webpush", side_effect=WebPushException("Server Error", response=MockResponse(500))):
-        ok, is_expired = _send_single_webpush_sync({"endpoint": "https://push.example.com"}, "data", None, {})
-        assert ok is False
-        assert is_expired is False
+    # Temporary network / 500 error -> is_expired must be False, logged as WARNING
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="backend.app.services.notification_service"):
+        with patch("pywebpush.webpush", side_effect=WebPushException("Server Error", response=MockResponse(500))):
+            ok, is_expired = _send_single_webpush_sync({"endpoint": "https://push.example.com"}, "data", None, {})
+            assert ok is False
+            assert is_expired is False
+    assert any(r.levelno == logging.WARNING for r in caplog.records)
 
-    # 410 Gone error -> is_expired must be True
-    with patch("pywebpush.webpush", side_effect=WebPushException("Gone", response=MockResponse(410))):
-        ok, is_expired = _send_single_webpush_sync({"endpoint": "https://push.example.com"}, "data", None, {})
-        assert ok is False
-        assert is_expired is True
+    # 410 Gone error -> is_expired must be True, logged as INFO (expected subscription expiry)
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="backend.app.services.notification_service"):
+        with patch("pywebpush.webpush", side_effect=WebPushException("Gone", response=MockResponse(410))):
+            ok, is_expired = _send_single_webpush_sync({"endpoint": "https://push.example.com"}, "data", None, {})
+            assert ok is False
+            assert is_expired is True
+    assert any(r.levelno == logging.INFO for r in caplog.records)
+    assert not any(r.levelno >= logging.WARNING for r in caplog.records)
+
+
+@pytest.mark.asyncio
+async def test_alerts_in_ua_empty_timeout_message_formatted(caplog):
+    """Issue #18: Порожній httpx.ReadTimeout('') логується з назвою типу винятку, а при теплому кеші — як INFO."""
+    import logging
+    import httpx
+    from backend.app.services import alert_service
+
+    provider = alert_service.AlertsInUaProvider(token="test-token")
+    orig_cache = dict(alert_service._GLOBAL_ALERTS_IN_UA_CACHE)
+    try:
+        # Warm cache fallback -> INFO with ReadTimeout name, no ERROR
+        alert_service._GLOBAL_ALERTS_IN_UA_CACHE.update({"alerts": [], "fetched_at": 1.0, "last_modified": None})
+        caplog.clear()
+        with caplog.at_level(logging.INFO, logger="sd_gen016.alerts"):
+            with patch.object(httpx.AsyncClient, "get", side_effect=httpx.ReadTimeout("")):
+                res = await provider.fetch_alert("Дніпропетровська область", "Дніпро", force=True)
+        assert res is not None
+        assert any(r.levelno == logging.INFO and "ReadTimeout" in r.message for r in caplog.records)
+        assert not any(r.levelno >= logging.ERROR for r in caplog.records)
+    finally:
+        alert_service._GLOBAL_ALERTS_IN_UA_CACHE.clear()
+        alert_service._GLOBAL_ALERTS_IN_UA_CACHE.update(orig_cache)
 
 
 @pytest.mark.asyncio
