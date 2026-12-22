@@ -12,7 +12,7 @@
       navigator.serviceWorker.register('/sw.js')
         .then((reg) => {
           console.log('ServiceWorker registered:', reg.scope);
-          reg.update();
+          return reg.update().catch((err) => console.debug('ServiceWorker update skipped:', err));
         })
         .catch((err) => console.warn('ServiceWorker error:', err));
     });

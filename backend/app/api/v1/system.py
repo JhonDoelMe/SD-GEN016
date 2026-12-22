@@ -1259,13 +1259,27 @@ async def apply_system_update_from_ota(
     if not ota.get("has_server_package") or not dl_url:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="На OTA-сервері відсутній серверний пакет.")
 
-    async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
+    from urllib.parse import urlparse
+    from backend.app.services.system_update_service import DEFAULT_OTA_SERVER_LATEST_URL
+    parsed_dl = urlparse(dl_url)
+    allowed_ota_host = urlparse(DEFAULT_OTA_SERVER_LATEST_URL).hostname
+    if parsed_dl.scheme != "https" or not parsed_dl.hostname or parsed_dl.hostname.lower() != (allowed_ota_host or "").lower():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Недовірене посилання завантаження OTA-пакета.",
+        )
+
+    async with httpx.AsyncClient(timeout=60.0, follow_redirects=False) as client:
         resp = await client.get(dl_url)
         resp.raise_for_status()
         zip_bytes = resp.content
 
     try:
-        res = apply_server_update_zip(zip_bytes, expected_sha256=ota.get("sha256"))
+        res = apply_server_update_zip(
+            zip_bytes,
+            expected_sha256=ota.get("sha256"),
+            signature_ed25519=ota.get("signature_ed25519"),
+        )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 

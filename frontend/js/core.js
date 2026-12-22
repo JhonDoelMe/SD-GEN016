@@ -261,7 +261,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Service Desk Бензинового Генератора - Frontend Application Logic
 
-let token = localStorage.getItem('sd_token') || sessionStorage.getItem('sd_token');
+const _isNativeAuth = typeof window.isNativeClientApp === 'function' && window.isNativeClientApp();
+let token = _isNativeAuth ? (localStorage.getItem('sd_token') || sessionStorage.getItem('sd_token')) : null;
+if (!_isNativeAuth) {
+  // Web browsers authenticate via HttpOnly cookie only (avoid storing JWT in Web Storage).
+  try {
+    localStorage.removeItem('sd_token');
+    sessionStorage.removeItem('sd_token');
+  } catch (_) {}
+}
 let currentUser = null;
 let currentFacilityId = null;
 let currentGeneratorId = null;

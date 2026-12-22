@@ -8,6 +8,7 @@ with restricted file permissions (`0o600` on POSIX).
 
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 import os
@@ -22,6 +23,34 @@ DEFAULT_INSTANCE_CONFIG_PATH = Path("./data/instance.config.json")
 
 # In-process flag set during startup lifespan when running in clean Setup Wizard mode
 _SETUP_REQUIRED: bool = False
+# In-process one-time setup token (used when SDGEN_SETUP_TOKEN env var is not set)
+_RUNTIME_SETUP_TOKEN: Optional[str] = None
+
+
+def get_or_create_setup_token() -> str:
+    """Return configured SDGEN_SETUP_TOKEN or generate a one-time in-process token."""
+    global _RUNTIME_SETUP_TOKEN
+    env_token = (os.getenv("SDGEN_SETUP_TOKEN") or "").strip()
+    if env_token:
+        return env_token
+    if not _RUNTIME_SETUP_TOKEN:
+        _RUNTIME_SETUP_TOKEN = secrets.token_urlsafe(24)
+    return _RUNTIME_SETUP_TOKEN
+
+
+def clear_setup_token() -> None:
+    """Invalidate the runtime setup token after initial setup completes."""
+    global _RUNTIME_SETUP_TOKEN
+    _RUNTIME_SETUP_TOKEN = None
+
+
+def verify_setup_token(provided: Optional[str]) -> bool:
+    """Constant-time verification of the one-time setup token."""
+    expected = get_or_create_setup_token()
+    candidate = (provided or "").strip()
+    if not candidate or not expected:
+        return False
+    return hmac.compare_digest(candidate, expected)
 
 
 def is_setup_required() -> bool:

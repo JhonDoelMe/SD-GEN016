@@ -42,6 +42,11 @@
             <div class="form-group">
               <label for="profileEmail">Email (для сповіщень та відновлення)</label>
               <input type="email" id="profileEmail" maxlength="150" placeholder="user@domain.com">
+              <div id="profileEmailVerifyWrap" style="display: none; margin-top: 0.35rem; font-size: 0.8rem; flex-wrap: wrap; align-items: center; gap: 0.45rem;">
+                <span id="profileEmailVerifyBadge" class="badge badge-stopped"></span>
+                <span id="profileEmailVerifyText" style="color: var(--text-muted);"></span>
+                <button type="button" id="btnResendEmailVerification" class="btn btn-secondary btn-sm" style="display: none; padding: 0.2rem 0.55rem; font-size: 0.76rem;">Надіслати лист ще раз</button>
+              </div>
             </div>
           </div>
           <label class="settings-toggle-item" style="margin-bottom: 0.75rem;">

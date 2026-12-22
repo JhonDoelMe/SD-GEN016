@@ -28,7 +28,7 @@ from backend.app.services.auth_security_service import (
     check_password_reset_rate_limit_db,
     record_password_reset_attempt_db,
 )
-from backend.app.models.user import User, PasswordResetToken
+from backend.app.models.user import User, PasswordResetToken, EmailVerificationToken
 from backend.app.schemas.auth import (
     LoginRequest,
     ChangePasswordRequest,
@@ -43,6 +43,7 @@ from backend.app.services.settings_service import get_runtime_setting
 from backend.app.services.email_service import (
     send_password_reset_email,
     send_password_changed_email,
+    send_email_verification_email,
     get_public_base_url,
 )
 from backend.app.api.deps import get_current_user, get_client_ip, security_scheme
@@ -121,6 +122,8 @@ def _build_user_summary(user: User) -> UserSummary:
         login=user.login,
         full_name=user.full_name,
         email=user.email,
+        email_verified=bool(getattr(user, "email_verified", False)),
+        pending_email=getattr(user, "pending_email", None),
         facility_id=user.facility_id,
         avatar_url=user.avatar_url,
         is_active=user.is_active,
@@ -240,7 +243,8 @@ async def login(
     )
 
     is_https = (
-        request.url.scheme == "https"
+        settings.is_production
+        or request.url.scheme == "https"
         or request.headers.get("x-forwarded-proto", "").lower() == "https"
     )
 
@@ -292,8 +296,39 @@ async def update_my_profile(
     """Оновлення власного ПІБ та email поточного користувача."""
     if payload.full_name is not None:
         current_user.full_name = payload.full_name
+    email_verification_token_to_send: Optional[str] = None
+    email_verification_target: Optional[str] = None
     if "email" in payload.model_fields_set:
-        current_user.email = payload.email
+        new_email = (payload.email or "").strip() or None
+        cur_email = (current_user.email or "").strip() or None
+        if new_email is None:
+            current_user.email = None
+            current_user.pending_email = None
+            current_user.email_verified = False
+            await db.execute(
+                update(EmailVerificationToken)
+                .where(EmailVerificationToken.user_id == current_user.id, EmailVerificationToken.used == False)
+                .values(used=True)
+            )
+        elif cur_email is None or new_email.lower() != cur_email.lower():
+            # Soft verification: keep existing verified email until new email is confirmed
+            current_user.pending_email = new_email
+            await db.execute(
+                update(EmailVerificationToken)
+                .where(EmailVerificationToken.user_id == current_user.id, EmailVerificationToken.used == False)
+                .values(used=True)
+            )
+            raw_token = secrets.token_urlsafe(32)
+            token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+            db.add(EmailVerificationToken(
+                user_id=current_user.id,
+                email=new_email,
+                token_hash=token_hash,
+                expires_at=now_utc() + datetime.timedelta(hours=24),
+                used=False,
+            ))
+            email_verification_token_to_send = raw_token
+            email_verification_target = new_email
     if payload.email_notifications_enabled is not None:
         current_user.email_notifications_enabled = bool(payload.email_notifications_enabled)
     if payload.telegram_notifications_enabled is not None:
@@ -311,6 +346,7 @@ async def update_my_profile(
         details={
             "full_name": current_user.full_name,
             "email": current_user.email,
+            "pending_email": current_user.pending_email,
             "email_notifications_enabled": bool(current_user.email_notifications_enabled),
             "telegram_notifications_enabled": bool(current_user.telegram_notifications_enabled),
             "quiet_mode_outside_work_hours": bool(current_user.quiet_mode_outside_work_hours),
@@ -318,7 +354,133 @@ async def update_my_profile(
         ip_address=get_client_ip(request),
     )
     await db.commit()
+    if email_verification_token_to_send and email_verification_target:
+        try:
+            base_url = get_public_base_url(str(request.base_url))
+            await send_email_verification_email(
+                to_addr=email_verification_target,
+                user_name=current_user.full_name,
+                verify_token=email_verification_token_to_send,
+                base_url=base_url,
+                db=db,
+            )
+        except Exception as mail_err:
+            logger.warning("Failed to dispatch email verification to %s: %s", email_verification_target, mail_err)
     return _build_user_summary(current_user)
+
+
+@router.post("/me/resend-email-verification")
+async def resend_my_email_verification(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Повторне надсилання листа підтвердження email."""
+    _check_oauth_rate_limit(request, "email_verify_resend", max_requests=3, window_sec=300)
+    target = (current_user.pending_email or "").strip() or (
+        (current_user.email or "").strip() if not current_user.email_verified else ""
+    )
+    if not target:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Немає email-адреси, що потребує підтвердження.",
+        )
+    await db.execute(
+        update(EmailVerificationToken)
+        .where(EmailVerificationToken.user_id == current_user.id, EmailVerificationToken.used == False)
+        .values(used=True)
+    )
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    db.add(EmailVerificationToken(
+        user_id=current_user.id,
+        email=target,
+        token_hash=token_hash,
+        expires_at=now_utc() + datetime.timedelta(hours=24),
+        used=False,
+    ))
+    await db.commit()
+    try:
+        base_url = get_public_base_url(str(request.base_url))
+        await send_email_verification_email(
+            to_addr=target,
+            user_name=current_user.full_name,
+            verify_token=raw_token,
+            base_url=base_url,
+            db=db,
+        )
+    except Exception as mail_err:
+        logger.warning("Failed to resend email verification to %s: %s", target, mail_err)
+    return {"status": "ok", "message": "Лист для підтвердження надіслано."}
+
+
+async def _consume_email_verification_token(
+    token: str,
+    request: Request,
+    db: AsyncSession,
+) -> User:
+    clean_tok = (token or "").strip()
+    if not clean_tok:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Відсутній токен підтвердження.")
+    token_hash = hashlib.sha256(clean_tok.encode("utf-8")).hexdigest()
+    res = await db.execute(
+        select(EmailVerificationToken).where(
+            EmailVerificationToken.token_hash == token_hash,
+            EmailVerificationToken.used == False,
+            EmailVerificationToken.expires_at > now_utc(),
+        )
+    )
+    rec = res.scalars().first()
+    if not rec:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Недійсне або прострочене посилання для підтвердження email.",
+        )
+    user = await db.get(User, rec.user_id)
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Користувача не знайдено або деактивовано.",
+        )
+    user.email = rec.email
+    user.email_verified = True
+    user.pending_email = None
+    rec.used = True
+    await db.flush()
+    await log_audit(
+        db=db,
+        action="EMAIL_VERIFIED",
+        entity_type="User",
+        entity_id=str(user.id),
+        user_id=user.id,
+        details={"email": rec.email},
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    return user
+
+
+@router.get("/verify-email")
+async def verify_email_get(
+    token: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Підтвердження email за одноразовим посиланням з листа."""
+    user = await _consume_email_verification_token(token, request, db)
+    return {"status": "ok", "message": "Email успішно підтверджено.", "email": user.email}
+
+
+@router.post("/verify-email")
+async def verify_email_post(
+    payload: dict,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Підтвердження email (POST API)."""
+    token = str((payload or {}).get("token") or "")
+    user = await _consume_email_verification_token(token, request, db)
+    return {"status": "ok", "message": "Email успішно підтверджено.", "email": user.email}
 
 
 @router.post("/me/avatar", response_model=UserSummary)
@@ -425,7 +587,8 @@ async def change_own_password(
     )
 
     is_https = (
-        request.url.scheme == "https"
+        settings.is_production
+        or request.url.scheme == "https"
         or request.headers.get("x-forwarded-proto", "").lower() == "https"
     )
     cookie_kwargs = {
@@ -772,7 +935,8 @@ async def poll_telegram_login(
             password_hash=user.password_hash,
         )
         is_https = (
-            request.url.scheme == "https"
+            settings.is_production
+            or request.url.scheme == "https"
             or request.headers.get("x-forwarded-proto", "").lower() == "https"
         )
         cookie_kwargs = {
@@ -1216,7 +1380,8 @@ async def poll_google_login(
             password_hash=user.password_hash,
         )
         is_https = (
-            request.url.scheme == "https"
+            settings.is_production
+            or request.url.scheme == "https"
             or request.headers.get("x-forwarded-proto", "").lower() == "https"
         )
         cookie_kwargs = {

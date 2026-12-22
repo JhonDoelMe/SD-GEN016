@@ -78,6 +78,8 @@ class UserSummary(BaseModel):
     login: str
     full_name: str
     email: Optional[str] = None
+    email_verified: bool = False
+    pending_email: Optional[str] = None
     facility_id: Optional[int] = None
     avatar_url: Optional[str] = None
     is_active: bool
@@ -209,6 +211,8 @@ class UserOut(BaseModel):
     login: str
     full_name: str
     email: Optional[str] = None
+    email_verified: bool = False
+    pending_email: Optional[str] = None
     facility_id: Optional[int] = None
     avatar_url: Optional[str] = None
     is_active: bool

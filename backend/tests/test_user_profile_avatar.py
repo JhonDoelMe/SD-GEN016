@@ -32,7 +32,9 @@ async def test_profile_update_and_avatar_lifecycle(
     )
     assert upd.status_code == 200
     assert upd.json()["full_name"] == "Олександр Іваненко"
-    assert upd.json()["email"] == "oleksandr@example.com"
+    # Soft email verification: existing email stays unchanged until pending_email is confirmed
+    assert upd.json()["email"] == "admin@facility.local"
+    assert upd.json()["pending_email"] == "oleksandr@example.com"
 
     # Invalid email rejected
     bad_upd = await client.put(

@@ -52,16 +52,28 @@ def _get_email_logo_bytes() -> Optional[bytes]:
 
 
 def get_public_base_url(request_base_url: Optional[str] = None) -> str:
-    """Resolve external public base URL (HTTPS) for unsubscribe and reset links."""
-    if request_base_url:
-        return str(request_base_url).rstrip("/")
+    """Resolve external public base URL (HTTPS) for unsubscribe and reset links.
+
+    Prefers the configured PRIMARY_DOMAIN over client-supplied Host/base_url
+    to prevent Host-header poisoning in emailed links.
+    """
     from backend.app.services.settings_service import get_effective_primary_domain
     domain = get_effective_primary_domain().strip("/")
     if domain and domain.lower() not in ("localhost", "127.0.0.1"):
         if domain.startswith(("http://", "https://")):
             return domain.rstrip("/")
         return f"https://{domain}"
+    if request_base_url:
+        return str(request_base_url).rstrip("/")
     return "http://localhost:8000"
+
+
+def _get_email_hmac_secret() -> bytes:
+    """Return signing secret derived from APP_SECRET_KEY (fail-closed if unset)."""
+    raw_secret = (settings.APP_SECRET_KEY or "").strip()
+    if len(raw_secret) < 16:
+        raise ValueError("APP_SECRET_KEY must be configured (at least 16 characters) to sign email tokens.")
+    return hashlib.sha256(f"sdgen-email-token:{raw_secret}".encode("utf-8")).digest()
 
 
 def generate_unsubscribe_token(
@@ -74,7 +86,7 @@ def generate_unsubscribe_token(
     uid_str = str(user_id) if user_id is not None else "0"
     payload = f"{action}|{uid_str}|{clean_email}".encode("utf-8")
     payload_b64 = base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
-    secret = (settings.APP_SECRET_KEY or "sd_gen016_fallback_secret").encode("utf-8")
+    secret = _get_email_hmac_secret()
     sig = hmac.new(secret, payload_b64.encode("ascii"), hashlib.sha256).hexdigest()[:32]
     return f"{payload_b64}.{sig}"
 
@@ -88,7 +100,7 @@ def verify_unsubscribe_token(
         return None
     try:
         payload_b64, sig = token.strip().rsplit(".", 1)
-        secret = (settings.APP_SECRET_KEY or "sd_gen016_fallback_secret").encode("utf-8")
+        secret = _get_email_hmac_secret()
         expected_sig = hmac.new(secret, payload_b64.encode("ascii"), hashlib.sha256).hexdigest()[:32]
         if not hmac.compare_digest(sig, expected_sig):
             return None
@@ -930,6 +942,43 @@ async def send_password_reset_email(
         subject=subject,
         html_body=html_body,
         db=db
+    )
+
+
+async def send_email_verification_email(
+    to_addr: str,
+    user_name: str,
+    verify_token: str,
+    base_url: str = "http://localhost:8000",
+    db: Optional[AsyncSession] = None,
+) -> Dict[str, Any]:
+    """Sends a one-time email verification link with a 24-hour validity."""
+    clean_base = base_url.rstrip("/")
+    verify_url = f"{clean_base}/api/v1/auth/verify-email?token={urllib.parse.quote(verify_token, safe='')}"
+    subject = f"Підтвердження email — {PRODUCT_BRAND_NAME}"
+
+    content = f"""
+    <p>Вітаємо, <strong>{html.escape(user_name)}</strong>!</p>
+    <p>Ви вказали цю адресу електронної пошти у профілі системи {html.escape(PRODUCT_SENDER_NAME)}.</p>
+    <p>Щоб підтвердити email та увімкнути відновлення пароля й сповіщення, натисніть кнопку нижче:</p>
+    <div class="info-box">
+      <strong>⏱ Увага:</strong> Посилання дійсне протягом <strong>24 годин</strong>.
+      Якщо ви не вказували цю адресу, просто проігноруйте лист.
+    </div>
+    """
+
+    button = f"""
+    <div class="btn-container">
+      <a href="{html.escape(verify_url, quote=True)}" class="btn">Підтвердити email</a>
+    </div>
+    """
+
+    html_body = _wrap_html_template("Підтвердження email", content, button)
+    return await send_email_with_failover(
+        to_addr=to_addr,
+        subject=subject,
+        html_body=html_body,
+        db=db,
     )
 
 

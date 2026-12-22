@@ -1,3 +1,4 @@
+import ipaddress
 import re
 from typing import Callable, Optional
 from fastapi import Depends, HTTPException, Request, status
@@ -5,6 +6,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.config import settings
 from backend.app.database import get_db
 from backend.app.core.security import decode_access_token, compute_password_signature
 from backend.app.services.auth_security_service import is_token_revoked_db
@@ -15,14 +17,46 @@ security_scheme = HTTPBearer(auto_error=False)
 _SAFE_IP_RE = re.compile(r"^[0-9a-fA-F:.\-]+$")
 
 
+def _is_trusted_proxy_ip(peer_ip: Optional[str]) -> bool:
+    """Return True only when peer_ip matches a configured trusted reverse proxy IP/CIDR."""
+    if not peer_ip:
+        return False
+    try:
+        ip_obj = ipaddress.ip_address(peer_ip.strip())
+    except ValueError:
+        return False
+    for raw_entry in (settings.TRUSTED_PROXIES or "").split(","):
+        entry = raw_entry.strip()
+        if not entry:
+            continue
+        try:
+            if "/" in entry:
+                if ip_obj in ipaddress.ip_network(entry, strict=False):
+                    return True
+            elif ip_obj == ipaddress.ip_address(entry):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def get_client_ip(request: Request) -> Optional[str]:
     """
     Safely extracts client IP:
-    1. Prioritizes X-Real-IP set by our reverse proxy (Nginx).
-    2. Otherwise takes the LAST valid entry in X-Forwarded-For (appended by trusted reverse proxy),
-       preventing clients from spoofing the first X-Forwarded-For entry.
-    3. Falls back to request.client.host.
+    Only honors forwarding headers (CF-Connecting-IP, X-Real-IP, X-Forwarded-For)
+    when the direct peer (request.client.host) is in TRUSTED_PROXIES.
+    For X-Forwarded-For, walks from the right and returns the first non-trusted hop.
     """
+    peer_ip = request.client.host if request.client else None
+    if not _is_trusted_proxy_ip(peer_ip):
+        return peer_ip
+
+    cf_ip = request.headers.get("CF-Connecting-IP")
+    if cf_ip:
+        candidate = cf_ip.strip()
+        if candidate and len(candidate) <= 45 and _SAFE_IP_RE.match(candidate):
+            return candidate
+
     real_ip = request.headers.get("X-Real-IP")
     if real_ip:
         candidate = real_ip.strip()
@@ -32,12 +66,14 @@ def get_client_ip(request: Request) -> Optional[str]:
     forwarded = request.headers.get("X-Forwarded-For")
     if forwarded:
         parts = [p.strip() for p in forwarded.split(",") if p.strip()]
-        if parts:
-            candidate = parts[-1]
+        for candidate in reversed(parts):
             if len(candidate) <= 45 and _SAFE_IP_RE.match(candidate):
-                return candidate
+                if not _is_trusted_proxy_ip(candidate):
+                    return candidate
+        if parts and len(parts[-1]) <= 45 and _SAFE_IP_RE.match(parts[-1]):
+            return parts[-1]
 
-    return request.client.host if request.client else None
+    return peer_ip
 
 
 def is_user_admin_or_super(user: User) -> bool:

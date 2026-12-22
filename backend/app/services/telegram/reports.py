@@ -81,6 +81,11 @@ async def _render_report_summary_payload(db: AsyncSession, user: User, days: int
             "🔒 Недостатньо прав на перегляд звітів.",
             {"inline_keyboard": [[{"text": "🏠 Меню", "callback_data": "menu"}]]},
         )
+    if not _is_admin_or_super(user) and user.facility_id is None:
+        return (
+            "🔒 До вашого профілю не прив'язано жодного об'єкта.",
+            {"inline_keyboard": [[{"text": "🏠 Меню", "callback_data": "menu"}]]},
+        )
     days = days if days in (1, 7, 30) else 7
     end_dt = now_utc(naive=True)
     start_dt = end_dt - datetime.timedelta(days=days)
@@ -137,6 +142,8 @@ async def _send_signed_pdf_report_to_chat(
     """Генерує підписаний PDF (PAdES + QR) і надсилає його документом у Telegram."""
     if not _can_export_reports(user):
         return False, "🔒 У вашої ролі немає права експорту PDF-звітів (`reports:export`)."
+    if not _is_admin_or_super(user) and user.facility_id is None:
+        return False, "🔒 До вашого профілю не прив'язано жодного об'єкта."
 
     days = days if days in (1, 7, 30) else 7
     end_dt = now_utc(naive=True)

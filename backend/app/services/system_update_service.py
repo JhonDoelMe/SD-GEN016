@@ -168,6 +168,7 @@ async def check_ota_server_update(
         "latest_version": latest_ver,
         "latest_build": latest_build,
         "file_name": data.get("file_name"),
+        "signature_ed25519": data.get("signature_ed25519") or data.get("ed25519_signature"),
         "file_size": data.get("file_size"),
         "sha256": data.get("sha256"),
         "changelog": data.get("changelog") or "",
@@ -218,10 +219,47 @@ def _create_pre_update_backup(root: Path) -> Optional[str]:
     return bname
 
 
+def verify_ota_ed25519_signature(
+    payload_bytes: bytes,
+    signature_b64: Optional[str],
+    public_key_b64: Optional[str],
+) -> None:
+    """Verify detached Ed25519 signature (base64) over OTA package bytes."""
+    import base64
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    pub_raw = (public_key_b64 or "").strip()
+    if not pub_raw:
+        raise ValueError("Публічний ключ Ed25519 для перевірки OTA-пакета не налаштовано (OTA_ED25519_PUBLIC_KEY).")
+    sig_raw = (signature_b64 or "").strip()
+    if not sig_raw:
+        raise ValueError("OTA-пакет не містить обов'язкового підпису Ed25519 (signature_ed25519).")
+    try:
+        pub_bytes = base64.b64decode(pub_raw, validate=True)
+        sig_bytes = base64.b64decode(sig_raw, validate=True)
+        pub_key = Ed25519PublicKey.from_public_bytes(pub_bytes)
+        pub_key.verify(sig_bytes, payload_bytes)
+    except (ValueError, InvalidSignature) as exc:
+        raise ValueError("Недійсний криптографічний підпис Ed25519 OTA-пакета!") from exc
+
+
+def sign_ota_ed25519_bytes(payload_bytes: bytes, private_key_b64: str) -> str:
+    """Create a detached base64 Ed25519 signature for an OTA package (offline release helper)."""
+    import base64
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    priv_bytes = base64.b64decode((private_key_b64 or "").strip(), validate=True)
+    priv_key = Ed25519PrivateKey.from_private_bytes(priv_bytes)
+    return base64.b64encode(priv_key.sign(payload_bytes)).decode("ascii")
+
+
 def apply_server_update_zip(
     zip_bytes: bytes,
     root: Optional[Path] = None,
     expected_sha256: Optional[str] = None,
+    signature_ed25519: Optional[str] = None,
+    public_key_b64: Optional[str] = None,
     run_migrations: bool = True,
     install_deps: bool = True,
 ) -> Dict[str, Any]:
@@ -240,6 +278,11 @@ def apply_server_update_zip(
         actual_sha = hashlib.sha256(zip_bytes).hexdigest().lower()
         if actual_sha != expected_sha256.strip().lower():
             raise ValueError("SHA-256 контрольна сума архіву не збігається!")
+
+    from backend.app.config import settings
+    effective_pub = (public_key_b64 if public_key_b64 is not None else settings.OTA_ED25519_PUBLIC_KEY).strip()
+    if effective_pub or settings.OTA_REQUIRE_SIGNATURE:
+        verify_ota_ed25519_signature(zip_bytes, signature_ed25519, effective_pub)
 
     req_file = base / "backend" / "requirements.txt"
     old_req_sha = hashlib.sha256(req_file.read_bytes()).hexdigest() if req_file.is_file() else ""
@@ -275,7 +318,7 @@ def apply_server_update_zip(
         updated_count = 0
         for info, rel in mapped:
             target = (base / rel).resolve()
-            if not str(target).startswith(str(base.resolve())):
+            if not target.is_relative_to(base.resolve()):
                 raise ValueError(f"Спроба виходу за межі каталогу: {rel}")
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(zf.read(info.filename))

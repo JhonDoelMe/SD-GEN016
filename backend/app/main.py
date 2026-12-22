@@ -143,6 +143,8 @@ def ensure_schema_updates(sync_conn):
         sync_conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_generator_runs_idempotency_key ON generator_runs(idempotency_key)"))
         sync_conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE"))
         sync_conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS notifications_read_at TIMESTAMP"))
+        sync_conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE"))
+        sync_conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_email VARCHAR(255)"))
         sync_conn.execute(text(
             "UPDATE generator_runs SET status = 'COMPLETED', end_time = COALESCE(end_time, start_time), "
             "end_hours = COALESCE(end_hours, start_hours), duration_seconds = COALESCE(duration_seconds, 0), "
@@ -191,6 +193,10 @@ def ensure_schema_updates(sync_conn):
                 sync_conn.execute(text("ALTER TABLE users ADD COLUMN telegram_notifications_enabled BOOLEAN NOT NULL DEFAULT 0"))
             if "notifications_read_at" not in cols:
                 sync_conn.execute(text("ALTER TABLE users ADD COLUMN notifications_read_at TIMESTAMP"))
+            if "email_verified" not in cols:
+                sync_conn.execute(text("ALTER TABLE users ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT 0"))
+            if "pending_email" not in cols:
+                sync_conn.execute(text("ALTER TABLE users ADD COLUMN pending_email VARCHAR(255)"))
 
         if "generator_runs" in tables:
             cols = [c["name"] for c in inspector.get_columns("generator_runs")]
@@ -248,7 +254,7 @@ def ensure_schema_updates(sync_conn):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     from backend.app.config import DEFAULT_ADMIN_PASSWORD
-    from backend.app.core.bootstrap import has_env_file, is_setup_completed, set_setup_required
+    from backend.app.core.bootstrap import get_or_create_setup_token, has_env_file, is_setup_completed, set_setup_required
     from backend.app.models.user import User
     from backend.app.services.settings_service import load_system_settings
 
@@ -265,8 +271,23 @@ async def lifespan(app: FastAPI):
     if tracebox_sdk._client is None:
         tracebox_sdk.enable_early_buffering()
 
-    # 0. Check for insecure default secrets and emit warnings if found
+    # 0. Check for insecure default secrets and fail-closed in production
     settings.check_security_warnings(has_initialized_admin=(is_setup_completed() or zero_env_clean_candidate))
+    if (
+        "pytest" not in sys.modules
+        and settings.is_production
+        and not zero_env_clean_candidate
+        and (
+            settings.APP_SECRET_KEY in (
+                "sd_gen016_default_secret_key_needs_override_32_chars",
+                "change_this_to_a_secure_random_secret_key_minimum_32_chars",
+            )
+            or len(settings.APP_SECRET_KEY) < 32
+        )
+    ):
+        raise RuntimeError(
+            "CRITICAL SECURITY FAILURE: APP_SECRET_KEY is unset, default, or shorter than 32 characters in production."
+        )
 
     # 1. Create DB schema if needed and apply missing columns to existing DBs
     async with engine.begin() as conn:
@@ -282,7 +303,10 @@ async def lifespan(app: FastAPI):
                 await ensure_permissions_and_roles(session)
                 await session.commit()
                 await load_system_settings(session)
+                setup_tok = get_or_create_setup_token()
                 print("[SETUP] Clean instance detected without .env users — Web Setup Wizard enabled at /setup", flush=True)
+                if not os.getenv("SDGEN_SETUP_TOKEN"):
+                    print(f"[SETUP] One-time setup token: {setup_tok}", flush=True)
             else:
                 set_setup_required(False)
                 await seed_initial_data(session)
@@ -366,7 +390,7 @@ def fastapi_docs_kwargs(is_production: bool) -> dict[str, str | None]:
 app = FastAPI(
     title="Service Desk Генератора (SD-GEN016)",
     description="Система оперативного диспетчерського обліку експлуатації мережі бензинових та дизельних генераторів (Multi-site, ПММ, ТО, інвентаризація, Push/Email)",
-    version="6.7.0",
+    version="6.8.0",
     **fastapi_docs_kwargs(settings.is_production),
     lifespan=lifespan,
 )
@@ -457,6 +481,8 @@ async def add_security_headers(request: Request, call_next):
     # MAIN-09: Removed obsolete X-XSS-Protection header in favor of CSP
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    if settings.is_production:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     connect_src = f"'self'{_tracebox_csp_origin()}"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
@@ -825,6 +851,22 @@ if FRONTEND_DIR.exists():
         target_file = (uploads_base / file_path).resolve()
         if not target_file.is_relative_to(uploads_base) or not target_file.is_file():
             return JSONResponse({"error": "Файл не знайдено"}, status_code=404)
+
+        # Enforce facility isolation (IDOR fix) for receipt photos
+        rel_posix = target_file.relative_to(uploads_base).as_posix()
+        if rel_posix.startswith("receipts/"):
+            from backend.app.api.deps import is_user_admin_or_super
+            from backend.app.models.fuel import FuelReceipt
+            if not is_user_admin_or_super(user):
+                if not user.facility_id:
+                    return JSONResponse({"error": "Доступ заборонено"}, status_code=403)
+                cand_paths = (f"/uploads/{rel_posix}", rel_posix, f"uploads/{rel_posix}")
+                receipt_res = await db.execute(
+                    select(FuelReceipt.facility_id).where(FuelReceipt.photo_path.in_(cand_paths))
+                )
+                receipt_fac_id = receipt_res.scalar_one_or_none()
+                if receipt_fac_id is None or int(receipt_fac_id) != int(user.facility_id):
+                    return JSONResponse({"error": "Доступ заборонено"}, status_code=403)
 
         return FileResponse(
             target_file,

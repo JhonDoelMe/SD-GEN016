@@ -20,10 +20,12 @@ from sqlalchemy import func, select
 from backend.app.api.deps import get_client_ip
 from backend.app.config import DEFAULT_SECRET_KEY, settings
 from backend.app.core.bootstrap import (
+    clear_setup_token,
     generate_instance_secret,
     is_setup_required,
     set_setup_required,
     update_instance_config,
+    verify_setup_token,
 )
 from backend.app.core.security import get_password_hash
 from backend.app.database import (
@@ -129,19 +131,30 @@ def _require_setup_open() -> None:
         )
 
 
+def _require_setup_token(request: Request) -> None:
+    provided = request.headers.get("X-Setup-Token") or request.query_params.get("setup_token") or ""
+    if not verify_setup_token(provided):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Недійсний або відсутній одноразовий токен налаштування (X-Setup-Token). Перевірте логи запуску сервера.",
+        )
+
+
 @router.get("/status")
 async def get_setup_status() -> Dict[str, Any]:
     """Check whether initial Web Setup Wizard is currently open."""
     return {
         "setup_required": is_setup_required(),
+        "setup_token_required": is_setup_required(),
         "current_dialect": "sqlite" if settings.is_sqlite else "postgresql",
     }
 
 
 @router.post("/test-db")
-async def test_setup_database(payload: SetupDatabaseConfig) -> Dict[str, Any]:
+async def test_setup_database(payload: SetupDatabaseConfig, request: Request) -> Dict[str, Any]:
     """Verify candidate SQLite or PostgreSQL connectivity during initial setup."""
     _require_setup_open()
+    _require_setup_token(request)
     dsn = payload.build_database_url()
     ok, msg = await probe_database_connection(dsn)
     return {"ok": ok, "message": msg}
@@ -162,6 +175,7 @@ async def complete_initial_setup(
     """
     async with _SETUP_LOCK:
         _require_setup_open()
+        _require_setup_token(request)
 
         # Validate timezone
         tz_clean = (payload.facility_timezone or "Europe/Kyiv").strip()
@@ -268,6 +282,7 @@ async def complete_initial_setup(
             }
         )
         set_setup_required(False)
+        clear_setup_token()
 
         return {
             "status": "ok",

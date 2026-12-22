@@ -5,6 +5,28 @@
 
 ---
 
+## [v6.8.0] — 2026-12-22
+### 🛡️ Комплексний аудит безпеки, Ed25519-підпис OTA, cookie-only Web auth та стабільність PWA (`versionCode: 69`)
+- **Аудит безпеки та hardening бекенду (`main.py`, `config.py`, `deps.py`, `auth.py`, `email_service.py`, `backup_service.py`, `system_update_service.py`, `system.py`):**
+  - Fail-closed старт у `production`, якщо `APP_SECRET_KEY` має дефолтне значення або коротший за 32 символи (за винятком чистого Setup Wizard та `pytest`).
+  - Додано `Strict-Transport-Security: max-age=31536000; includeSubDomains` у `production` і примусовий `secure=True` на всіх 4 `set_cookie` у `auth.py`.
+  - Додано `TRUSTED_PROXIES`: `get_client_ip()` довіряє `CF-Connecting-IP`/`X-Real-IP`/`X-Forwarded-For` лише від довірених проксі (прохід XFF справа наліво).
+  - Додано перевірку власності об'єкта (`facility_id` IDOR-захист) для не-адмінів на `/uploads/receipts/...` та fail-closed перевірку `user.facility_id` у Telegram-звітах (`_render_report_summary_payload`, `_send_signed_pdf_report_to_chat`).
+  - Усунено захардкоджений fallback-секрет у `email_service.py` (fail-closed + domain separation `sdgen-email-token:`), `get_public_base_url()` віддає перевагу `PRIMARY_DOMAIN` (захист від Host-header poisoning).
+  - `_safe_extract_zip` у `backup_service.py` відхиляє POSIX-симлінки; `system_update_service.py` використовує `Path.is_relative_to(...)`; `apply-ota` валідує `https://` та дозволений хост OTA-сервера (`follow_redirects=False`).
+- **Одноразовий setup-токен (`bootstrap.py`, `setup.py`, `setup.html`, `setup.js`):**
+  - Захищено `POST /api/v1/setup/test-db` та `POST /api/v1/setup/complete` одноразовим токеном `X-Setup-Token` (`SDGEN_SETUP_TOKEN` або автогенерація в лог старту), очищається після завершення майстра.
+- **М'яке підтвердження email (`models/user.py`, `schemas/auth.py`, `auth.py`, `email_service.py`, `modals-account.html`, `auth-nav.js`):**
+  - Додано `email_verified`, `pending_email`, таблицю `email_verification_tokens` (одноразове 24-годинне посилання) та ендпоінти `POST /auth/me/resend-email-verification`, `GET/POST /auth/verify-email` без блокування 1-клік входу через Telegram.
+  - У профілі додано статус підтвердження (`Підтверджено` / `Очікує підтвердження` / `Не підтверджено`), м'яку рекомендацію для Telegram-користувачів без email та кнопку «Надіслати лист ще раз».
+- **Cookie-only авторизація для веб-браузера (`frontend/js/core.js`, `frontend/js/auth-nav.js`):**
+  - Веб-браузер більше не зберігає JWT у `localStorage`/`sessionStorage` (тільки `HttpOnly` cookie, старий `sd_token` очищається); `Bearer` збережено для Capacitor Android (`window.isNativeClientApp()`).
+- **Ed25519-підпис OTA-пакетів (`config.py`, `system_update_service.py`, `system.py`, `scripts/generate_ota_keys.py`, `scripts/sign_ota.py`):**
+  - Додано `OTA_ED25519_PUBLIC_KEY`, `OTA_REQUIRE_SIGNATURE`, перевірку підпису до розпакування ZIP та офлайн-утиліти генерації ключів і підпису релізних архівів (приватний ключ не зберігається в репозиторії або на VPS).
+- **Залежності та PWA:**
+  - Закріплено точні версії у `backend/requirements.txt` та оновлено `pyjwt` → `2.15.1` (закрито 15 відомих вразливостей `pip-audit`).
+  - Виправлено `TraceBox Issue #2` (`SecurityError: Script .../sw.js load failed` на iOS Safari): у `frontend/js/index-init.js` додано `return reg.update().catch(...)`.
+
 ## [v6.7.0] — 2026-12-18
 ### 🛡️ Строгий CSP (`script-src 'self'`), Production Hardening та оновлені CI-гейти (`versionCode: 68`)
 - **Повна міграція на строгий Content-Security-Policy (`script-src 'self'` без `'unsafe-inline'`, `backend/app/main.py`):**

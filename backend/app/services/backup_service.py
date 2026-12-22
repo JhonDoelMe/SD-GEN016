@@ -109,6 +109,10 @@ def _safe_extract_zip(zf: zipfile.ZipFile, dest_dir: Path) -> None:
         if info.file_size > 100 * 1024 * 1024:
             raise ValueError(f"Окремий файл в архіві перевищує ліміт 100 МБ: {info.filename}")
 
+        import stat as _stat
+        if _stat.S_ISLNK((info.external_attr >> 16) & 0o170000):
+            raise ValueError(f"Виявлено заборонене символьне посилання (symlink) у архіві: {info.filename}")
+
         clean_name = info.filename.replace("\\", "/")
         if clean_name.startswith("/") or ":" in clean_name:
             raise ValueError(f"Виявлено небезпечний абсолютний або системний шлях у архіві: {info.filename}")

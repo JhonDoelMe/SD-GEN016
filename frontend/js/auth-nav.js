@@ -348,7 +348,57 @@ window.syncProfileModalUI = function (userObj) {
   if (nameSummary) nameSummary.innerText = userObj.full_name || userObj.login;
   if (metaSummary) metaSummary.innerText = `@${userObj.login} • ${getRolesLabelUa(userObj)}`;
   if (fullNameIn) fullNameIn.value = userObj.full_name || '';
-  if (emailIn) emailIn.value = userObj.email || '';
+  if (emailIn) emailIn.value = userObj.email || userObj.pending_email || '';
+
+  const emailVerifyWrap = document.getElementById('profileEmailVerifyWrap');
+  const emailVerifyBadge = document.getElementById('profileEmailVerifyBadge');
+  const emailVerifyText = document.getElementById('profileEmailVerifyText');
+  const btnResendEmail = document.getElementById('btnResendEmailVerification');
+  if (emailVerifyWrap && emailVerifyBadge && emailVerifyText) {
+    const curEmail = (userObj.email || '').trim();
+    const pendingEmail = (userObj.pending_email || '').trim();
+    const isVerified = Boolean(userObj.email_verified);
+    if (pendingEmail) {
+      emailVerifyWrap.style.display = 'flex';
+      emailVerifyBadge.textContent = 'Очікує підтвердження';
+      emailVerifyBadge.className = 'badge badge-warning';
+      emailVerifyText.textContent = `Перевірте лист на ${pendingEmail}`;
+      if (btnResendEmail) btnResendEmail.style.display = 'inline-flex';
+    } else if (curEmail && isVerified) {
+      emailVerifyWrap.style.display = 'flex';
+      emailVerifyBadge.textContent = 'Підтверджено';
+      emailVerifyBadge.className = 'badge badge-running';
+      emailVerifyText.textContent = '';
+      if (btnResendEmail) btnResendEmail.style.display = 'none';
+    } else if (curEmail && !isVerified) {
+      emailVerifyWrap.style.display = 'flex';
+      emailVerifyBadge.textContent = 'Не підтверджено';
+      emailVerifyBadge.className = 'badge badge-stopped';
+      emailVerifyText.textContent = 'Підтвердьте адресу для відновлення пароля та сповіщень.';
+      if (btnResendEmail) btnResendEmail.style.display = 'inline-flex';
+    } else if (userObj.telegram_id) {
+      emailVerifyWrap.style.display = 'flex';
+      emailVerifyBadge.textContent = 'Рекомендовано';
+      emailVerifyBadge.className = 'badge badge-stopped';
+      emailVerifyText.textContent = 'Додайте email для відновлення доступу та важливих сповіщень.';
+      if (btnResendEmail) btnResendEmail.style.display = 'none';
+    } else {
+      emailVerifyWrap.style.display = 'none';
+    }
+    if (btnResendEmail && !btnResendEmail.dataset.boundVerify) {
+      btnResendEmail.dataset.boundVerify = '1';
+      btnResendEmail.addEventListener('click', async () => {
+        btnResendEmail.disabled = true;
+        try {
+          const res = await api('/auth/me/resend-email-verification', { method: 'POST' });
+          showToast(res?.message || 'Лист для підтвердження надіслано.', 'success');
+        } catch (_) {
+        } finally {
+          btnResendEmail.disabled = false;
+        }
+      });
+    }
+  }
   if (emailNotifyIn) emailNotifyIn.checked = userObj.email_notifications_enabled !== false;
   if (tgNotifyIn) {
     const hasTgLinked = Boolean(userObj.telegram_id);
@@ -447,9 +497,36 @@ window.deleteMyAvatar = async function () {
 // Auth Lifecycle (Optimized Non-Blocking Parallel Boot)
 // ---------------------------------------------------------------------------
 
+function _persistSessionToken(accessToken, rememberMe) {
+  const isNative = typeof window.isNativeClientApp === 'function' && window.isNativeClientApp();
+  if (!isNative) {
+    // Web browser relies solely on the server-issued HttpOnly cookie.
+    token = null;
+    try {
+      localStorage.removeItem('sd_token');
+      sessionStorage.removeItem('sd_token');
+    } catch (_) {}
+    localStorage.setItem('sd_remember_me', rememberMe ? 'true' : 'false');
+    return;
+  }
+  token = accessToken;
+  if (rememberMe) {
+    localStorage.setItem('sd_token', token);
+    sessionStorage.removeItem('sd_token');
+    localStorage.setItem('sd_remember_me', 'true');
+  } else {
+    sessionStorage.setItem('sd_token', token);
+    localStorage.removeItem('sd_token');
+    localStorage.setItem('sd_remember_me', 'false');
+  }
+}
+
 async function checkAuth() {
-  if (!token) {
+  const isNative = typeof window.isNativeClientApp === 'function' && window.isNativeClientApp();
+  if (isNative && !token) {
     token = localStorage.getItem('sd_token') || sessionStorage.getItem('sd_token');
+  } else if (!isNative) {
+    token = null;
   }
 
   // Mount dashboard view HTML in parallel with auth check to save an entire RTT
@@ -468,7 +545,7 @@ async function checkAuth() {
     }
   } catch (err) {
     await dashMountPromise;
-    if (err && err.isOffline && token && typeof window.OfflineQueue === 'object') {
+    if (err && err.isOffline && (token || !isNative) && typeof window.OfflineQueue === 'object') {
       const cachedMe = await window.OfflineQueue.cacheGet('/auth/me');
       if (cachedMe && cachedMe.data) {
         currentUser = cachedMe.data;
@@ -586,15 +663,7 @@ document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
       dashMountPromise
     ]);
 
-    token = res.access_token;
-    if (rememberMe) {
-      localStorage.setItem('sd_token', token);
-      localStorage.setItem('sd_remember_me', 'true');
-    } else {
-      sessionStorage.setItem('sd_token', token);
-      localStorage.removeItem('sd_token');
-      localStorage.setItem('sd_remember_me', 'false');
-    }
+    _persistSessionToken(res.access_token, rememberMe);
     currentUser = res.user;
     window.updateAccountHeaderUI();
     hideAuthScreen();
@@ -1107,7 +1176,12 @@ document.addEventListener('submit', async (e) => {
       }
       window.updateAccountHeaderUI();
       window.syncProfileModalUI(currentUser);
-      showToast('Дані профілю збережено!', 'success');
+      showToast(
+        updated && updated.pending_email
+          ? `Дані збережено. Лист для підтвердження надіслано на ${updated.pending_email}.`
+          : 'Дані профілю збережено!',
+        'success'
+      );
     } catch (_) {
     } finally {
       if (btn) btn.disabled = false;
@@ -1140,15 +1214,8 @@ document.addEventListener('submit', async (e) => {
         body: JSON.stringify({ current_password: curPwd, new_password: newPwd })
       });
       if (res && res.access_token) {
-        token = res.access_token;
         const rememberMe = localStorage.getItem('sd_remember_me') !== 'false' && (localStorage.getItem('sd_token') !== null || sessionStorage.getItem('sd_token') === null);
-        if (rememberMe) {
-          localStorage.setItem('sd_token', token);
-          sessionStorage.removeItem('sd_token');
-        } else {
-          sessionStorage.setItem('sd_token', token);
-          localStorage.removeItem('sd_token');
-        }
+        _persistSessionToken(res.access_token, rememberMe);
         if (res.user) currentUser = res.user;
       }
       form.reset();
@@ -1486,15 +1553,7 @@ window.startTelegramLoginFlow = async function () {
           return;
         }
         if (pollData.status === 'confirmed' && pollData.access_token) {
-          token = pollData.access_token;
-          if (rememberMe) {
-            localStorage.setItem('sd_token', token);
-            localStorage.setItem('sd_remember_me', 'true');
-          } else {
-            sessionStorage.setItem('sd_token', token);
-            localStorage.removeItem('sd_token');
-            localStorage.setItem('sd_remember_me', 'false');
-          }
+          _persistSessionToken(pollData.access_token, rememberMe);
           currentUser = pollData.user;
           window.updateAccountHeaderUI();
           hideAuthScreen();
@@ -1722,15 +1781,7 @@ window.startGoogleLoginFlow = async function () {
           return;
         }
         if (pollData.status === 'confirmed' && pollData.access_token) {
-          token = pollData.access_token;
-          if (rememberMe) {
-            localStorage.setItem('sd_token', token);
-            localStorage.setItem('sd_remember_me', 'true');
-          } else {
-            sessionStorage.setItem('sd_token', token);
-            localStorage.removeItem('sd_token');
-            localStorage.setItem('sd_remember_me', 'false');
-          }
+          _persistSessionToken(pollData.access_token, rememberMe);
           currentUser = pollData.user;
           window.updateAccountHeaderUI();
           hideAuthScreen();

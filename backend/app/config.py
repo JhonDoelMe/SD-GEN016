@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     PRIMARY_DOMAIN: str = "sdgen.pp.ua"
     ALLOWED_HOSTS: str = ""
     CORS_ORIGINS: str = ""
+    TRUSTED_PROXIES: str = "127.0.0.1,::1"
     LOGIN_MAX_ATTEMPTS: int = 5
     LOGIN_LOCKOUT_SECONDS: int = 300
 
@@ -58,6 +59,10 @@ class Settings(BaseSettings):
     TRACEBOX_URL: str = ""
     TRACEBOX_API_KEY: str = ""
     TRACEBOX_BROWSER_API_KEY: str = ""
+
+    # OTA package Ed25519 signature verification (private key stays offline on release machine)
+    OTA_ED25519_PUBLIC_KEY: str = ""
+    OTA_REQUIRE_SIGNATURE: bool = False
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod

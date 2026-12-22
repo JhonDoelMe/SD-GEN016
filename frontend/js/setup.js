@@ -24,8 +24,17 @@
     document.getElementById('pgFields').style.display = type === 'postgresql' ? 'block' : 'none';
   }
 
+  function getSetupToken() {
+    const el = document.getElementById('wizSetupToken');
+    return el ? el.value.trim() : '';
+  }
+
   function validateStep(step) {
     clearBanner();
+    if (!getSetupToken()) {
+      showBanner('Вкажіть одноразовий токен налаштування (X-Setup-Token з логів запуску сервера)', 'error');
+      return false;
+    }
     if (step === 1) {
       if (document.getElementById('wizOrgName').value.trim().length < 2) {
         showBanner('Вкажіть назву організації (мінімум 2 символи)', 'error');
@@ -81,13 +90,18 @@
 
   async function testDbConnection(btn) {
     clearBanner();
+    const setupToken = getSetupToken();
+    if (!setupToken) {
+      showBanner('Вкажіть одноразовий токен налаштування перед перевіркою БД', 'error');
+      return;
+    }
     const orig = btn.textContent;
     btn.disabled = true;
     btn.textContent = '⏳ Перевірка...';
     try {
       const res = await fetch('/api/v1/setup/test-db', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Setup-Token': setupToken },
         body: JSON.stringify(buildDbPayload()),
       });
       const data = await res.json();
@@ -126,7 +140,7 @@
     try {
       const res = await fetch('/api/v1/setup/complete', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Setup-Token': getSetupToken() },
         body: JSON.stringify(payload),
       });
       const data = await res.json();

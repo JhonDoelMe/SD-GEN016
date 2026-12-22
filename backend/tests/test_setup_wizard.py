@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from backend.app.config import settings
 from backend.app.core.bootstrap import (
+    get_or_create_setup_token,
     is_setup_required,
     load_instance_config,
     set_setup_required,
@@ -76,8 +77,17 @@ async def test_clean_install_setup_wizard_flow_and_permanent_lock(tmp_path, monk
             assert r_page.status_code == 200
             assert "Початкове налаштування SD-GEN016" in r_page.text
 
+            # Missing setup token must be rejected with 403
+            r_no_tok = await setup_client.post(
+                "/api/v1/setup/test-db",
+                json={"db_type": "sqlite", "sqlite_filename": wizard_db_name},
+            )
+            assert r_no_tok.status_code == 403
+
+            setup_headers = {"X-Setup-Token": get_or_create_setup_token()}
             r_probe = await setup_client.post(
                 "/api/v1/setup/test-db",
+                headers=setup_headers,
                 json={"db_type": "sqlite", "sqlite_filename": wizard_db_name},
             )
             assert r_probe.status_code == 200
@@ -85,6 +95,7 @@ async def test_clean_install_setup_wizard_flow_and_permanent_lock(tmp_path, monk
 
             r_done = await setup_client.post(
                 "/api/v1/setup/complete",
+                headers=setup_headers,
                 json={
                     "db_type": "sqlite",
                     "sqlite_filename": wizard_db_name,
