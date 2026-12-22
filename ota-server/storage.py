@@ -113,6 +113,7 @@ class OtaStorage:
                     stored_name TEXT NOT NULL,
                     file_size INTEGER NOT NULL,
                     sha256 TEXT NOT NULL,
+                    signature_ed25519 TEXT NOT NULL DEFAULT '',
                     changelog TEXT NOT NULL DEFAULT '',
                     is_active INTEGER NOT NULL DEFAULT 0,
                     download_count INTEGER NOT NULL DEFAULT 0,
@@ -120,6 +121,9 @@ class OtaStorage:
                 );
                 """
             )
+            cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(server_packages)").fetchall()}
+            if "signature_ed25519" not in cols:
+                conn.execute("ALTER TABLE server_packages ADD COLUMN signature_ed25519 TEXT NOT NULL DEFAULT ''")
             now_iso = datetime.now(timezone.utc).isoformat()
             conn.execute(
                 """
@@ -151,6 +155,7 @@ class OtaStorage:
             "file_name": str(row["file_name"]),
             "file_size": int(row["file_size"]),
             "sha256": str(row["sha256"]),
+            "signature_ed25519": str(row["signature_ed25519"] or "") if "signature_ed25519" in row.keys() else "",
             "changelog": str(row["changelog"] or ""),
             "download_count": int(row["download_count"] or 0),
             "published_at": str(row["published_at"]),
@@ -499,6 +504,7 @@ class OtaStorage:
             "file_name": str(row["file_name"]),
             "file_size": int(row["file_size"]),
             "sha256": str(row["sha256"]),
+            "signature_ed25519": str(row["signature_ed25519"] or "") if "signature_ed25519" in row.keys() else "",
             "changelog": str(row["changelog"] or ""),
             "download_count": int(row["download_count"] or 0),
             "published_at": str(row["published_at"]),
@@ -544,6 +550,7 @@ class OtaStorage:
                 "file_name": "",
                 "file_size": 0,
                 "sha256": "",
+                "signature_ed25519": "",
                 "changelog": "",
                 "download_url": f"{self.public_base_url}/download/web/latest.zip",
                 "landing_url": f"{self.public_base_url}/",
@@ -856,6 +863,7 @@ class OtaStorage:
             "file_name": str(row["file_name"]),
             "file_size": int(row["file_size"]),
             "sha256": str(row["sha256"]),
+            "signature_ed25519": str(row["signature_ed25519"] or "") if "signature_ed25519" in row.keys() else "",
             "changelog": str(row["changelog"] or ""),
             "download_count": int(row["download_count"] or 0),
             "published_at": str(row["published_at"]),
@@ -881,6 +889,7 @@ class OtaStorage:
                 "file_name": "",
                 "file_size": 0,
                 "sha256": "",
+                "signature_ed25519": "",
                 "changelog": "",
                 "download_count": 0,
                 "published_at": None,
@@ -909,6 +918,7 @@ class OtaStorage:
         version_code: int,
         version_name: str,
         changelog: str = "",
+        signature_ed25519: str = "",
         replace: bool = False,
     ) -> dict[str, Any]:
         """Validate server distribution ZIP archive, compute SHA-256, store on disk and activate."""
@@ -996,7 +1006,7 @@ class OtaStorage:
                             """
                             UPDATE server_packages
                             SET version_name = ?, file_name = ?, stored_name = ?,
-                                file_size = ?, sha256 = ?, changelog = ?,
+                                file_size = ?, sha256 = ?, signature_ed25519 = ?, changelog = ?,
                                 is_active = 1, published_at = ?
                             WHERE version_code = ?
                             """,
@@ -1006,6 +1016,7 @@ class OtaStorage:
                                 stored_name,
                                 total_bytes,
                                 sha256_hex,
+                                (signature_ed25519 or "").strip(),
                                 (changelog or "").strip(),
                                 now_iso,
                                 version_code,
@@ -1016,8 +1027,8 @@ class OtaStorage:
                             """
                             INSERT INTO server_packages (
                                 version_code, version_name, file_name, stored_name,
-                                file_size, sha256, changelog, is_active, download_count, published_at
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
+                                file_size, sha256, signature_ed25519, changelog, is_active, download_count, published_at
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
                             """,
                             (
                                 version_code,
@@ -1026,6 +1037,7 @@ class OtaStorage:
                                 stored_name,
                                 total_bytes,
                                 sha256_hex,
+                                (signature_ed25519 or "").strip(),
                                 (changelog or "").strip(),
                                 now_iso,
                             ),

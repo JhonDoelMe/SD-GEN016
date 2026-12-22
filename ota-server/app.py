@@ -471,6 +471,7 @@ def create_ota_app(
         version_code: int = Form(...),
         version_name: str = Form(...),
         changelog: str = Form(default=""),
+        signature_ed25519: str = Form(default=""),
         replace: bool = Form(default=False),
     ) -> JSONResponse:
         filename = (file.filename or "").lower()
@@ -485,6 +486,7 @@ def create_ota_app(
                 version_code=version_code,
                 version_name=version_name,
                 changelog=changelog,
+                signature_ed25519=signature_ed25519,
                 replace=replace,
             )
         except OtaValidationError as exc:

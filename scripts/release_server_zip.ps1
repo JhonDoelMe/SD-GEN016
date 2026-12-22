@@ -53,6 +53,23 @@ if (-not (Test-Path $zipPath)) {
     throw "Не знайдено архів: $zipPath"
 }
 
+$sigEd25519 = ""
+$defaultKeyPath = Join-Path $env:USERPROFILE ".sdgen-keys\ota-ed25519.key"
+$signScript = Join-Path $RepoRoot "scripts\sign_ota.py"
+if ((Test-Path $defaultKeyPath) -and (Test-Path $signScript)) {
+    Write-Host "  Підпис Ed25519 локальним ключем..." -ForegroundColor Cyan
+    $sigOut = & python $signScript $zipPath --key $defaultKeyPath
+    if ($LASTEXITCODE -ne 0) { throw "Не вдалося підписати серверний ZIP через Ed25519." }
+    foreach ($line in $sigOut) {
+        if ($line -match '^signature_ed25519=(.+)$') {
+            $sigEd25519 = $Matches[1].Trim()
+        }
+    }
+    if ($sigEd25519) {
+        Write-Host "  Ed25519-підпис створено." -ForegroundColor Green
+    }
+}
+
 Write-Host "`n[2/2] Публікація серверного інсталяційного ZIP на $OtaBaseUrl..." -ForegroundColor Cyan
 $uploadUrl = "$OtaBaseUrl/api/server/releases"
 $curlArgs = @(
@@ -64,6 +81,7 @@ $curlArgs = @(
     "-F", "version_name=$verName",
     "-F", "replace=$($Replace.IsPresent.ToString().ToLower())"
 )
+if ($sigEd25519) { $curlArgs += @("--form-string", "signature_ed25519=$sigEd25519") }
 if ($Changelog) { $curlArgs += @("--form-string", "changelog=$Changelog") }
 $curlArgs += $uploadUrl
 
