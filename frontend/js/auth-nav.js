@@ -739,7 +739,7 @@ window.logout = async function () {
   try {
     // Best-effort cleanup of browser Web Push subscription on logout so the next user on a shared browser
     // does not inherit the previous user's endpoint and trigger NOTIF-02 403 conflicts.
-    if (token && 'serviceWorker' in navigator && 'PushManager' in window) {
+    if (currentUser && 'serviceWorker' in navigator && 'PushManager' in window) {
       await Promise.race([
         (async () => {
           const reg = await navigator.serviceWorker.getRegistration();
@@ -747,7 +747,7 @@ window.logout = async function () {
           if (sub && sub.endpoint) {
             await fetch('/api/v1/notifications/unsubscribe', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+              headers: token ? { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` } : { 'Content-Type': 'application/json' },
               body: JSON.stringify({ endpoint: sub.endpoint }),
             }).catch(() => {});
             await sub.unsubscribe().catch(() => {});

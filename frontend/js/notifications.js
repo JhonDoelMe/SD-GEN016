@@ -109,6 +109,14 @@ function getToastTypeForNotificationEvent(eventType) {
   }
 }
 
+function getNotificationAuthHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 window.syncPushSubscriptionWithServer = async function(silent = true) {
   const fcmPlugin = getNativeFcmPlugin();
   if (fcmPlugin) {
@@ -149,16 +157,26 @@ window.syncPushSubscriptionWithServer = async function(silent = true) {
   if (silent && window._pushServiceUnavailable) {
     return false;
   }
-  if (!token || !currentUser || Notification.permission !== 'granted') {
+  if (!currentUser || Notification.permission !== 'granted') {
     return false;
   }
 
   try {
-    const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+    const headers = getNotificationAuthHeaders();
     const vapidFetch = await fetch('/api/v1/notifications/vapid-public-key', { headers });
-    if (!vapidFetch.ok) return false;
+    if (!vapidFetch.ok) {
+      if (!silent) {
+        showToast(`Не вдалося отримати ключ сповіщень (${vapidFetch.status})`, 'error');
+      }
+      return false;
+    }
     const vapidRes = await vapidFetch.json();
-    if (!vapidRes || !vapidRes.public_key) return false;
+    if (!vapidRes || !vapidRes.public_key) {
+      if (!silent) {
+        showToast('Сервер не повернув VAPID-ключ для Web Push', 'error');
+      }
+      return false;
+    }
 
     const applicationServerKey = urlBase64ToUint8Array(vapidRes.public_key);
     const reg = await navigator.serviceWorker.ready;
@@ -251,9 +269,9 @@ window.syncPushSubscriptionWithServer = async function(silent = true) {
 };
 
 window.pollRecentNotifications = async function(isInitial = false) {
-  if (!token || !currentUser || !hasPermission('notifications:view')) return;
+  if (!currentUser || !hasPermission('notifications:view')) return;
   try {
-    const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
+    const headers = getNotificationAuthHeaders();
     const res = await fetch('/api/v1/notifications/logs?limit=5', { headers });
     if (!res.ok) return;
     const logs = await res.json();
@@ -952,7 +970,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupPwaInstall();
   checkAuth();
   setInterval(() => {
-    if (!document.hidden && token) refreshServerStatus();
+    if (!document.hidden && currentUser) refreshServerStatus();
   }, 30000);
   setTimeout(checkPushSubscriptionStatus, 1500);
 
@@ -1003,7 +1021,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   window.refreshActiveAppState = async (reason = 'interval', force = false) => {
-    if (_isBgRefreshRunning || document.hidden || !token || !currentUser) return;
+    if (_isBgRefreshRunning || document.hidden || !currentUser) return;
     _isBgRefreshRunning = true;
     const nowTs = Date.now();
     _lastBgRefreshAt = nowTs;
@@ -1057,7 +1075,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const now = Date.now();
     if (now - _lastNativeResumeAt < 3000) return;
     _lastNativeResumeAt = now;
-    if (!token || !currentUser) return;
+    if (!currentUser) return;
     if (typeof refreshServerStatus === 'function') refreshServerStatus();
     window.refreshActiveAppState(`native:${reason}`, false);
     if (typeof window.OfflineQueue === 'object' && navigator.onLine) {
@@ -1069,7 +1087,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setInterval(() => window.refreshActiveAppState('interval', false), 30000);
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && token && currentUser && (Date.now() - _lastBgRefreshAt > 15000)) {
+    if (!document.hidden && currentUser && (Date.now() - _lastBgRefreshAt > 15000)) {
       if (typeof refreshServerStatus === 'function') refreshServerStatus();
       window.refreshActiveAppState('visibility', false);
     }
@@ -1192,15 +1210,16 @@ function _renderBellFeed(data) {
 }
 
 window.loadBellFeed = async function(interactive = false) {
-  if (!token || !currentUser) return null;
+  if (!currentUser) return null;
+  const listEl = document.getElementById('notificationsBellList');
   try {
     const res = await fetch('/api/v1/notifications/feed?limit=25', {
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      }
+      headers: getNotificationAuthHeaders()
     });
     if (!res.ok) {
+      if (listEl && listEl.textContent && listEl.textContent.includes('Завантаження')) {
+        listEl.innerHTML = '<div class="notifications-bell-empty">Не вдалося завантажити сповіщення</div>';
+      }
       if (interactive) showToast('Не вдалося завантажити сповіщення', 'error');
       return null;
     }
@@ -1208,6 +1227,9 @@ window.loadBellFeed = async function(interactive = false) {
     _renderBellFeed(data);
     return data;
   } catch (_) {
+    if (listEl && listEl.textContent && listEl.textContent.includes('Завантаження')) {
+      listEl.innerHTML = '<div class="notifications-bell-empty">Помилка з’єднання зі стрічкою сповіщень</div>';
+    }
     if (interactive) showToast('Помилка з’єднання зі стрічкою сповіщень', 'error');
     return null;
   }
@@ -1262,7 +1284,7 @@ window.toggleNotificationsBell = function(e) {
 };
 
 window.markAllNotificationsRead = async function() {
-  if (!token || !currentUser) return;
+  if (!currentUser) return;
   try {
     await api('/notifications/read', { method: 'POST' });
     await window.loadBellFeed(false);
