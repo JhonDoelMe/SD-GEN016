@@ -14,7 +14,17 @@
           console.log('ServiceWorker registered:', reg.scope);
           return reg.update().catch((err) => console.debug('ServiceWorker update skipped:', err));
         })
-        .catch((err) => console.warn('ServiceWorker error:', err));
+        .catch((err) => {
+          const msg = String(err?.message || err || '');
+          const isCrawlerOrBlocked =
+            /rejected|unsupported|not allowed|security/i.test(msg) ||
+            /Googlebot|Google-Read-Aloud|AdsBot|bingbot|YandexBot/i.test(navigator.userAgent || '');
+          if (isCrawlerOrBlocked) {
+            console.debug('ServiceWorker registration skipped:', msg);
+          } else {
+            console.warn('ServiceWorker error:', err);
+          }
+        });
     });
   }
 })();

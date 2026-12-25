@@ -480,7 +480,13 @@ class AlertsInUaProvider(BaseAlertProvider):
                         _GLOBAL_ALERTS_IN_UA_CACHE["fetched_at"] = now_ts
                         cached_alerts = _GLOBAL_ALERTS_IN_UA_CACHE["alerts"]
                     else:
-                        logger.warning(f"alerts.in.ua API status: {res.status_code}")
+                        if res.status_code in (500, 502, 503, 504) and fetched_at > 0.0:
+                            logger.info(
+                                "Тимчасова помилка alerts.in.ua (HTTP %s) — використовуємо кеш",
+                                res.status_code,
+                            )
+                        else:
+                            logger.warning(f"alerts.in.ua API status: {res.status_code}")
                         if fetched_at == 0.0:
                             return None
             except httpx.RequestError as e:
