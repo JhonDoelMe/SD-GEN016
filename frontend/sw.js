@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sd-gen016-v6.8.0-r1';
+const CACHE_NAME = 'sd-gen016-v6.8.0-r2';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -13,7 +13,7 @@ const STATIC_ASSETS = [
   '/frontend/js/csp-actions.js?v=6.8.0',
   '/frontend/js/index-init.js?v=6.8.0',
   '/frontend/js/core.js?v=6.8.0',
-  '/frontend/js/offline-queue.js?v=6.8.0',
+  '/frontend/js/offline-queue.js?v=6.8.0-r2',
   '/frontend/js/theme-format.js?v=6.8.0',
   '/frontend/js/auth-nav.js?v=6.8.0-r1',
   '/frontend/js/dashboard.js?v=6.8.0',
@@ -24,7 +24,7 @@ const STATIC_ASSETS = [
   '/frontend/js/fuel.js?v=6.8.0',
   '/frontend/js/operations.js?v=6.8.0',
   '/frontend/js/audit-reports.js?v=6.8.0',
-  '/frontend/js/measurement.js?v=6.8.0',
+  '/frontend/js/measurement.js?v=6.8.0-r2',
   '/frontend/js/admin-users.js?v=6.8.0',
   '/frontend/js/admin-facilities.js?v=6.8.0',
   '/frontend/js/admin-settings.js?v=6.8.0',

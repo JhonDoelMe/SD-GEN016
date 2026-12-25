@@ -5,7 +5,7 @@
 window._measurementState = null;
 
 async function loadMeasurementStatus() {
-  if (!token || !currentFacilityId) {
+  if (!currentUser || !currentFacilityId) {
     window._measurementState = null;
     updateMeasurementHeaderUI();
     return null;

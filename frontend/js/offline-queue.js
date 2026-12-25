@@ -650,15 +650,18 @@
 
   async function _sendSingleQueueItem(item) {
     const authToken = (typeof token !== 'undefined' && token) || localStorage.getItem('sd_token') || sessionStorage.getItem('sd_token');
-    if (!authToken) {
+    const hasSession = typeof currentUser !== 'undefined' && !!currentUser;
+    if (!authToken && !hasSession) {
       return { outcome: 'auth_required', message: 'Необхідно увійти в систему для синхронізації.' };
     }
 
     const headers = {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${authToken}`,
       'Idempotency-Key': item.idempotency_key,
     };
+    if (authToken) {
+      headers['Authorization'] = `Bearer ${authToken}`;
+    }
 
     let abortCtrl = null;
     let timeoutId = null;
@@ -1250,7 +1253,8 @@
       return;
     }
     const authToken = (typeof token !== 'undefined' && token) || localStorage.getItem('sd_token') || sessionStorage.getItem('sd_token');
-    if (!authToken) return;
+    const hasSession = typeof currentUser !== 'undefined' && !!currentUser;
+    if (!authToken && !hasSession) return;
 
     const delay = typeof customDelayMs === 'number'
       ? customDelayMs
