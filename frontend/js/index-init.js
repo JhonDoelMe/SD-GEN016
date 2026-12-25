@@ -16,10 +16,8 @@
         })
         .catch((err) => {
           const msg = String(err?.message || err || '');
-          const isCrawlerOrBlocked =
-            /rejected|unsupported|not allowed|security/i.test(msg) ||
-            /Googlebot|Google-Read-Aloud|AdsBot|bingbot|YandexBot/i.test(navigator.userAgent || '');
-          if (isCrawlerOrBlocked) {
+          const isCrawler = /Googlebot|Google-Read-Aloud|AdsBot|bingbot|YandexBot/i.test(navigator.userAgent || '');
+          if (isCrawler || /^rejected$/i.test(msg.trim())) {
             console.debug('ServiceWorker registration skipped:', msg);
           } else {
             console.warn('ServiceWorker error:', err);

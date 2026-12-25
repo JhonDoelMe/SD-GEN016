@@ -109,14 +109,6 @@ function getToastTypeForNotificationEvent(eventType) {
   }
 }
 
-function getNotificationAuthHeaders() {
-  const headers = { 'Content-Type': 'application/json' };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-  return headers;
-}
-
 window.syncPushSubscriptionWithServer = async function(silent = true) {
   const fcmPlugin = getNativeFcmPlugin();
   if (fcmPlugin) {
@@ -157,20 +149,15 @@ window.syncPushSubscriptionWithServer = async function(silent = true) {
   if (silent && window._pushServiceUnavailable) {
     return false;
   }
+  if (window.DemoSandbox?.isActive?.()) {
+    return false;
+  }
   if (!currentUser || Notification.permission !== 'granted') {
     return false;
   }
 
   try {
-    const headers = getNotificationAuthHeaders();
-    const vapidFetch = await fetch('/api/v1/notifications/vapid-public-key', { headers });
-    if (!vapidFetch.ok) {
-      if (!silent) {
-        showToast(`Не вдалося отримати ключ сповіщень (${vapidFetch.status})`, 'error');
-      }
-      return false;
-    }
-    const vapidRes = await vapidFetch.json();
+    const vapidRes = await api('/notifications/vapid-public-key', { suppressToast: true });
     if (!vapidRes || !vapidRes.public_key) {
       if (!silent) {
         showToast('Сервер не повернув VAPID-ключ для Web Push', 'error');
@@ -211,32 +198,28 @@ window.syncPushSubscriptionWithServer = async function(silent = true) {
       };
     };
 
-    let subRes = await fetch('/api/v1/notifications/subscribe', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(buildSubPayload(sub))
-    });
-
-    // Self-heal if endpoint was previously bound to another user on this shared browser (403)
-    if (subRes.status === 403) {
-      try { await sub.unsubscribe(); } catch (_) {}
-      sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey
-      });
-      subRes = await fetch('/api/v1/notifications/subscribe', {
+    try {
+      await api('/notifications/subscribe', {
         method: 'POST',
-        headers,
-        body: JSON.stringify(buildSubPayload(sub))
+        body: JSON.stringify(buildSubPayload(sub)),
+        suppressToast: true,
       });
-    }
-
-    if (!subRes.ok) {
-      if (!silent) {
-        const errData = await subRes.json().catch(() => null);
-        throw new Error(extractErrorMessage(errData, `Помилка реєстрації підписки (${subRes.status})`));
+    } catch (subErr) {
+      // Self-heal if endpoint was previously bound to another user on this shared browser (403)
+      if (subErr && subErr.httpStatus === 403) {
+        try { await sub.unsubscribe(); } catch (_) {}
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey
+        });
+        await api('/notifications/subscribe', {
+          method: 'POST',
+          body: JSON.stringify(buildSubPayload(sub)),
+          suppressToast: true,
+        });
+      } else {
+        throw subErr;
       }
-      return false;
     }
 
     checkPushSubscriptionStatus();
@@ -271,10 +254,7 @@ window.syncPushSubscriptionWithServer = async function(silent = true) {
 window.pollRecentNotifications = async function(isInitial = false) {
   if (!currentUser || !hasPermission('notifications:view')) return;
   try {
-    const headers = getNotificationAuthHeaders();
-    const res = await fetch('/api/v1/notifications/logs?limit=5', { headers });
-    if (!res.ok) return;
-    const logs = await res.json();
+    const logs = await api('/notifications/logs?limit=5', { suppressToast: true });
     if (!Array.isArray(logs) || logs.length === 0) return;
 
     let lastSeenId = parseInt(localStorage.getItem('sd_last_seen_notif_id') || '0', 10);
@@ -1213,24 +1193,14 @@ window.loadBellFeed = async function(interactive = false) {
   if (!currentUser) return null;
   const listEl = document.getElementById('notificationsBellList');
   try {
-    const res = await fetch('/api/v1/notifications/feed?limit=25', {
-      headers: getNotificationAuthHeaders()
-    });
-    if (!res.ok) {
-      if (listEl && listEl.textContent && listEl.textContent.includes('Завантаження')) {
-        listEl.innerHTML = '<div class="notifications-bell-empty">Не вдалося завантажити сповіщення</div>';
-      }
-      if (interactive) showToast('Не вдалося завантажити сповіщення', 'error');
-      return null;
-    }
-    const data = await res.json();
+    const data = await api('/notifications/feed?limit=25', { suppressToast: true });
     _renderBellFeed(data);
     return data;
-  } catch (_) {
+  } catch (err) {
     if (listEl && listEl.textContent && listEl.textContent.includes('Завантаження')) {
-      listEl.innerHTML = '<div class="notifications-bell-empty">Помилка з’єднання зі стрічкою сповіщень</div>';
+      listEl.innerHTML = '<div class="notifications-bell-empty">Не вдалося завантажити сповіщення</div>';
     }
-    if (interactive) showToast('Помилка з’єднання зі стрічкою сповіщень', 'error');
+    if (interactive) showToast(err?.message || 'Не вдалося завантажити сповіщення', 'error');
     return null;
   }
 };

@@ -5,6 +5,22 @@
 
 ---
 
+## [v6.8.1] — 2026-12-25
+### 🔧 Cookie-only Web Auth фікси (сповіщення, заміри, офлайн-черга), уніфікація `api()`, backoff `alerts.in.ua` та Ed25519-підпис у OTA-сервері (`versionCode: 70`)
+- **Сумісність веб-клієнта з `HttpOnly` cookie-авторизацією (`frontend/js/core.js`, `notifications.js`, `auth-nav.js`, `measurement.js`, `offline-queue.js`):**
+  - Усунено регресію `v6.8.0`, через яку у веб-браузері (`token === null`) не завантажувався дзвіночок сповіщень («Завантаження сповіщень...»), не працювала кнопка підписки на Web Push, очищення підписки при виході (`logout`), статус заміру палива (`measurement.js`) та синхронізація офлайн-черги (`_sendSingleQueueItem`, `scheduleAutoSync`).
+  - Додано хелпер `window.hasActiveSession()` та прокидання `httpErr.httpStatus` у `api()` (`core.js`).
+  - Переведено `loadBellFeed`, `pollRecentNotifications` і `syncPushSubscriptionWithServer` у `notifications.js` із прямого `fetch()` на єдиний `api()` — відновлено роботу з `DemoSandbox`, обробку `401`, офлайн-кеш, TraceBox та 403 self-heal для спільного браузера. У `DemoSandbox` автоматична підписка на Web Push пропускається.
+  - Замінено зависання на «Завантаження сповіщень...» на явне повідомлення про помилку та прибрано мовчазний `return false` при помилці отримання VAPID-ключа.
+- **Шум і стійкість у TraceBox (`frontend/js/index-init.js`, `backend/app/services/alert_service.py`):**
+  - **TraceBox #4:** звужено фільтр помилок реєстрації Service Worker у `index-init.js` — відхилення `Rejected` від краулерів (`Google-Read-Aloud`, `Googlebot`, `AdsBot`, `bingbot`, `YandexBot`) пишуться у `console.debug`, не приховуючи реальні `SecurityError` у звичайних браузерах.
+  - **TraceBox #3:** для тимчасових `500/502/503/504` від `alerts.in.ua` додано короткий експоненційний backoff (`15s → 120s`), логування `INFO` при свіжому кеші (`< 10 хв` і `< 5` помилок поспіль) та автоматичну ескалацію до `WARNING` при порожньому/застарілому кеші або затяжному збої.
+- **Ed25519 для серверних OTA-релізів (`ota-server/app.py`, `ota-server/storage.py`, `scripts/release_server_zip.ps1`):**
+  - Додано підтримку `signature_ed25519` під час завантаження серверного ZIP та у видачі OTA-маніфесту (коміт `7aa6308`).
+- **Регресійні тести (`backend/tests/test_web_cookie_auth_guard.py`):**
+  - Додано автоматичну перевірку `frontend/js/` на відсутність блокуючих `if (!token)` / безумовних `Authorization: Bearer ${token}` та юніт-тести backoff і ескалації логів `alerts.in.ua`.
+- **Версія та артефакти:** синхронізовано **`v6.8.1` (`versionCode: 70`, `web_build: 70`)** у `version.json`, `package.json`, `android/app/build.gradle`, `backend/app/main.py`, `frontend/index.html`, `frontend/sw.js`, `frontend/js/view-loader.js`, `frontend/js/tracebox-init.js`, `frontend/setup.html`; зібрано й опубліковано Android APK, Web-OTA ZIP та Server Install ZIP.
+
 ## [v6.8.0] — 2026-12-22
 ### 🛡️ Комплексний аудит безпеки, Ed25519-підпис OTA, cookie-only Web auth та стабільність PWA (`versionCode: 69`)
 - **Аудит безпеки та hardening бекенду (`main.py`, `config.py`, `deps.py`, `auth.py`, `email_service.py`, `backup_service.py`, `system_update_service.py`, `system.py`):**

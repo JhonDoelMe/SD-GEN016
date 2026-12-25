@@ -271,6 +271,12 @@ if (!_isNativeAuth) {
   } catch (_) {}
 }
 let currentUser = null;
+window.hasActiveSession = function () {
+  return !!(
+    (typeof token !== 'undefined' && token) ||
+    (typeof currentUser !== 'undefined' && currentUser)
+  );
+};
 let currentFacilityId = null;
 let currentGeneratorId = null;
 let currentGenerator = null;
@@ -727,7 +733,9 @@ async function api(endpoint, options = {}) {
 
     if (!res.ok) {
       const msg = extractErrorMessage(data, `Помилка сервера (${res.status})`);
-      throw new Error(msg);
+      const httpErr = new Error(msg);
+      httpErr.httpStatus = res.status;
+      throw httpErr;
     }
 
     if (typeof window.OfflineQueue === 'object') {

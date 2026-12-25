@@ -452,13 +452,17 @@ class AlertsInUaProvider(BaseAlertProvider):
         cache_ttl = get_effective_int_setting("alerts_cache_seconds", "ALERTS_CACHE_SECONDS", settings.ALERTS_CACHE_SECONDS, min_value=5)
         cached_alerts = _GLOBAL_ALERTS_IN_UA_CACHE.get("alerts", [])
         fetched_at = _GLOBAL_ALERTS_IN_UA_CACHE.get("fetched_at", 0.0)
+        backoff_until = _GLOBAL_ALERTS_IN_UA_CACHE.get("backoff_until", 0.0)
 
         # Повторне використання кешованого запиту всієї карти тривог для збереження лімітів
         # (при force=True дозволяємо запит з If-Modified-Since, але не частіше ніж раз на 3 сек)
         should_fetch = (
-            fetched_at == 0.0
-            or (now_ts - fetched_at) >= cache_ttl
-            or (force and (now_ts - fetched_at) >= 3.0)
+            now_ts >= backoff_until
+            and (
+                fetched_at == 0.0
+                or (now_ts - fetched_at) >= cache_ttl
+                or (force and (now_ts - fetched_at) >= 3.0)
+            )
         )
         if should_fetch:
             url = "https://api.alerts.in.ua/v1/alerts/active.json"
@@ -473,18 +477,40 @@ class AlertsInUaProvider(BaseAlertProvider):
                     if res.status_code == 304:
                         # Дані не змінилися (HTTP 304 Not Modified)
                         _GLOBAL_ALERTS_IN_UA_CACHE["fetched_at"] = now_ts
+                        _GLOBAL_ALERTS_IN_UA_CACHE["consecutive_errors"] = 0
+                        _GLOBAL_ALERTS_IN_UA_CACHE["backoff_until"] = 0.0
                     elif res.status_code == 200:
                         data = res.json()
                         _GLOBAL_ALERTS_IN_UA_CACHE["alerts"] = data.get("alerts", [])
                         _GLOBAL_ALERTS_IN_UA_CACHE["last_modified"] = res.headers.get("last-modified")
                         _GLOBAL_ALERTS_IN_UA_CACHE["fetched_at"] = now_ts
+                        _GLOBAL_ALERTS_IN_UA_CACHE["consecutive_errors"] = 0
+                        _GLOBAL_ALERTS_IN_UA_CACHE["backoff_until"] = 0.0
                         cached_alerts = _GLOBAL_ALERTS_IN_UA_CACHE["alerts"]
                     else:
-                        if res.status_code in (500, 502, 503, 504) and fetched_at > 0.0:
-                            logger.info(
-                                "Тимчасова помилка alerts.in.ua (HTTP %s) — використовуємо кеш",
-                                res.status_code,
-                            )
+                        if res.status_code in (500, 502, 503, 504):
+                            err_count = _GLOBAL_ALERTS_IN_UA_CACHE.get("consecutive_errors", 0) + 1
+                            _GLOBAL_ALERTS_IN_UA_CACHE["consecutive_errors"] = err_count
+                            backoff_sec = min(120, 15 * (2 ** min(err_count - 1, 3)))
+                            _GLOBAL_ALERTS_IN_UA_CACHE["backoff_until"] = now_ts + backoff_sec
+                            cache_age = (now_ts - fetched_at) if fetched_at > 0.0 else None
+                            if fetched_at > 0.0 and cache_age < 600 and err_count < 5:
+                                logger.info(
+                                    "Тимчасова помилка alerts.in.ua (HTTP %s, спроба #%d, пауза %ds) — використовуємо кеш (вік %.0fs)",
+                                    res.status_code,
+                                    err_count,
+                                    backoff_sec,
+                                    cache_age,
+                                )
+                            else:
+                                age_info = f"кеш віком {cache_age:.0f}s" if cache_age is not None else "кеш порожній"
+                                logger.warning(
+                                    "alerts.in.ua API status: %s (спроба #%d, %s, пауза %ds)",
+                                    res.status_code,
+                                    err_count,
+                                    age_info,
+                                    backoff_sec,
+                                )
                         else:
                             logger.warning(f"alerts.in.ua API status: {res.status_code}")
                         if fetched_at == 0.0:
