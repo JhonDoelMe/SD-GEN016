@@ -148,7 +148,7 @@ async def reverse_geocode(lat: float, lon: float) -> Optional[Dict[str, Any]]:
         "accept-language": "uk",
         "zoom": "10",
     }
-    headers = {"User-Agent": f"SD-GEN016/{settings.APP_NAME} (weather-alerts-locator)"}
+    headers = {"User-Agent": f"SD-GEN016 ({settings.PRIMARY_DOMAIN}; weather-alerts-locator)"}
 
     try:
         async with httpx.AsyncClient(timeout=6.0) as client:

@@ -167,3 +167,41 @@ async def test_user_override_alert_transition_sends_push(db_session):
     finally:
         alert_service._USER_OVERRIDE_ALERT_HISTORY.clear()
         alert_service._USER_OVERRIDE_ALERT_HISTORY.update(orig)
+
+
+@pytest.mark.asyncio
+async def test_reverse_geocode_parses_nominatim_and_sends_valid_user_agent():
+    from backend.app.services import location_service
+
+    orig_cache = dict(location_service._GEOCODE_CACHE)
+    try:
+        location_service._GEOCODE_CACHE.clear()
+        mock_res = MagicMock()
+        mock_res.status_code = 200
+        mock_res.json.return_value = {
+            "address": {
+                "city": "Самар",
+                "county": "Самарівський район",
+                "state": "Дніпропетровська область",
+                "country_code": "ua",
+                "country": "Україна",
+            }
+        }
+        mock_client = AsyncMock()
+        mock_client.get.return_value = mock_res
+        mock_client.__aenter__.return_value = mock_client
+        mock_client.__aexit__.return_value = False
+
+        with patch.object(location_service.httpx, "AsyncClient", return_value=mock_client):
+            info = await location_service.reverse_geocode(48.6512, 35.2619)
+
+        assert info is not None
+        assert info["city"] == "Самар"
+        assert info["district"] == "Самарівський район"
+        assert info["region"] == "Дніпропетровська область"
+        assert info["is_ukraine"] is True
+        sent_headers = mock_client.get.call_args.kwargs["headers"]
+        assert "SD-GEN016" in sent_headers["User-Agent"]
+    finally:
+        location_service._GEOCODE_CACHE.clear()
+        location_service._GEOCODE_CACHE.update(orig_cache)
