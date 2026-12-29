@@ -109,6 +109,10 @@
     unlinkMyGoogle: () => window.unlinkMyGoogle?.(),
     unlinkMyTelegram: () => window.unlinkMyTelegram?.(),
     unsubscribeDevicePush: () => window.unsubscribeDevicePush?.(),
+    checkGeoLocationNow: () => window.checkGeoLocationNow?.(true),
+    resetAlertLocationToFacility: () => window.resetAlertLocationToFacility?.(),
+    confirmGeoLocationChange: () => window.confirmGeoLocationChange?.(),
+    dismissGeoLocationPrompt: () => window.dismissGeoLocationPrompt?.(),
 
     // Phase 4 (modals-ops.html, admin.html, modals-admin.html)
     applySystemUpdateFromOta: (el) => window.applySystemUpdateFromOta?.(el),
@@ -215,6 +219,7 @@
     loadRunsData: () => window.loadRunsData?.(),
     onReportCustomDateChange: () => window.onReportCustomDateChange?.(),
     uploadMyAvatar: (el) => window.uploadMyAvatar?.(el),
+    onGeoModeChange: (el) => window.onGeoModeChange?.(el.value),
 
     // Phase 4
     calculateManualRunEstimates: () => window.calculateManualRunEstimates?.(),

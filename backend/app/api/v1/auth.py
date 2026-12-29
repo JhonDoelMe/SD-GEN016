@@ -33,6 +33,7 @@ from backend.app.schemas.auth import (
     LoginRequest,
     ChangePasswordRequest,
     ProfileUpdateRequest,
+    AlertLocationUpdateRequest,
     TokenResponse,
     UserSummary,
     ForgotPasswordRequest,
@@ -131,6 +132,9 @@ def _build_user_summary(user: User) -> UserSummary:
         email_notifications_enabled=bool(getattr(user, "email_notifications_enabled", True)),
         telegram_notifications_enabled=bool(getattr(user, "telegram_notifications_enabled", False)),
         quiet_mode_outside_work_hours=bool(getattr(user, "quiet_mode_outside_work_hours", False)),
+        alert_region=getattr(user, "alert_region", None),
+        alert_district=getattr(user, "alert_district", None),
+        alert_city=getattr(user, "alert_city", None),
         telegram_id=getattr(user, "telegram_id", None),
         telegram_username=getattr(user, "telegram_username", None),
         google_linked=bool(getattr(user, "google_sub", None)),
@@ -138,6 +142,24 @@ def _build_user_summary(user: User) -> UserSummary:
         roles=role_names,
         permissions=sorted(permissions_set),
     )
+
+
+@router.put("/me/alert-location", response_model=UserSummary)
+async def update_my_alert_location(
+    payload: AlertLocationUpdateRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Save or clear the user's confirmed administrative location for weather & air-alert pushes.
+
+    Raw GPS coordinates are never stored. Pass all nulls/empty strings to reset to the facility location.
+    """
+    current_user.alert_region = payload.region
+    current_user.alert_district = payload.district
+    current_user.alert_city = payload.city
+    await db.commit()
+    await db.refresh(current_user)
+    return _build_user_summary(current_user)
 
 
 @router.post("/login", response_model=TokenResponse)

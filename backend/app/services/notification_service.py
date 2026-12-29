@@ -437,7 +437,8 @@ async def send_push_notification(
     generator_id: Optional[int] = None,
     facility_id: Optional[int] = None,
     url: str = "/",
-    target_user_id: Optional[int] = None
+    target_user_id: Optional[int] = None,
+    target_user_ids: Optional[List[int]] = None,
 ) -> Dict[str, Any]:
     """
     Dispatches a push notification to subscribed devices with anti-spam guards,
@@ -582,6 +583,17 @@ async def send_push_notification(
                 subscriptions.append(s)
                 seen_endpoints.add(s.endpoint)
             continue
+
+        if target_user_ids is not None:
+            if s.user_id in target_user_ids:
+                subscriptions.append(s)
+                seen_endpoints.add(s.endpoint)
+            continue
+
+        # For facility-scoped weather / air-alert events, skip users who confirmed their own geo override
+        if event_type in ("AIR_ALERT_START", "AIR_ALERT_END", "WEATHER_WARNING"):
+            if getattr(user, "alert_city", None) or getattr(user, "alert_region", None):
+                continue
 
         if await _is_user_in_quiet_hours(db, user, generator_id, facility_id, now, schedule_cache):
             continue

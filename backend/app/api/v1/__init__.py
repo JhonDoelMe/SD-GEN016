@@ -16,6 +16,7 @@ from backend.app.api.v1.measurement import router as measurement_router
 from backend.app.api.v1.email_public import router as email_public_router
 from backend.app.api.v1.setup import router as setup_router
 from backend.app.api.v1.telegram import router as telegram_router
+from backend.app.api.v1.location import router as location_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(auth_router)
@@ -35,5 +36,6 @@ api_v1_router.include_router(measurement_router)
 api_v1_router.include_router(email_public_router)
 api_v1_router.include_router(setup_router)
 api_v1_router.include_router(telegram_router)
+api_v1_router.include_router(location_router)
 
 __all__ = ["api_v1_router"]

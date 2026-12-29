@@ -87,6 +87,9 @@ class UserSummary(BaseModel):
     email_notifications_enabled: bool = True
     telegram_notifications_enabled: bool = False
     quiet_mode_outside_work_hours: bool = False
+    alert_region: Optional[str] = None
+    alert_district: Optional[str] = None
+    alert_city: Optional[str] = None
     telegram_id: Optional[int] = None
     telegram_username: Optional[str] = None
     google_linked: bool = False
@@ -95,6 +98,24 @@ class UserSummary(BaseModel):
     permissions: List[str] = []
 
     model_config = {"from_attributes": True}
+
+
+class AlertLocationUpdateRequest(BaseModel):
+    region: Optional[str] = Field(default=None, max_length=100)
+    district: Optional[str] = Field(default=None, max_length=120)
+    city: Optional[str] = Field(default=None, max_length=120)
+
+    @field_validator("region", "district", "city")
+    @classmethod
+    def sanitize_location_field(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        v = v.strip()
+        if not v:
+            return None
+        if "<" in v or ">" in v or "\x00" in v or any(ord(c) < 32 for c in v):
+            raise ValueError("Назва локації містить недопустимі символи")
+        return v
 
 
 class ProfileUpdateRequest(BaseModel):

@@ -124,6 +124,30 @@
         </div>
       </div>
 
+      <!-- 4b. Personal Geolocation for Weather & Air Alerts -->
+      <div class="profile-section-card" id="profileGeoSection" style="margin-top: 0.85rem; margin-bottom: 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
+          <h4 class="profile-section-title" style="margin: 0;">📍 Місто для погоди та тривог</h4>
+          <span id="geoLocationStatusBadge" class="badge badge-stopped">За об’єктом</span>
+        </div>
+        <p id="geoLocationInfoText" style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.7rem; line-height: 1.45;">
+          Погода, тривоги та сповіщення показуються за містом об’єкта. Увімкніть режим нижче, щоб отримувати запит при переїзді в інший район або область.
+        </p>
+        <div style="display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center;">
+          <select id="geoLocationModeSelect" class="form-control" style="width: auto; min-width: 210px;" data-csp-change="onGeoModeChange">
+            <option value="facility">За об’єктом (за замовчуванням)</option>
+            <option value="ask">Запитувати при зміні району/області</option>
+            <option value="auto">Автоматично (приблизне гео)</option>
+          </select>
+          <button type="button" class="btn-action" style="min-height: auto; flex-direction: row; padding: 0.48rem 0.9rem;" data-csp-click="checkGeoLocationNow">
+            📍 Перевірити зараз
+          </button>
+          <button type="button" id="btnGeoResetFacility" class="btn-action" style="display: none; min-height: auto; flex-direction: row; padding: 0.48rem 0.9rem; border-color: var(--accent-cyan); color: var(--accent-cyan);" data-csp-click="resetAlertLocationToFacility">
+            ↩️ На об’єкт
+          </button>
+        </div>
+      </div>
+
       <!-- 5. Telegram Account Linking -->
       <div class="profile-section-card" id="profileTelegramSection" style="margin-top: 0.85rem; margin-bottom: 0;">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem; flex-wrap: wrap;">

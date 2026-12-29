@@ -14,9 +14,23 @@ window.loadFacilityIndicators = async function(facilityId, force = false) {
     return;
   }
   try {
-    const endpoint = force
-      ? `/facilities/${facilityId}/status-indicators?force=true&_t=${Date.now()}`
-      : `/facilities/${facilityId}/status-indicators`;
+    const hasGeoOverride = !!(typeof currentUser !== 'undefined' && currentUser && (currentUser.alert_city || currentUser.alert_region));
+    let endpoint;
+    if (hasGeoOverride) {
+      const params = new URLSearchParams();
+      if (currentUser.alert_city) params.set('city', currentUser.alert_city);
+      if (currentUser.alert_region) params.set('region', currentUser.alert_region);
+      if (currentUser.alert_district) params.set('district', currentUser.alert_district);
+      if (force) {
+        params.set('force', 'true');
+        params.set('_t', String(Date.now()));
+      }
+      endpoint = `/location/status-indicators?${params.toString()}`;
+    } else {
+      endpoint = force
+        ? `/facilities/${facilityId}/status-indicators?force=true&_t=${Date.now()}`
+        : `/facilities/${facilityId}/status-indicators`;
+    }
     const res = await api(endpoint);
     if (!res) return;
 
@@ -31,7 +45,7 @@ window.loadFacilityIndicators = async function(facilityId, force = false) {
       if (wIcon) wIcon.innerText = weather.icon_emoji || '⛅';
       if (wText) wText.innerText = weather.temp_formatted || `${weather.temp_c}°C`;
       const cleanWCity = (weather.city || '').replace(/^(?:м\.|місто|смт|с\.)\s*/i, '').replace(/[,;].*$/, '').trim();
-      if (wCity) wCity.innerText = cleanWCity || '';
+      if (wCity) wCity.innerText = cleanWCity ? (weather.is_user_location ? `📍${cleanWCity}` : cleanWCity) : '';
       const hasWarn = Boolean(weather.has_warnings && Array.isArray(weather.warnings) && weather.warnings.length > 0);
       const maxWarnLvl = weather.max_warning_level || 'none';
       weatherBadge.className = hasWarn
@@ -86,7 +100,7 @@ window.loadFacilityIndicators = async function(facilityId, force = false) {
         }
       }
       const cleanACity = (alert.city || '').replace(/^(?:м\.|місто|смт|с\.)\s*/i, '').replace(/[,;].*$/, '').trim();
-      if (aReg) aReg.innerText = cleanACity || '';
+      if (aReg) aReg.innerText = cleanACity ? (alert.is_user_location ? `📍${cleanACity}` : cleanACity) : '';
       alertBadge.style.display = 'inline-flex';
       const discSuffix = alert.discrepancy_note ? ` · ⚠️ ${alert.discrepancy_note}` : '';
       alertBadge.title = `Повітряна безпека: ${alert.threat_title} (${alert.region_name})${discSuffix}. Натисніть для деталей.`;

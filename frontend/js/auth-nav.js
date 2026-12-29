@@ -320,6 +320,9 @@ window.openAccountProfileModal = async function (focusSection = null) {
   if (typeof checkPushSubscriptionStatus === 'function') {
     checkPushSubscriptionStatus();
   }
+  if (typeof window.syncGeoProfileUI === 'function') {
+    window.syncGeoProfileUI();
+  }
   if (focusSection === 'push') {
     document.getElementById('profilePushSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -605,6 +608,9 @@ async function checkAuth() {
     if (typeof window.pollRecentNotifications === 'function') {
       window.pollRecentNotifications(true);
     }
+    if (typeof window.checkGeoLocationNow === 'function') {
+      window.checkGeoLocationNow(false);
+    }
     if (typeof window._markBgRefreshed === 'function') {
       window._markBgRefreshed();
     }
@@ -700,6 +706,9 @@ document.getElementById('loginForm')?.addEventListener('submit', async (e) => {
     }
     if (typeof window.pollRecentNotifications === 'function') {
       window.pollRecentNotifications(true);
+    }
+    if (typeof window.checkGeoLocationNow === 'function') {
+      window.checkGeoLocationNow(false);
     }
     if (typeof window._markBgRefreshed === 'function') {
       window._markBgRefreshed();

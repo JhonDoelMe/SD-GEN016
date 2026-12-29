@@ -1268,6 +1268,67 @@ async def check_all_facilities_air_alerts(db: AsyncSession) -> None:
         except Exception as ex:
             logger.warning("Помилка фонової перевірки тривоги для об'єкта %s: %s", fac.id, ex)
 
+    await check_user_location_override_alerts(db)
+
+
+_USER_OVERRIDE_ALERT_HISTORY: Dict[Tuple[str, str], str] = {}
+
+
+async def check_user_location_override_alerts(db: AsyncSession) -> None:
+    """Poll air-alert status for unique confirmed user geo overrides and notify only matching users."""
+    from sqlalchemy import select, or_
+    from backend.app.models.user import User
+    from backend.app.services.location_service import get_alert_for_location
+    from backend.app.services.notification_service import send_push_notification
+
+    q = select(User.id, User.alert_region, User.alert_city).where(
+        User.is_active == True,  # noqa: E712
+        or_(User.alert_city.isnot(None), User.alert_region.isnot(None)),
+    )
+    res = await db.execute(q)
+    groups: Dict[Tuple[str, str], List[int]] = {}
+    for uid, a_reg, a_city in res.all():
+        r = (a_reg or "").strip()
+        c = (a_city or "").strip()
+        if not r and not c:
+            continue
+        groups.setdefault((r, c), []).append(int(uid))
+
+    for (region, city), user_ids in groups.items():
+        try:
+            alert_data = await get_alert_for_location(city, region, force=False)
+            curr_level = str(alert_data.get("level") or "green").lower()
+            loc_key = (region.lower(), city.lower())
+            prev_level = _USER_OVERRIDE_ALERT_HISTORY.get(loc_key)
+            _USER_OVERRIDE_ALERT_HISTORY[loc_key] = curr_level
+            if prev_level is None:
+                # Seed baseline state on first check after restart to avoid false alarm storm
+                continue
+
+            loc_label = city or region
+            if (prev_level == "green" and curr_level in ("yellow", "red")) or (prev_level == "yellow" and curr_level == "red"):
+                icon = alert_data.get("threat_icon") or "🚨"
+                threat_title = alert_data.get("threat_title") or "Повітряна тривога"
+                await send_push_notification(
+                    db=db,
+                    title=f"{icon} {threat_title} — 📍 {loc_label}",
+                    body=f"Активна тривога для вашої підтвердженої локації ({loc_label}). Будьте обережні!",
+                    event_type="AIR_ALERT_START",
+                    url="/",
+                    target_user_ids=user_ids,
+                )
+            elif prev_level in ("yellow", "red") and curr_level == "green":
+                await send_push_notification(
+                    db=db,
+                    title=f"🟢 Відбій тривоги — 📍 {loc_label}",
+                    body=f"Відбій повітряної тривоги для вашої підтвердженої локації ({loc_label}).",
+                    event_type="AIR_ALERT_END",
+                    url="/",
+                    target_user_ids=user_ids,
+                )
+        except Exception as ex:
+            logger.info("User override alert check skipped for %s/%s: %s", region, city, type(ex).__name__)
+
 
 async def run_air_alert_checker_loop(interval_seconds: int = 45) -> None:
     """
