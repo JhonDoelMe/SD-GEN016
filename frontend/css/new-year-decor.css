@@ -1,0 +1,252 @@
+/* ==========================================================================
+   Seasonal New Year Header Decoration (Auto-disabled on Jan 2)
+   Purely decorative, non-interactive (pointer-events: none), zero layout shift.
+   ========================================================================== */
+
+.app-header.ny-header-active {
+  overflow: visible;
+}
+
+.ny-decor-layer {
+  position: absolute;
+  inset: 0;
+  top: var(--safe-top, 0px);
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+  border-radius: inherit;
+}
+
+/* Thin pine-green wire along the top edge of the header */
+.ny-garland-wire {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 16px;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  padding: 0 28px;
+}
+
+.ny-garland-wire::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: -4px;
+  right: -4px;
+  height: 7px;
+  border-bottom: 1.5px solid rgba(22, 101, 52, 0.72);
+  border-radius: 50%;
+}
+
+.ny-bulb {
+  position: relative;
+  width: 6px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50% 50% 55% 55%;
+  transform-origin: top center;
+  animation: nyTwinkle 2.6s ease-in-out infinite;
+}
+
+.ny-bulb::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 1.5px;
+  width: 3px;
+  height: 2.5px;
+  background: #14532d;
+  border-radius: 1px;
+}
+
+.ny-bulb-gold {
+  background: #fde047;
+  box-shadow: 0 0 6px 1.5px rgba(253, 224, 71, 0.75);
+}
+
+.ny-bulb-red {
+  background: #fb7185;
+  box-shadow: 0 0 6px 1.5px rgba(244, 63, 94, 0.72);
+}
+
+.ny-bulb-cyan {
+  background: #38bdf8;
+  box-shadow: 0 0 6px 1.5px rgba(56, 189, 248, 0.72);
+}
+
+.ny-bulb-green {
+  background: #4ade80;
+  box-shadow: 0 0 6px 1.5px rgba(74, 222, 128, 0.68);
+}
+
+.ny-bulb:nth-child(4n + 2) { animation-delay: 0.55s; }
+.ny-bulb:nth-child(4n + 3) { animation-delay: 1.15s; }
+.ny-bulb:nth-child(4n + 4) { animation-delay: 1.75s; }
+
+/* Light theme: slightly deeper bulbs so they stay vivid on light header */
+[data-theme="light"] .ny-garland-wire::before {
+  border-bottom-color: rgba(21, 128, 61, 0.75);
+}
+[data-theme="light"] .ny-bulb-gold {
+  background: #eab308;
+  box-shadow: 0 0 5px 1px rgba(234, 179, 8, 0.55);
+}
+[data-theme="light"] .ny-bulb-red {
+  background: #e11d48;
+  box-shadow: 0 0 5px 1px rgba(225, 29, 72, 0.45);
+}
+[data-theme="light"] .ny-bulb-cyan {
+  background: #0284c7;
+  box-shadow: 0 0 5px 1px rgba(2, 132, 199, 0.45);
+}
+[data-theme="light"] .ny-bulb-green {
+  background: #16a34a;
+  box-shadow: 0 0 5px 1px rgba(22, 163, 74, 0.45);
+}
+
+/* Pine branches tucked cleanly into top corners */
+.ny-branch {
+  position: absolute;
+  top: -2px;
+  width: 68px;
+  height: 36px;
+  opacity: 0.92;
+}
+
+.ny-branch-left {
+  left: -4px;
+}
+
+.ny-branch-right {
+  right: -4px;
+  transform: scaleX(-1);
+}
+
+/* Gently swaying Christmas ornaments below the top wire */
+.ny-ornaments-layer {
+  position: absolute;
+  top: calc(var(--safe-top, 0px) + 100%);
+  left: 0;
+  right: 0;
+  height: 44px;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 3;
+}
+
+.ny-ornament {
+  position: absolute;
+  top: -2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: top center;
+  animation: nySway 4.8s ease-in-out infinite;
+}
+
+.ny-ornament-left-1 { left: 10px; animation-duration: 5.2s; }
+.ny-ornament-left-2 { left: 36px; animation-duration: 4.4s; animation-delay: -1.4s; }
+.ny-ornament-right-1 { right: 12px; animation-duration: 4.9s; animation-delay: -0.8s; }
+.ny-ornament-right-2 { right: 38px; animation-duration: 5.6s; animation-delay: -2.1s; }
+
+.ny-ornament-string {
+  width: 1px;
+  background: rgba(250, 204, 21, 0.65);
+}
+
+.ny-str-sm { height: 7px; }
+.ny-str-md { height: 12px; }
+
+.ny-bauble {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  position: relative;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.32), inset -2px -2px 4px rgba(0, 0, 0, 0.28), inset 2px 2px 4px rgba(255, 255, 255, 0.38);
+}
+
+.ny-bauble::before {
+  content: "";
+  position: absolute;
+  top: -2.5px;
+  left: 4px;
+  width: 5px;
+  height: 3px;
+  background: linear-gradient(90deg, #ca8a04, #fde047, #a16207);
+  border-radius: 1px;
+}
+
+.ny-bauble-red {
+  background: radial-gradient(circle at 35% 32%, #fda4af, #e11d48 52%, #881337 100%);
+}
+
+.ny-bauble-gold {
+  background: radial-gradient(circle at 35% 32%, #fef9c3, #eab308 55%, #854d0e 100%);
+}
+
+.ny-bauble-blue {
+  background: radial-gradient(circle at 35% 32%, #bae6fd, #0284c7 55%, #0c4a6e 100%);
+}
+
+.ny-bauble-sm {
+  width: 10px;
+  height: 10px;
+}
+
+.ny-bauble-sm::before {
+  left: 2.5px;
+  width: 5px;
+  height: 2.5px;
+}
+
+/* Keep mobile headers super clean and unobstructed */
+@media (max-width: 640px) {
+  .ny-garland-wire {
+    padding: 0 18px;
+  }
+  .ny-bulb:nth-child(even) {
+    display: none;
+  }
+  .ny-branch {
+    width: 50px;
+    height: 28px;
+  }
+  .ny-ornament-left-2,
+  .ny-ornament-right-2 {
+    display: none;
+  }
+  .ny-ornament-left-1 { left: 6px; }
+  .ny-ornament-right-1 { right: 8px; }
+  .ny-bauble {
+    width: 11px;
+    height: 11px;
+  }
+}
+
+@keyframes nyTwinkle {
+  0%, 100% {
+    opacity: 1;
+    filter: brightness(1.12);
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.42;
+    filter: brightness(0.8);
+    transform: scale(0.9);
+  }
+}
+
+@keyframes nySway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-bulb,
+  .ny-ornament {
+    animation: none;
+  }
+}
