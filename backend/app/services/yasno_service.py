@@ -48,6 +48,7 @@ DEFAULT_YASNO_REGIONS: List[Dict[str, Any]] = [
 
 # In-memory cache: (region_id, dso_id) -> (timestamp, data_dict)
 _YASNO_SCHEDULE_CACHE: Dict[Tuple[int, int], Tuple[float, Dict[str, Any]]] = {}
+_YASNO_FETCH_BACKOFF: Dict[Tuple[int, int], Dict[str, float]] = {}
 _YASNO_REGIONS_CACHE: Optional[Tuple[float, List[Dict[str, Any]]]] = None
 CACHE_TTL_SECONDS = 900  # 15 minutes cache to protect upstream API
 REGIONS_CACHE_TTL_SECONDS = 6 * 3600  # 6 hours cache for regions/DSOs metadata
@@ -291,6 +292,12 @@ async def fetch_raw_yasno_schedule(
         if (now_ts - cached_ts) < CACHE_TTL_SECONDS and _is_cached_schedule_current_day(cached_data, today_kyiv_iso):
             return cached_data
 
+    backoff_state = _YASNO_FETCH_BACKOFF.get(cache_key)
+    if not force_refresh and backoff_state and now_ts < backoff_state.get("backoff_until", 0.0):
+        if cache_key in _YASNO_SCHEDULE_CACHE:
+            return _YASNO_SCHEDULE_CACHE[cache_key][1]
+        return None
+
     url = f"https://app.yasno.ua/api/blackout-service/public/shutdowns/regions/{region_id}/dsos/{dso_id}/planned-outages"
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
@@ -305,8 +312,43 @@ async def fetch_raw_yasno_schedule(
                 data = resp.json()
                 if isinstance(data, dict):
                     _YASNO_SCHEDULE_CACHE[cache_key] = (now_ts, data)
+                    _YASNO_FETCH_BACKOFF.pop(cache_key, None)
                     return data
-            logger.warning(f"YASNO API returned status {resp.status_code} for region {region_id}, dso {dso_id}")
+            if resp.status_code in (403, 429, 500, 502, 503, 504):
+                prev_errs = int((_YASNO_FETCH_BACKOFF.get(cache_key) or {}).get("consecutive_errors", 0))
+                err_count = prev_errs + 1
+                backoff_sec = min(900, 60 * (2 ** min(err_count - 1, 4)))
+                _YASNO_FETCH_BACKOFF[cache_key] = {
+                    "consecutive_errors": err_count,
+                    "backoff_until": now_ts + backoff_sec,
+                }
+                cached_entry = _YASNO_SCHEDULE_CACHE.get(cache_key)
+                cache_age = (now_ts - cached_entry[0]) if cached_entry else None
+                if cached_entry and cache_age is not None and cache_age < 3600 and err_count < 5:
+                    logger.info(
+                        "YASNO API temporarily returned status %s for region %s, dso %s "
+                        "(attempt #%d, backoff %ds) — using cache (age %.0fs)",
+                        resp.status_code,
+                        region_id,
+                        dso_id,
+                        err_count,
+                        backoff_sec,
+                        cache_age,
+                    )
+                else:
+                    age_info = f"cache age {cache_age:.0f}s" if cache_age is not None else "cache empty"
+                    logger.warning(
+                        "YASNO API returned status %s for region %s, dso %s "
+                        "(attempt #%d, %s, backoff %ds)",
+                        resp.status_code,
+                        region_id,
+                        dso_id,
+                        err_count,
+                        age_info,
+                        backoff_sec,
+                    )
+            else:
+                logger.warning(f"YASNO API returned status {resp.status_code} for region {region_id}, dso {dso_id}")
     except Exception as exc:
         logger.warning(f"Error requesting YASNO API ({url}): {exc}")
 
@@ -657,14 +699,25 @@ async def check_and_notify_yasno_outages(db: AsyncSession) -> List[Dict[str, Any
                     dispatched.append({"facility_id": fac.id, "slot": start_str, "push": push_res})
                     logger.info(f"Dispatched YASNO outage alert for facility {fac.id} (group {fac.yasno_group}) at {start_str}")
                 else:
-                    new_attempts = total_attempts + 1
-                    _YASNO_ALERT_ATTEMPTS[alert_key] = new_attempts
-                    if new_attempts >= MAX_YASNO_ALERT_RETRIES:
+                    failed_count = int((push_res or {}).get("failed", 0))
+                    recipients_count = int((push_res or {}).get("recipients", 0))
+                    is_skipped = bool((push_res or {}).get("skipped", False))
+                    if failed_count == 0 and (is_skipped or recipients_count == 0):
+                        reason = (push_res or {}).get("reason") or "no active recipients"
                         _SENT_YASNO_ALERTS.add(alert_key)
-                    logger.warning(
-                        f"YASNO outage alert for facility {fac.id} at {start_str} returned sent=0 "
-                        f"(attempt {new_attempts}/{MAX_YASNO_ALERT_RETRIES}); will retry if within window."
-                    )
+                        _YASNO_ALERT_ATTEMPTS.pop(alert_key, None)
+                        logger.info(
+                            f"YASNO outage alert for facility {fac.id} at {start_str} skipped/suppressed ({reason})."
+                        )
+                    else:
+                        new_attempts = total_attempts + 1
+                        _YASNO_ALERT_ATTEMPTS[alert_key] = new_attempts
+                        if new_attempts >= MAX_YASNO_ALERT_RETRIES:
+                            _SENT_YASNO_ALERTS.add(alert_key)
+                        logger.warning(
+                            f"YASNO outage alert for facility {fac.id} at {start_str} returned sent=0 "
+                            f"(failed={failed_count}, attempt {new_attempts}/{MAX_YASNO_ALERT_RETRIES}); will retry if within window."
+                        )
         except Exception as ex:
             logger.error(f"Error checking YASNO outage for facility {fac.id}: {ex}")
 

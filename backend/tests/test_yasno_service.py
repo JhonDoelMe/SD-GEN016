@@ -283,3 +283,100 @@ def test_yasno_active_outage_with_waiting_tomorrow_exposes_statuses():
     assert res["today_status"] == "ScheduleApplies"
     assert res["tomorrow_status"] == "WaitingForSchedule"
     assert res["current_outage"]["end"] == "24:00"
+
+
+@pytest.mark.asyncio
+async def test_yasno_403_with_fresh_cache_logs_info_and_sets_backoff(caplog):
+    import logging
+    import time
+    from unittest.mock import MagicMock
+    from backend.app.services import yasno_service
+
+    orig_cache = dict(yasno_service._YASNO_SCHEDULE_CACHE)
+    orig_backoff = dict(yasno_service._YASNO_FETCH_BACKOFF)
+    try:
+        yasno_service._YASNO_SCHEDULE_CACHE.clear()
+        yasno_service._YASNO_FETCH_BACKOFF.clear()
+        today_iso = datetime.datetime.now(ZoneInfo("Europe/Kyiv")).strftime("%Y-%m-%d")
+        sample = {"3.2": {"today": {"date": f"{today_iso}T00:00:00+02:00", "slots": []}}}
+        # Stale past TTL so it attempts a refresh, but still < 1h old
+        yasno_service._YASNO_SCHEDULE_CACHE[(3, 301)] = (time.time() - 1200, sample)
+
+        mock_res = MagicMock()
+        mock_res.status_code = 403
+        mock_client = AsyncMock()
+        mock_client.get.return_value = mock_res
+        mock_client.__aenter__.return_value = mock_client
+        mock_client.__aexit__.return_value = False
+
+        with (
+            patch.object(yasno_service.httpx, "AsyncClient", return_value=mock_client),
+            caplog.at_level(logging.INFO, logger=yasno_service.logger.name),
+        ):
+            r1 = await yasno_service.fetch_raw_yasno_schedule(region_id=3, dso_id=301)
+            r2 = await yasno_service.fetch_raw_yasno_schedule(region_id=3, dso_id=301)
+
+        assert r1 == sample
+        assert r2 == sample
+        assert mock_client.get.await_count == 1
+        assert yasno_service._YASNO_FETCH_BACKOFF[(3, 301)]["consecutive_errors"] == 1
+        assert yasno_service._YASNO_FETCH_BACKOFF[(3, 301)]["backoff_until"] > time.time()
+        assert any(rec.levelno == logging.INFO and "403" in rec.message for rec in caplog.records)
+        assert not any(rec.levelno >= logging.WARNING for rec in caplog.records)
+    finally:
+        yasno_service._YASNO_SCHEDULE_CACHE.clear()
+        yasno_service._YASNO_SCHEDULE_CACHE.update(orig_cache)
+        yasno_service._YASNO_FETCH_BACKOFF.clear()
+        yasno_service._YASNO_FETCH_BACKOFF.update(orig_backoff)
+
+
+@pytest.mark.asyncio
+async def test_yasno_outage_alert_zero_recipients_logs_info_no_retry(db_session, caplog):
+    import logging
+    from backend.app.services import yasno_service
+
+    fac = Facility(
+        name="YASNO Suppressed Facility",
+        yasno_enabled=True,
+        yasno_group="4.1",
+        yasno_region_id=3,
+        yasno_dso_id=301,
+        timezone="Europe/Kyiv",
+    )
+    db_session.add(fac)
+    await db_session.flush()
+
+    _SENT_YASNO_ALERTS.clear()
+    _YASNO_ALERT_ATTEMPTS.clear()
+
+    mock_raw = {
+        "4.1": {
+            "today": {
+                "slots": [
+                    {"start": 0, "end": 1290, "type": "NotPlanned"},   # 00:00 - 21:30
+                    {"start": 1290, "end": 1440, "type": "Definite"},  # 21:30 - 24:00
+                ]
+            }
+        }
+    }
+
+    with (
+        patch("backend.app.services.yasno_service.fetch_raw_yasno_schedule", new=AsyncMock(return_value=mock_raw)),
+        patch("backend.app.services.yasno_service.datetime") as mock_dt,
+        patch(
+            "backend.app.services.notification_service.send_push_notification",
+            new=AsyncMock(return_value={"sent": 0, "failed": 0, "recipients": 0}),
+        ) as mock_push,
+        caplog.at_level(logging.INFO, logger=yasno_service.logger.name),
+    ):
+        mock_dt.datetime.now.return_value = datetime.datetime(2026, 12, 28, 20, 55, tzinfo=ZoneInfo("Europe/Kyiv"))
+        mock_dt.timezone = datetime.timezone
+
+        res1 = await check_and_notify_yasno_outages(db_session)
+        res2 = await check_and_notify_yasno_outages(db_session)
+
+    assert res1 == []
+    assert res2 == []
+    assert mock_push.call_count == 1  # No 3x retry spam when recipients=0 and failed=0
+    assert any(rec.levelno == logging.INFO and "suppressed" in rec.message for rec in caplog.records)
+    assert not any(rec.levelno >= logging.WARNING for rec in caplog.records)
