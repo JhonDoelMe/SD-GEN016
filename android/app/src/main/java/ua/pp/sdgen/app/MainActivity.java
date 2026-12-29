@@ -35,6 +35,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(FcmPushPlugin.class);
         registerPlugin(FileDownloadPlugin.class);
         registerPlugin(OfflineSyncPlugin.class);
+        registerPlugin(CoarseLocationPlugin.class);
         super.onCreate(savedInstanceState);
 
         if (WebOtaManager.consumePendingCacheClear() && bridge != null) {

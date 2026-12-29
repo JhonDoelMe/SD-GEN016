@@ -183,9 +183,84 @@
     window.checkGeoLocationNow(true);
   };
 
+  function _getNativeGeoPlugin() {
+    const cap = window.Capacitor;
+    const isNative = typeof cap?.isNativePlatform === 'function' ? cap.isNativePlatform() : false;
+    return isNative && cap?.Plugins?.CoarseLocation ? cap.Plugins.CoarseLocation : null;
+  }
+
+  function _geoErrorMessage(code) {
+    if (code === 'permission_denied' || code === 1) {
+      return 'Доступ до приблизної геолокації не надано';
+    }
+    if (code === 'location_disabled') {
+      return 'Увімкніть системне місцезнаходження (геолокацію) у налаштуваннях телефону';
+    }
+    if (code === 'timeout' || code === 3) {
+      return 'Час очікування геолокації вийшов. Перевірте, чи увімкнена геолокація на телефоні';
+    }
+    return 'Не вдалося отримати приблизну локацію. Перевірте інтернет та системну геолокацію';
+  }
+
+  async function _handleResolvedCoords(rawLat, rawLon, mode, manual) {
+    try {
+      const lat = Math.round(rawLat * 100) / 100;
+      const lon = Math.round(rawLon * 100) / 100;
+      const detected = await api(`/location/resolve?lat=${lat}&lon=${lon}`, { suppressToast: true });
+      if (!detected || (!detected.city && !detected.region)) {
+        if (manual) showToast('Не вдалося визначити місто за координатами', 'warning');
+        return;
+      }
+      if (!detected.is_ukraine) {
+        if (manual) showToast(`Виявлено локацію поза Україною (${detected.country || detected.city}). Залишаємо об'єкт.`, 'info');
+        return;
+      }
+
+      // Compare against currently active reference (user override if set, else current facility)
+      const u = currentUser || {};
+      const curLoc = (u.alert_city || u.alert_region)
+        ? { region: u.alert_region || '', district: u.alert_district || '', city: u.alert_city || '' }
+        : {
+            region: window._currentWeatherData?.region || window._currentAlertData?.region_name || '',
+            district: window._currentAlertData?.district || '',
+            city: window._currentWeatherData?.city || window._currentAlertData?.city || '',
+          };
+
+      if (!_isDifferentDistrictOrRegion(curLoc, detected)) {
+        if (manual) {
+          showToast(`Ви вже у межах цього ж району (${detected.city || detected.district || detected.region})`, 'info');
+        }
+        return;
+      }
+
+      if (mode === 'auto') {
+        await _applyAlertLocation(detected);
+        return;
+      }
+
+      // Check dismissal cooldown for same detected location
+      const dKey = `${_norm(detected.region)}|${_norm(detected.district)}|${_norm(detected.city)}`;
+      if (!manual) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(GEO_DISMISSED_KEY) || 'null');
+          if (saved && saved.key === dKey && saved.until > Date.now()) {
+            return;
+          }
+        } catch (_) {}
+      }
+
+      _pendingLocation = detected;
+      _showPromptBanner(detected);
+    } catch (_) {
+      if (manual) showToast('Не вдалося перевірити локацію', 'warning');
+    }
+  }
+
   window.checkGeoLocationNow = async function (manual = false) {
     if (!window.hasActiveSession?.() || window.DemoSandbox?.isActive?.()) return;
-    if (!('geolocation' in navigator)) {
+
+    const nativeGeo = _getNativeGeoPlugin();
+    if (!nativeGeo && !('geolocation' in navigator)) {
       if (manual) showToast('Геолокація не підтримується цим пристроєм/браузером', 'warning');
       return;
     }
@@ -199,66 +274,27 @@
     localStorage.setItem(GEO_LAST_CHECK_KEY, String(Date.now()));
     if (manual) showToast('Визначення приблизної локації...', 'info');
 
+    if (nativeGeo) {
+      try {
+        const res = await nativeGeo.getCurrentPosition({ maximumAge: 600000, timeout: 12000 });
+        if (!res || !res.ok || typeof res.latitude !== 'number' || typeof res.longitude !== 'number') {
+          if (manual) showToast(_geoErrorMessage(res && res.code), 'warning');
+          return;
+        }
+        await _handleResolvedCoords(res.latitude, res.longitude, mode, manual);
+      } catch (_) {
+        if (manual) showToast(_geoErrorMessage('unavailable'), 'warning');
+      }
+      return;
+    }
+
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        try {
-          const lat = Math.round(pos.coords.latitude * 100) / 100;
-          const lon = Math.round(pos.coords.longitude * 100) / 100;
-          const detected = await api(`/location/resolve?lat=${lat}&lon=${lon}`, { suppressToast: true });
-          if (!detected || (!detected.city && !detected.region)) {
-            if (manual) showToast('Не вдалося визначити місто за координатами', 'warning');
-            return;
-          }
-          if (!detected.is_ukraine) {
-            if (manual) showToast(`Виявлено локацію поза Україною (${detected.country || detected.city}). Залишаємо об'єкт.`, 'info');
-            return;
-          }
-
-          // Compare against currently active reference (user override if set, else current facility)
-          const u = currentUser || {};
-          const curLoc = (u.alert_city || u.alert_region)
-            ? { region: u.alert_region || '', district: u.alert_district || '', city: u.alert_city || '' }
-            : {
-                region: window._currentWeatherData?.region || window._currentAlertData?.region_name || '',
-                district: window._currentAlertData?.district || '',
-                city: window._currentWeatherData?.city || window._currentAlertData?.city || '',
-              };
-
-          if (!_isDifferentDistrictOrRegion(curLoc, detected)) {
-            if (manual) {
-              showToast(`Ви вже у межах цього ж району (${detected.city || detected.district || detected.region})`, 'info');
-            }
-            return;
-          }
-
-          if (mode === 'auto') {
-            await _applyAlertLocation(detected);
-            return;
-          }
-
-          // Check dismissal cooldown for same detected location
-          const dKey = `${_norm(detected.region)}|${_norm(detected.district)}|${_norm(detected.city)}`;
-          if (!manual) {
-            try {
-              const saved = JSON.parse(localStorage.getItem(GEO_DISMISSED_KEY) || 'null');
-              if (saved && saved.key === dKey && saved.until > Date.now()) {
-                return;
-              }
-            } catch (_) {}
-          }
-
-          _pendingLocation = detected;
-          _showPromptBanner(detected);
-        } catch (_) {
-          if (manual) showToast('Не вдалося перевірити локацію', 'warning');
-        }
+        await _handleResolvedCoords(pos.coords.latitude, pos.coords.longitude, mode, manual);
       },
       (err) => {
         if (manual) {
-          const msg = err && err.code === 1
-            ? 'Доступ до приблизної геолокації не надано'
-            : 'Не вдалося отримати геолокацію пристрою';
-          showToast(msg, 'warning');
+          showToast(_geoErrorMessage(err && err.code), 'warning');
         }
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 }

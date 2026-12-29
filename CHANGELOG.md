@@ -5,6 +5,17 @@
 
 ---
 
+## [v6.9.1] — 2026-12-29
+### 📍 Нативний плагін `CoarseLocationPlugin` для Android та виправлення `Nominatim` (`versionCode: 72`)
+- **Нативна приблизна геолокація Android (`CoarseLocationPlugin.java`, `MainActivity.java`, `frontend/js/geolocation.js`):**
+  - Додано нативний Capacitor-плагін `CoarseLocationPlugin` на базі `LocationManagerCompat` виключно з дозволом **`ACCESS_COARSE_LOCATION`** (без `ACCESS_FINE_LOCATION`, без нових залежностей, безпечно для Google Play Protect).
+  - Усунено проблему Capacitor `BridgeWebChromeClient`, який запитував обидва дозволи (`COARSE` + `FINE`) і повертав «Не вдалося отримати геолокацію пристрою» на Android навіть при наданому дозволі.
+  - Реалізовано миттєвий fallback на кешовані координати (`FUSED_PROVIDER` / `NETWORK_PROVIDER` / `PASSIVE_PROVIDER`), округлення до 2 знаків (`~1.1 км`) ще до передачі в JS (без логування сирих координат) та чіткі повідомлення про вимкнену системну геолокацію, таймаут чи відмову.
+  - На веб/PWA збережено `navigator.geolocation`.
+- **Виправлення `TraceBox Issue #7` (`backend/app/services/location_service.py`, коміт `d080621`):**
+  - Усунено `AttributeError: 'Settings' object has no attribute 'APP_NAME'` у заголовку `User-Agent` для `Nominatim` (використовується `settings.PRIMARY_DOMAIN`).
+- **Версія та артефакти:** синхронізовано **`v6.9.1` (`versionCode: 72`, `web_build: 72`)**; зібрано й опубліковано Android APK, Web-OTA ZIP та Server Install ZIP.
+
 ## [v6.9.0] — 2026-12-29
 ### 📍 Персональна геолокація для погоди й тривог (opt-in, Android + Web/PWA) та стабілізація YASNO (`versionCode: 71`)
 - **Опційна приблизна геолокація користувача (`location_service.py`, `api/v1/location.py`, `geolocation.js`, `weather-alerts.js`, `modals-account.html`, `AndroidManifest.xml`):**
