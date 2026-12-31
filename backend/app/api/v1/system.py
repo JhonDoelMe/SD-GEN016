@@ -109,6 +109,7 @@ class SystemSettingsUpdateRequest(BaseModel):
     smtp_fallback_ssl: Optional[bool] = None
     smtp_fallback_from: Optional[str] = Field(default=None, max_length=150)
     email_notify_password_change: Optional[bool] = None
+    email_notify_new_user_registration: Optional[bool] = None
     email_notify_safety_stop: Optional[bool] = None
     email_notify_empty_tank: Optional[bool] = None
     email_notify_low_fuel: Optional[bool] = None
@@ -373,6 +374,7 @@ async def update_admin_system_settings(
         "smtp_fallback_ssl",
         "smtp_fallback_from",
         "email_notify_password_change",
+        "email_notify_new_user_registration",
         "email_notify_safety_stop",
         "email_notify_empty_tank",
         "email_notify_low_fuel",

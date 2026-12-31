@@ -185,6 +185,7 @@ async function loadAdminSystemSettings() {
     // SMTP & Failover Settings
     if (document.getElementById('sysSmtpEnabled')) document.getElementById('sysSmtpEnabled').checked = s.smtp_enabled === true;
     if (document.getElementById('sysEmailNotifyPwdChange')) document.getElementById('sysEmailNotifyPwdChange').checked = s.email_notify_password_change !== false;
+    if (document.getElementById('sysEmailNotifyNewUser')) document.getElementById('sysEmailNotifyNewUser').checked = s.email_notify_new_user_registration !== false;
     if (document.getElementById('sysEmailNotifySafetyStop')) document.getElementById('sysEmailNotifySafetyStop').checked = s.email_notify_safety_stop !== false;
     if (document.getElementById('sysEmailNotifyEmptyTank')) document.getElementById('sysEmailNotifyEmptyTank').checked = s.email_notify_empty_tank !== false;
     if (document.getElementById('sysEmailNotifyLowFuel')) document.getElementById('sysEmailNotifyLowFuel').checked = s.email_notify_low_fuel !== false;
@@ -476,6 +477,7 @@ window.saveSystemSection = async function (sectionKey, btnEl = null) {
     body = {
       smtp_enabled: document.getElementById('sysSmtpEnabled')?.checked ?? false,
       email_notify_password_change: document.getElementById('sysEmailNotifyPwdChange')?.checked ?? true,
+      email_notify_new_user_registration: document.getElementById('sysEmailNotifyNewUser')?.checked ?? true,
       email_notify_safety_stop: document.getElementById('sysEmailNotifySafetyStop')?.checked ?? true,
       email_notify_empty_tank: document.getElementById('sysEmailNotifyEmptyTank')?.checked ?? true,
       email_notify_low_fuel: document.getElementById('sysEmailNotifyLowFuel')?.checked ?? true,

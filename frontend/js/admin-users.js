@@ -130,6 +130,13 @@ async function loadUsersData() {
       const linkBtn = canLinkExternal
         ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; border-color: rgba(34,197,94,0.5); color: #4ade80;" data-csp-click="openLinkExternalUserModal" data-csp-arg="${Number(u.id)}" title="Прив'язати до існуючого акаунта або призначити об'єкт і роль">🔗</button>`
         : '';
+      const canUnlink = !isSuper && (canManage || (hasPermission('users:manage') && (u.facility_id === null || u.facility_id === undefined || Number(u.facility_id) === Number(currentUser?.facility_id))));
+      const unlinkTgBtn = (canUnlink && u.telegram_id)
+        ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; border-color: rgba(239,68,68,0.45); color: #f87171;" data-csp-click="adminUnlinkTelegram" data-csp-arg="${Number(u.id)}" title="Відв'язати Telegram">✕TG</button>`
+        : '';
+      const unlinkGoogleBtn = (canUnlink && u.google_sub)
+        ? `<button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; border-color: rgba(239,68,68,0.45); color: #f87171;" data-csp-click="adminUnlinkGoogle" data-csp-arg="${Number(u.id)}" title="Відв'язати Google">✕G</button>`
+        : '';
 
       let actionsHtml = '';
       if (isSuper) {
@@ -144,13 +151,15 @@ async function loadUsersData() {
           <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
             ${analyticsBtn}
             ${linkBtn}
+            ${unlinkTgBtn}
+            ${unlinkGoogleBtn}
             <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem;" data-csp-click="openEditUserModal" data-csp-arg="${Number(u.id)}" title="Редагувати користувача (ПІБ, логін, email, роль, статус)">✏️</button>
             <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem;" data-csp-click="openResetPasswordModal" data-csp-arg="${Number(u.id)}" title="Встановити новий пароль">🔑</button>
             <button type="button" class="btn-action" style="padding: 0.25rem 0.5rem; min-height: auto; font-size: 0.8rem; color: #ef4444;" data-csp-click="openDeleteUserModal" data-csp-arg="${Number(u.id)}" title="Видалити користувача">🗑️</button>
           </div>
         `;
-      } else if (analyticsBtn || linkBtn) {
-        actionsHtml = `<div style="display: flex; gap: 0.35rem; align-items: center;">${analyticsBtn}${linkBtn}</div>`;
+      } else if (analyticsBtn || linkBtn || unlinkTgBtn || unlinkGoogleBtn) {
+        actionsHtml = `<div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">${analyticsBtn}${linkBtn}${unlinkTgBtn}${unlinkGoogleBtn}</div>`;
       } else {
         actionsHtml = `<span style="color: var(--text-muted); font-size: 0.75rem;">Тільки Суперадмін 🔒</span>`;
       }
@@ -854,6 +863,37 @@ window.submitAssignExternalUser = async function (btnEl = null) {
       btnEl.disabled = false;
       btnEl.textContent = orig;
     }
+  }
+};
+
+window.adminUnlinkExternal = async function (userId, provider) {
+  const users = Array.isArray(allUsersCache) ? allUsersCache : [];
+  const u = users.find((x) => Number(x.id) === Number(userId));
+  const label = provider === 'telegram' ? 'Telegram' : 'Google';
+  const nameLabel = u ? `${u.full_name} (${u.login})` : `#${userId}`;
+  const isOnlyMethod = u && u.auth_provider === provider && (
+    (provider === 'telegram' && !u.google_sub) ||
+    (provider === 'google' && !u.telegram_id)
+  );
+  const warnText = isOnlyMethod
+    ? `\n\n⚠️ Це єдиний спосіб входу цього користувача! Після відв'язування обов'язково встановіть йому пароль.`
+    : '';
+  const ok = typeof window.appConfirm === 'function'
+    ? await window.appConfirm(`Відв'язати ${label} від облікового запису ${nameLabel}?${warnText}`, {
+        title: `Відв'язати ${label}`,
+        confirmText: "Відв'язати",
+        danger: true,
+      })
+    : window.confirm(`Відв'язати ${label} від облікового запису ${nameLabel}?${warnText}`);
+  if (!ok) return;
+  try {
+    await api(`/users/${encodeURIComponent(userId)}/unlink/${encodeURIComponent(provider)}`, {
+      method: 'DELETE',
+    });
+    showToast(`${label} успішно відв'язано від ${nameLabel}.`, 'success');
+    await loadUsersData();
+  } catch (err) {
+    showToast(`Помилка відв'язування ${label}: ${err.message}`, 'error');
   }
 };
 

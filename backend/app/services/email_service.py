@@ -1388,3 +1388,103 @@ async def send_weekly_digest_email(
         db=db,
         config_override=config_override,
     )
+
+
+async def send_new_user_registered_email(
+    db: AsyncSession,
+    user: Any,
+    registration_method: str,
+    ip_address: Optional[str] = None,
+    device_info: Optional[str] = None,
+    created_by: Optional[str] = None,
+    facility_name: Optional[str] = None,
+    config_override: Optional[Dict[str, Any]] = None,
+) -> Tuple[bool, str]:
+    """Надсилає лист усім активним Головним адміністраторам про нового користувача."""
+    if not bool(get_runtime_setting("email_notify_new_user_registration", True)):
+        return False, "Сповіщення про реєстрацію вимкнено в налаштуваннях."
+
+    from backend.app.models.user import User
+
+    admins_res = await db.execute(
+        select(User).where(
+            User.is_superadmin == True,
+            User.is_active == True,
+            User.email.isnot(None),
+        )
+    )
+    recipients = sorted({
+        (a.email or "").strip()
+        for a in admins_res.scalars().all()
+        if (a.email or "").strip() and "@" in (a.email or "")
+    })
+    if not recipients:
+        return False, "Немає активних Головних адміністраторів із поштою."
+
+    roles_list = [r.name for r in (getattr(user, "roles", None) or [])]
+    roles_text = ", ".join(roles_list) if roles_list else "не призначено"
+    email_val = (getattr(user, "email", None) or "").strip()
+    if email_val:
+        verified_label = "підтверджено" if getattr(user, "email_verified", False) else "не підтверджено"
+        email_display = f"{email_val} ({verified_label})"
+    else:
+        email_display = "не вказано"
+
+    tg_id = getattr(user, "telegram_id", None)
+    tg_username = (getattr(user, "telegram_username", None) or "").strip()
+    if tg_id:
+        tg_display = f"@{tg_username} (ID: {tg_id})" if tg_username else f"ID: {tg_id}"
+    else:
+        tg_display = "не прив'язано"
+
+    google_display = "прив'язано" if getattr(user, "google_sub", None) else "не прив'язано"
+    status_display = "активний" if getattr(user, "is_active", True) else "неактивний"
+    fac_display = facility_name or (f"ID: {user.facility_id}" if getattr(user, "facility_id", None) else "не призначено (очікує)")
+    dt_str = _now_email_str()
+
+    rows = [
+        ("Ідентифікатор", f"#{getattr(user, 'id', '—')}"),
+        ("ПІБ", getattr(user, "full_name", None) or "—"),
+        ("Логін", getattr(user, "login", None) or "—"),
+        ("Електронна пошта", email_display),
+        ("Спосіб реєстрації", registration_method),
+        ("Ролі", roles_text),
+        ("Стан облікового запису", status_display),
+        ("Об'єкт", fac_display),
+        ("Telegram", tg_display),
+        ("Google", google_display),
+        ("Дата й час", dt_str),
+    ]
+    if ip_address:
+        rows.append(("IP-адреса", ip_address))
+    if device_info:
+        rows.append(("Пристрій / браузер", device_info[:180]))
+    if created_by:
+        rows.append(("Створив адміністратор", created_by))
+
+    rows_html = "".join(
+        f'<tr>'
+        f'<td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;color:#475569;font-weight:600;width:40%;">{html.escape(k)}</td>'
+        f'<td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;">{html.escape(str(v))}</td>'
+        f'</tr>'
+        for k, v in rows
+    )
+
+    subject = f"👤 Новий користувач у SD-GEN016: {getattr(user, 'full_name', '') or getattr(user, 'login', '')}"
+    content = f"""
+    <p>У системі <strong>SD-GEN016</strong> зареєстровано нового користувача.</p>
+    <table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;">
+      {rows_html}
+    </table>
+    <p style="font-size:13px;color:#475569;">За потреби перевірте профіль, призначте об'єкт і права доступу в розділі керування користувачами.</p>
+    """
+
+    return await _send_personalized_email(
+        recipients=recipients,
+        subject=subject,
+        template_title="Нова реєстрація користувача",
+        content_html=content,
+        action_button_html=_dashboard_action_button("tab-admin", "Відкрити користувачів"),
+        db=db,
+        config_override=config_override,
+    )

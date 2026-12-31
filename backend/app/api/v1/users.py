@@ -298,6 +298,23 @@ async def create_user(
         ip_address=get_client_ip(request)
     )
     await db.commit()
+    try:
+        from backend.app.services.email_service import send_new_user_registered_email
+        fac_name = None
+        if target_facility_id is not None:
+            fac_obj = await db.get(Facility, target_facility_id)
+            fac_name = fac_obj.name if fac_obj else None
+        await send_new_user_registered_email(
+            db=db,
+            user=new_user,
+            registration_method="Створено адміністратором",
+            ip_address=get_client_ip(request),
+            device_info=request.headers.get("user-agent"),
+            created_by=f"{current_user.full_name} ({current_user.login})",
+            facility_name=fac_name,
+        )
+    except Exception:
+        pass
     return new_user
 
 
@@ -715,4 +732,73 @@ async def assign_external_user_access(
         except Exception:
             pass
 
+    return target_user
+
+
+@router.delete("/{user_id}/unlink/{provider}", response_model=UserOut)
+async def admin_unlink_external_account(
+    user_id: int,
+    provider: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("users:manage")),
+):
+    """Відв'язує Telegram або Google від облікового запису користувача (для адміністратора)."""
+    prov = (provider or "").strip().lower()
+    if prov not in ("telegram", "google"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Непідтримуваний тип прив'язки. Дозволено: telegram, google.",
+        )
+
+    res = await db.execute(
+        select(User).options(selectinload(User.roles)).where(User.id == user_id)
+    )
+    target_user = res.scalars().first()
+    if not target_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Користувача не знайдено")
+
+    if target_user.is_superadmin and not current_user.is_superadmin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Недостатньо прав для зміни облікового запису Головного адміністратора.",
+        )
+    if (
+        not current_user.is_superadmin
+        and target_user.facility_id is not None
+        and current_user.facility_id is not None
+        and target_user.facility_id != current_user.facility_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Недостатньо прав для керування користувачами іншого об'єкта.",
+        )
+
+    if prov == "telegram":
+        if not target_user.telegram_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Telegram не прив'язано до цього користувача.")
+        old_val = target_user.telegram_username or str(target_user.telegram_id)
+        target_user.telegram_id = None
+        target_user.telegram_username = None
+        action_name = "TELEGRAM_UNLINKED_BY_ADMIN"
+        audit_details = {"target_login": target_user.login, "previous_telegram": old_val}
+    else:
+        if not target_user.google_sub:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Google-акаунт не прив'язано до цього користувача.")
+        target_user.google_sub = None
+        action_name = "GOOGLE_UNLINKED_BY_ADMIN"
+        audit_details = {"target_login": target_user.login, "email": target_user.email}
+
+    await db.flush()
+    await log_audit(
+        db=db,
+        action=action_name,
+        entity_type="User",
+        entity_id=str(target_user.id),
+        user_id=current_user.id,
+        details=audit_details,
+        ip_address=get_client_ip(request),
+    )
+    await db.commit()
+    await db.refresh(target_user)
     return target_user

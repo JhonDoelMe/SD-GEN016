@@ -174,6 +174,7 @@ DEFAULT_SYSTEM_SETTINGS: Dict[str, Any] = {
     "smtp_fallback_from": "",
     # Email Notification Event Triggers
     "email_notify_password_change": True,
+    "email_notify_new_user_registration": True,
     "email_notify_safety_stop": True,
     "email_notify_empty_tank": True,
     "email_notify_low_fuel": True,

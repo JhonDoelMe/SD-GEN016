@@ -321,6 +321,7 @@ function formatAuditDetailsUa(detailsRaw, action) {
       email_weekly_facility_id: "Об'єкт для email-звіту (ID)",
       email_weekly_generator_id: 'Генератор для email-звіту (ID)',
       email_notify_password_change: 'Email-сповіщення про зміну пароля',
+      email_notify_new_user_registration: 'Email-сповіщення про нову реєстрацію користувача',
       email_notify_safety_stop: 'Email-сповіщення про автостоп',
       email_notify_empty_tank: 'Email-сповіщення про порожній бак (0 л)',
       email_notify_low_fuel: 'Email-сповіщення про низький рівень палива',

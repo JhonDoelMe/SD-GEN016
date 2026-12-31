@@ -6,9 +6,12 @@ Telegram Bot Deep-Link Auth & Account Linking (Variant B Pending Viewer).
 from __future__ import annotations
 
 import datetime
+import logging
 import re
 import secrets
 from typing import Any, Dict, Optional, Tuple
+
+logger = logging.getLogger("sd_gen016.telegram_auth")
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -286,6 +289,17 @@ async def handle_auth_callback(
             )
         except Exception:
             pass
+        try:
+            from backend.app.services.email_service import send_new_user_registered_email
+            await send_new_user_registered_email(
+                db=db,
+                user=user,
+                registration_method="Вхід через Telegram (самореєстрація)",
+                ip_address=sess.client_ip,
+                device_info=sess.client_device,
+            )
+        except Exception as mail_err:
+            logger.warning("Failed to send new Telegram user registration email: %s", mail_err)
 
     if chat_id and msg_id:
         extra_note = (

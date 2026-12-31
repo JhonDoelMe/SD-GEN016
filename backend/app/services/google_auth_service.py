@@ -371,6 +371,17 @@ async def complete_google_oauth_callback(
             )
         except Exception:
             pass
+        try:
+            from backend.app.services.email_service import send_new_user_registered_email
+            await send_new_user_registered_email(
+                db=db,
+                user=user,
+                registration_method="Вхід через Google (самореєстрація)",
+                ip_address=sess.client_ip,
+                device_info=sess.client_device,
+            )
+        except Exception as mail_err:
+            logger.warning("Failed to send new Google user registration email: %s", mail_err)
 
     if is_new_user:
         return True, "Вхід через Google підтверджено! Створено акаунт Спостерігача — поверніться в SD-GEN016.", is_apk

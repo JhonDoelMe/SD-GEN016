@@ -5,6 +5,22 @@
 
 ---
 
+## [v6.10.0] — 2026-12-31
+### ✉️ Сповіщення про реєстрацію, відв'язування акаунтів, оновлена документація та тиха обробка мережевих збоїв (`versionCode: 73`)
+- **Email-сповіщення головним адміністраторам при новій реєстрації (`email_service.py`, `settings_service.py`, `system.py`, `google_auth_service.py`, `telegram/auth.py`, `users.py`, `admin.html`, `admin-settings.js`):**
+  - Додано функцію `send_new_user_registered_email(...)`, яка надсилає лист усім активним `superadmin` із вказаною електронною поштою (ПІБ, логін, ID, пошта та статус підтвердження, спосіб реєстрації, ролі, статус, об'єкт, Telegram/Google, IP, пристрій, дата й час, автор створення — без пароля).
+  - Працює для всіх 3 способів створення користувача: перший вхід через Google, перший вхід через Telegram і створення адміністратором.
+  - Додано налаштування `email_notify_new_user_registration` (за замовчуванням увімкнено) із перемикачем *«Нова реєстрація користувача»* в адмінці та українською назвою в журналі аудиту.
+- **Відв'язування акаунтів Google та Telegram (`auth.py`, `users.py`, `admin-users.js`, `csp-actions.js`):**
+  - Для користувача (`DELETE /api/v1/auth/me/telegram`, `DELETE /api/v1/auth/me/google`) додано захист від втрати доступу: заборонено відв'язувати останній спосіб входу.
+  - Для адміністратора додано `DELETE /api/v1/users/{user_id}/unlink/{provider}` (`telegram` / `google`) із перевіркою прав доступу, аудитом (`TELEGRAM_UNLINKED_BY_ADMIN` / `GOOGLE_UNLINKED_BY_ADMIN`) та кнопками `✕TG` / `✕G` у таблиці користувачів із підтвердженням і попередженням, якщо це єдиний спосіб входу.
+- **Виправлення попереджень TraceBox #8 та #9 (`weather_service.py`, `yasno_service.py`, коміт `cf31fb9`):**
+  - У логах мережевих помилок `httpx.RequestError` тепер завжди зазначається `type(exc).__name__` замість порожнього `: `.
+  - Транзієнтні помилки Open-Meteo та YASNO (за наявності свіжого кешу `< 3600 с`, `< 5` спроб) понижено до `INFO`, для YASNO додано backoff (`60 с → 900 с`).
+- **Документація та описи випусків (`docs/`, `docs/releases/`, `README.md`, `frontend/views/modals-legal.html`):**
+  - Усі файли `RELEASE_NOTES_*.md` перенесено в `docs/releases/`, додано індекс `docs/releases/README.md`, зведені описи `v6.6.7 – v6.9.1` і `v6.10.0`.
+  - Синхронізовано версії в усіх файлах `docs/` та у вбудованих розділах додатка (`modals-legal.html`) до **`6.10.0`**, спрощено формулювання в документах для користувачів із мінімумом англійських термінів.
+
 ## [v6.9.1] — 2026-12-29
 ### 📍 Нативний плагін `CoarseLocationPlugin` для Android та виправлення `Nominatim` (`versionCode: 72`)
 - **Нативна приблизна геолокація Android (`CoarseLocationPlugin.java`, `MainActivity.java`, `frontend/js/geolocation.js`):**

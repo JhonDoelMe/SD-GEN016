@@ -1077,6 +1077,11 @@ async def unlink_my_telegram(
     db: AsyncSession = Depends(get_db),
 ):
     """Відв'язує Telegram від власного облікового запису."""
+    if getattr(current_user, "auth_provider", None) == "telegram" and not getattr(current_user, "google_sub", None):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Неможливо відв'язати Telegram — це ваш єдиний спосіб входу. Спочатку прив'яжіть Google або встановіть пароль.",
+        )
     old_uname = current_user.telegram_username
     current_user.telegram_id = None
     current_user.telegram_username = None
@@ -1523,6 +1528,11 @@ async def unlink_my_google(
     db: AsyncSession = Depends(get_db),
 ):
     """Відв'язує Google-акаунт від власного облікового запису."""
+    if getattr(current_user, "auth_provider", None) == "google" and not getattr(current_user, "telegram_id", None):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Неможливо відв'язати Google — це ваш єдиний спосіб входу. Спочатку прив'яжіть Telegram або встановіть пароль.",
+        )
     current_user.google_sub = None
     await db.flush()
     await log_audit(

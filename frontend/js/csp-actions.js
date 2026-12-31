@@ -180,6 +180,8 @@
     openDeleteGeneratorModal: (el) => window.openDeleteGeneratorModal?.(Number(el.dataset.cspArg)),
     openUserAnalyticsModal: (el) => window.openUserAnalyticsModal?.(Number(el.dataset.cspArg)),
     openLinkExternalUserModal: (el) => window.openLinkExternalUserModal?.(Number(el.dataset.cspArg)),
+    adminUnlinkTelegram: (el) => window.adminUnlinkExternal?.(Number(el.dataset.cspArg), 'telegram'),
+    adminUnlinkGoogle: (el) => window.adminUnlinkExternal?.(Number(el.dataset.cspArg), 'google'),
     openEditUserModal: (el) => window.openEditUserModal?.(Number(el.dataset.cspArg)),
     openResetPasswordModal: (el) => window.openResetPasswordModal?.(Number(el.dataset.cspArg)),
     openDeleteUserModal: (el) => window.openDeleteUserModal?.(Number(el.dataset.cspArg)),
