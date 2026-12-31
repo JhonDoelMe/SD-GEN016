@@ -748,8 +748,13 @@ async def fetch_open_meteo_weather(
             "forecast": forecast_days,
             "lat_lon": (lat, lon),
         }
+    except httpx.RequestError as exc:
+        err_desc = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
+        logger.info("Open-Meteo transient network error for %s (%s) — falling back", city, err_desc)
+        return None
     except Exception as exc:
-        logger.warning("Open-Meteo weather fetch failed for %s: %s", city, exc)
+        err_desc = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
+        logger.warning("Open-Meteo weather fetch failed for %s: %s", city, err_desc)
         return None
 
 

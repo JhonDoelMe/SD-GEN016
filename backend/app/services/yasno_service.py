@@ -349,8 +349,41 @@ async def fetch_raw_yasno_schedule(
                     )
             else:
                 logger.warning(f"YASNO API returned status {resp.status_code} for region {region_id}, dso {dso_id}")
+    except httpx.RequestError as exc:
+        err_desc = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
+        prev_errs = int((_YASNO_FETCH_BACKOFF.get(cache_key) or {}).get("consecutive_errors", 0))
+        err_count = prev_errs + 1
+        backoff_sec = min(900, 60 * (2 ** min(err_count - 1, 4)))
+        _YASNO_FETCH_BACKOFF[cache_key] = {
+            "consecutive_errors": err_count,
+            "backoff_until": now_ts + backoff_sec,
+        }
+        cached_entry = _YASNO_SCHEDULE_CACHE.get(cache_key)
+        cache_age = (now_ts - cached_entry[0]) if cached_entry else None
+        if cached_entry and cache_age is not None and cache_age < 3600 and err_count < 5:
+            logger.info(
+                "YASNO API transient error (%s) for region %s, dso %s "
+                "(attempt #%d, backoff %ds) — using cache (age %.0fs)",
+                err_desc,
+                region_id,
+                dso_id,
+                err_count,
+                backoff_sec,
+                cache_age,
+            )
+        else:
+            age_info = f"cache age {cache_age:.0f}s" if cache_age is not None else "cache empty"
+            logger.warning(
+                "Error requesting YASNO API (%s): %s (attempt #%d, %s, backoff %ds)",
+                url,
+                err_desc,
+                err_count,
+                age_info,
+                backoff_sec,
+            )
     except Exception as exc:
-        logger.warning(f"Error requesting YASNO API ({url}): {exc}")
+        err_desc = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
+        logger.warning("Error requesting YASNO API (%s): %s", url, err_desc)
 
     # Fallback to stale cache if request failed
     if cache_key in _YASNO_SCHEDULE_CACHE:
