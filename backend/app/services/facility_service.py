@@ -233,11 +233,14 @@ async def delete_facility(
         )
 
     result = await db.execute(
-        select(Facility).options(
+        select(Facility)
+        .options(
             selectinload(Facility.generators),
             selectinload(Facility.fuel_stocks),
             selectinload(Facility.users)
-        ).where(Facility.id == facility_id)
+        )
+        .where(Facility.id == facility_id)
+        .with_for_update()
     )
     facility = result.scalars().first()
     if not facility:
@@ -276,6 +279,112 @@ async def delete_facility(
             detail="Неможливо видалити об'єкт під час активного вимірювання витрати пального. Спочатку завершіть або скасуйте замір."
         )
 
+    # Check if any historical accounting records reference this facility, its stocks, or its generators
+    stock_ids = [s.id for s in facility.fuel_stocks]
+    gen_ids = [g.id for g in facility.generators]
+
+    receipts_cond = (FuelReceipt.facility_id == facility_id)
+    transfers_cond = (FuelTransfer.facility_id == facility_id)
+    if stock_ids:
+        receipts_cond = receipts_cond | (FuelReceipt.stock_id.in_(stock_ids))
+        transfers_cond = transfers_cond | (FuelTransfer.stock_id.in_(stock_ids))
+    if gen_ids:
+        transfers_cond = transfers_cond | (FuelTransfer.generator_id.in_(gen_ids))
+
+    receipts_count = int((await db.execute(select(func.count(FuelReceipt.id)).where(receipts_cond))).scalar() or 0)
+    transfers_count = int((await db.execute(select(func.count(FuelTransfer.id)).where(transfers_cond))).scalar() or 0)
+    can_tx_count = int((await db.execute(select(func.count(CanisterTransaction.id)).where(CanisterTransaction.facility_id == facility_id))).scalar() or 0)
+    meas_count = int((await db.execute(select(func.count(FuelMeasurement.id)).where(FuelMeasurement.facility_id == facility_id))).scalar() or 0)
+
+    gen_history_count = 0
+    if gen_ids:
+        from backend.app.models.generator import GeneratorRun
+        from backend.app.models.maintenance import MaintenanceRecord
+        from backend.app.models.fault import Fault
+        runs_cnt = int((await db.execute(select(func.count(GeneratorRun.id)).where(GeneratorRun.generator_id.in_(gen_ids)))).scalar() or 0)
+        maint_cnt = int((await db.execute(select(func.count(MaintenanceRecord.id)).where(MaintenanceRecord.generator_id.in_(gen_ids)))).scalar() or 0)
+        fault_cnt = int((await db.execute(select(func.count(Fault.id)).where(Fault.generator_id.in_(gen_ids)))).scalar() or 0)
+        gen_history_count = runs_cnt + maint_cnt + fault_cnt
+
+    has_history = (receipts_count + transfers_count + can_tx_count + meas_count + gen_history_count) > 0
+
+    def _clear_facility_settings_and_caches() -> list[str]:
+        from backend.app.services.settings_service import get_runtime_setting
+        from backend.app.services.weather_service import clear_weather_cache
+        from backend.app.services.alert_service import clear_alerts_cache
+        clear_weather_cache()
+        clear_alerts_cache()
+        to_clear = []
+        if get_runtime_setting("default_facility_id") == facility_id:
+            to_clear.extend(["default_facility_id", "default_generator_id", "default_fuel_stock_id"])
+        if get_runtime_setting("email_weekly_facility_id") == facility_id:
+            to_clear.extend(["email_weekly_facility_id", "email_weekly_generator_id"])
+        return to_clear
+
+    if has_history:
+        if not cascade:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"Об'єкт '{facility_name}' містить історію обліку "
+                    f"(надходжень: {receipts_count}, заправок: {transfers_count}, "
+                    f"транзакцій каністр: {can_tx_count}, замірів: {meas_count}). "
+                    f"Фізичне видалення заборонено; використайте cascade=true для безпечної архівації."
+                ),
+            )
+
+        # Safe archive (Variant A): deactivate stocks, pools, and generators; preserve ALL history intact
+        now_ts = utc_now()
+        await db.execute(update(User).where(User.facility_id == facility_id).values(facility_id=None))
+        await db.execute(update(FuelStock).where(FuelStock.facility_id == facility_id).values(is_active=False, updated_at=now_ts))
+        await db.execute(update(CanisterPool).where(CanisterPool.facility_id == facility_id).values(is_active=False, updated_at=now_ts))
+        if gen_ids:
+            await db.execute(
+                update(Generator)
+                .where(Generator.id.in_(gen_ids))
+                .values(is_active=False, archived_at=now_ts, updated_at=now_ts)
+            )
+
+        from backend.app.services.settings_service import set_runtime_setting
+        from backend.app.models.settings import SystemSetting
+        keys_to_clear = _clear_facility_settings_and_caches()
+        if keys_to_clear:
+            await db.execute(
+                update(SystemSetting).where(SystemSetting.key.in_(keys_to_clear)).values(value_json="null")
+            )
+            for k in keys_to_clear:
+                set_runtime_setting(k, None)
+
+        await log_audit(
+            db=db,
+            action="FACILITY_ARCHIVED",
+            entity_type="Facility",
+            entity_id=str(facility_id),
+            user_id=user_id,
+            details={
+                "name": facility_name,
+                "cascade": True,
+                "archived": True,
+                "generators_archived": [g.name for g in facility.generators],
+                "fuel_stocks_archived": [s.name for s in facility.fuel_stocks],
+                "users_unbound_count": len(facility.users),
+                "history_preserved": {
+                    "fuel_receipts": receipts_count,
+                    "fuel_transfers": transfers_count,
+                    "canister_transactions": can_tx_count,
+                    "measurements": meas_count,
+                    "generator_history": gen_history_count,
+                },
+            },
+            ip_address=ip_address,
+        )
+        await db.commit()
+        return {
+            "message": f"Об'єкт '{facility_name}' безпечно архівовано (історію обліку збережено)",
+            "archived": True,
+        }
+
+    # No historical accounting records: proceed with clean hard delete of empty facility
     # 1. Unbind users assigned to this facility
     await db.execute(update(User).where(User.facility_id == facility_id).values(facility_id=None))
     for u in facility.users:
@@ -286,42 +395,23 @@ async def delete_facility(
     await db.execute(update(PushSubscription).where(PushSubscription.facility_id == facility_id).values(facility_id=None))
     await db.execute(update(NotificationLog).where(NotificationLog.facility_id == facility_id).values(facility_id=None))
 
-    # 3. Cascade delete associated generators if requested (batched to avoid N+1 DELETEs)
+    # 3. Delete empty generators (no history) if cascade=True
     if cascade and facility.generators:
-        from backend.app.models.generator import GeneratorRun
-        from backend.app.models.maintenance import MaintenanceRecord
-        from backend.app.models.fault import Fault
-        gen_ids = [gen.id for gen in facility.generators]
-        await db.execute(sql_delete(GeneratorRun).where(GeneratorRun.generator_id.in_(gen_ids)))
-        await db.execute(sql_delete(MaintenanceRecord).where(MaintenanceRecord.generator_id.in_(gen_ids)))
-        await db.execute(sql_delete(Fault).where(Fault.generator_id.in_(gen_ids)))
-        await db.execute(sql_delete(FuelTransfer).where(FuelTransfer.generator_id.in_(gen_ids)))
-        await db.execute(sql_delete(FuelMeasurement).where(FuelMeasurement.generator_id.in_(gen_ids)))
         for gen in list(facility.generators):
             await db.delete(gen)
 
-    # 4. Delete associated measurements, canister transactions/pools and fuel stocks
-    await db.execute(sql_delete(FuelMeasurement).where(FuelMeasurement.facility_id == facility_id))
-    await db.execute(sql_delete(CanisterTransaction).where(CanisterTransaction.facility_id == facility_id))
+    # 4. Delete empty canister pools and fuel stocks
     await db.execute(sql_delete(CanisterPool).where(CanisterPool.facility_id == facility_id))
     for stock in list(facility.fuel_stocks):
         await db.delete(stock)
-
-    # 5. Unbind any remaining fuel receipts and transfers assigned directly to this facility
-    await db.execute(update(FuelReceipt).where(FuelReceipt.facility_id == facility_id).values(facility_id=None))
-    await db.execute(update(FuelTransfer).where(FuelTransfer.facility_id == facility_id).values(facility_id=None))
 
     await db.delete(facility)
     await db.flush()
 
     # Clear both persisted DB settings and runtime cache if pointing to deleted facility
-    from backend.app.services.settings_service import get_runtime_setting, set_runtime_setting
+    from backend.app.services.settings_service import set_runtime_setting
     from backend.app.models.settings import SystemSetting
-    keys_to_clear = []
-    if get_runtime_setting("default_facility_id") == facility_id:
-        keys_to_clear.extend(["default_facility_id", "default_generator_id", "default_fuel_stock_id"])
-    if get_runtime_setting("email_weekly_facility_id") == facility_id:
-        keys_to_clear.extend(["email_weekly_facility_id", "email_weekly_generator_id"])
+    keys_to_clear = _clear_facility_settings_and_caches()
     if keys_to_clear:
         await db.execute(
             update(SystemSetting)
@@ -353,4 +443,4 @@ async def delete_facility(
     )
     await db.commit()
 
-    return {"message": f"Об'єкт '{facility_name}' успішно видалено"}
+    return {"message": f"Об'єкт '{facility_name}' успішно видалено", "archived": False}
