@@ -464,10 +464,19 @@ async def _consume_email_verification_token(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Користувача не знайдено або деактивовано.",
         )
+    claim_res = await db.execute(
+        update(EmailVerificationToken)
+        .where(EmailVerificationToken.id == rec.id, EmailVerificationToken.used == False)
+        .values(used=True)
+    )
+    if (claim_res.rowcount or 0) != 1:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Недійсне або вже використане посилання для підтвердження email.",
+        )
     user.email = rec.email
     user.email_verified = True
     user.pending_email = None
-    rec.used = True
     await db.flush()
     await log_audit(
         db=db,
@@ -804,8 +813,17 @@ async def reset_password(
             detail="Користувач не активний або заблокований адміністратором"
         )
 
+    claim_res = await db.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.id == reset_record.id, PasswordResetToken.used == False)
+        .values(used=True)
+    )
+    if (claim_res.rowcount or 0) != 1:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Посилання для відновлення пароля вже було використано.",
+        )
     user.password_hash = await asyncio.to_thread(get_password_hash, payload.new_password)
-    reset_record.used = True
     await db.flush()
 
     ip = get_client_ip(request)
@@ -942,7 +960,13 @@ async def poll_telegram_login(
             await db.commit()
             return {"status": "cancelled"}
 
-        sess.status = "consumed"
+        claim_res = await db.execute(
+            update(TelegramAuthSession)
+            .where(TelegramAuthSession.id == sess.id, TelegramAuthSession.status == "confirmed")
+            .values(status="consumed")
+        )
+        if (claim_res.rowcount or 0) != 1:
+            return {"status": "consumed"}
         if remember_me:
             token_delta = datetime.timedelta(days=60)
             cookie_max_age = 60 * 24 * 60 * 60
@@ -1063,7 +1087,13 @@ async def poll_link_my_telegram(
         await db.commit()
         return {"status": "expired"}
     if sess.status == "confirmed":
-        sess.status = "consumed"
+        claim_res = await db.execute(
+            update(TelegramAuthSession)
+            .where(TelegramAuthSession.id == sess.id, TelegramAuthSession.status == "confirmed")
+            .values(status="consumed")
+        )
+        if (claim_res.rowcount or 0) != 1:
+            return {"status": "consumed"}
         await db.commit()
         await db.refresh(current_user)
         return {"status": "confirmed", "user": _build_user_summary(current_user)}
@@ -1392,7 +1422,13 @@ async def poll_google_login(
             await db.commit()
             return {"status": "cancelled"}
 
-        sess.status = "consumed"
+        claim_res = await db.execute(
+            update(TelegramAuthSession)
+            .where(TelegramAuthSession.id == sess.id, TelegramAuthSession.status == "confirmed")
+            .values(status="consumed")
+        )
+        if (claim_res.rowcount or 0) != 1:
+            return {"status": "consumed"}
         if remember_me:
             token_delta = datetime.timedelta(days=60)
             cookie_max_age = 60 * 24 * 60 * 60
@@ -1514,7 +1550,13 @@ async def poll_link_my_google(
         await db.commit()
         return {"status": "expired"}
     if sess.status == "confirmed":
-        sess.status = "consumed"
+        claim_res = await db.execute(
+            update(TelegramAuthSession)
+            .where(TelegramAuthSession.id == sess.id, TelegramAuthSession.status == "confirmed")
+            .values(status="consumed")
+        )
+        if (claim_res.rowcount or 0) != 1:
+            return {"status": "consumed"}
         await db.commit()
         await db.refresh(current_user)
         return {"status": "confirmed", "user": _build_user_summary(current_user)}

@@ -3,7 +3,9 @@
 import hashlib
 import time
 from typing import Dict, List, Optional, Tuple
-from sqlalchemy import delete, select
+from sqlalchemy import case, delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -94,62 +96,108 @@ async def _record_attempt_db(
     window_sec: float,
     lockout_sec: float,
 ) -> Optional[int]:
-    """Increment brute-force counters atomically in memory and DB (flushed to session)."""
+    """Increment brute-force counters atomically in DB via UPSERT (no lost updates under concurrency)."""
     now = time.time()
-    db_keys = [db_key for _, db_key in key_pairs]
-    res = await db.execute(select(AuthAttempt).where(AuthAttempt.attempt_key.in_(db_keys)))
-    existing: Dict[str, AuthAttempt] = {r.attempt_key: r for r in res.scalars().all()}
+    bind = db.get_bind()
+    dialect_name = bind.dialect.name if bind is not None else ""
+    insert_fn = pg_insert if dialect_name == "postgresql" else sqlite_insert
+
+    initial_locked = (now + lockout_sec) if max_attempts <= 1 else 0.0
+    initial_expires = max(now + window_sec, initial_locked)
+    new_lock_ts = now + lockout_sec
+    tbl = AuthAttempt.__table__
+
+    is_expired_expr = (
+        ((tbl.c.locked_until <= now) & (now - tbl.c.first_attempt_at > window_sec))
+        | ((tbl.c.locked_until > 0) & (tbl.c.locked_until <= now))
+    )
+    next_count_expr = case((is_expired_expr, 1), else_=tbl.c.failed_count + 1)
+    next_first_expr = case((is_expired_expr, now), else_=tbl.c.first_attempt_at)
+    next_locked_expr = case(
+        (is_expired_expr, initial_locked),
+        (
+            tbl.c.failed_count + 1 >= max_attempts,
+            case((tbl.c.locked_until > new_lock_ts, tbl.c.locked_until), else_=new_lock_ts),
+        ),
+        else_=tbl.c.locked_until,
+    )
+    next_expires_expr = case(
+        (next_first_expr + window_sec > next_locked_expr, next_first_expr + window_sec),
+        else_=next_locked_expr,
+    )
 
     blocked_sec: Optional[int] = None
-
-    for mem_key, db_key in key_pairs:
-        row = existing.get(db_key)
-        is_expired = (
-            row is None
-            or (now - row.first_attempt_at > window_sec and row.locked_until <= now)
-            or (row.locked_until > 0 and row.locked_until <= now)
-        )
-        if is_expired:
-            count = 1
-            first_ts = now
-            locked_until = 0.0
+    for _, db_key in key_pairs:
+        if dialect_name in ("postgresql", "sqlite"):
+            stmt = (
+                insert_fn(tbl)
+                .values(
+                    attempt_key=db_key,
+                    failed_count=1,
+                    first_attempt_at=now,
+                    locked_until=initial_locked,
+                    expires_at=initial_expires,
+                )
+                .on_conflict_do_update(
+                    index_elements=[tbl.c.attempt_key],
+                    set_={
+                        "failed_count": next_count_expr,
+                        "first_attempt_at": next_first_expr,
+                        "locked_until": next_locked_expr,
+                        "expires_at": next_expires_expr,
+                    },
+                )
+            )
+            await db.execute(stmt)
         else:
-            count = int(row.failed_count) + 1
-            first_ts = float(row.first_attempt_at)
-            locked_until = float(row.locked_until)
-
-        if count >= max_attempts:
-            locked_until = max(locked_until, now + lockout_sec)
-            rem = max(1, int(locked_until - now))
-            blocked_sec = max(blocked_sec or 0, rem)
-
-        expires_at = max(first_ts + window_sec, locked_until)
-        if row is None:
-            try:
-                async with db.begin_nested():
-                    db.add(AuthAttempt(
-                        attempt_key=db_key,
-                        failed_count=count,
-                        first_attempt_at=first_ts,
-                        locked_until=locked_until,
-                        expires_at=expires_at,
-                    ))
-                    await db.flush()
-            except IntegrityError:
-                raced = await db.get(AuthAttempt, db_key)
-                if raced is not None:
-                    raced.failed_count = max(int(raced.failed_count) + 1, count)
-                    raced.locked_until = max(float(raced.locked_until), locked_until)
-                    raced.expires_at = max(float(raced.expires_at), expires_at)
-        else:
-            row.failed_count = count
-            row.first_attempt_at = first_ts
-            row.locked_until = locked_until
-            row.expires_at = expires_at
-
-        mem_store[mem_key] = (count, first_ts, locked_until)
+            # Generic dialect fallback with FOR UPDATE row lock
+            row = (
+                await db.execute(
+                    select(AuthAttempt).where(AuthAttempt.attempt_key == db_key).with_for_update()
+                )
+            ).scalars().first()
+            if row is None:
+                db.add(AuthAttempt(
+                    attempt_key=db_key,
+                    failed_count=1,
+                    first_attempt_at=now,
+                    locked_until=initial_locked,
+                    expires_at=initial_expires,
+                ))
+            else:
+                expired = (
+                    (now - float(row.first_attempt_at) > window_sec and float(row.locked_until) <= now)
+                    or (float(row.locked_until) > 0 and float(row.locked_until) <= now)
+                )
+                if expired:
+                    row.failed_count = 1
+                    row.first_attempt_at = now
+                    row.locked_until = initial_locked
+                else:
+                    row.failed_count = int(row.failed_count) + 1
+                    if row.failed_count >= max_attempts:
+                        row.locked_until = max(float(row.locked_until), new_lock_ts)
+                row.expires_at = max(float(row.first_attempt_at) + window_sec, float(row.locked_until))
 
     await db.flush()
+    db_keys = [db_key for _, db_key in key_pairs]
+    rows_by_key = {
+        r.attempt_key: r
+        for r in (
+            await db.execute(
+                select(AuthAttempt).where(AuthAttempt.attempt_key.in_(db_keys)).execution_options(populate_existing=True)
+            )
+        ).scalars().all()
+    }
+    for mem_key, db_key in key_pairs:
+        row = rows_by_key.get(db_key)
+        if row is not None:
+            locked = float(row.locked_until)
+            mem_store[mem_key] = (int(row.failed_count), float(row.first_attempt_at), locked)
+            if locked > now:
+                rem = max(1, int(locked - now))
+                blocked_sec = max(blocked_sec or 0, rem)
+
     return blocked_sec
 
 

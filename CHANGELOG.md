@@ -9,6 +9,7 @@
 
 ### Виправлення безпеки (фастфікс після аудиту RBAC)
 - `GET /api/v1/users` (`backend/app/api/v1/users.py`): додано обов'язкову SQL-фільтрацію за `facility_id` для `Admin` із правом `users:manage` (раніше повертав користувачів усіх об'єктів). `Admin` без `facility_id` отримує HTTP `403`, `SuperAdmin` бачить усіх. Додано регресійні тести `backend/tests/test_users_isolation.py`.
+- `backend/app/services/auth_security_service.py` та `backend/app/api/v1/auth.py`: усунено 2 критичні race-condition дефекти з аудиту ТЗ №2 — `_record_attempt_db()` переведено на атомарний SQL `INSERT ... ON CONFLICT DO UPDATE` (ANSI `CASE`), а 6 точок споживання одноразових токенів/сесій (`reset_password`, `_consume_email_verification_token`, `poll_telegram_login`, `poll_google_login`, `poll_link_my_telegram`, `poll_link_my_google`) — на атомарний умовний `UPDATE ... WHERE status='confirmed' / used=False` з перевіркою `rowcount == 1`. Додано тести `backend/tests/test_auth_atomic_security.py`.
 
 ### Посилення безпеки (точковий аудит)
 - `scripts/release_android.ps1` та `scripts/release_server_zip.ps1`: інтегровано обов'язковий запуск `scripts/run_release_gate.ps1` перед публікацією.
