@@ -475,6 +475,7 @@ async def dispatch_canisters(
     data: CanisterDispatchRequest,
     user_id: int,
     ip_address: Optional[str] = None,
+    _auto_commit: bool = True,
 ) -> CanisterPool:
     """Send empty canisters out for refilling (`empty_count` -> `away_refill_count`)."""
     pool = (
@@ -524,7 +525,10 @@ async def dispatch_canisters(
         },
         ip_address=ip_address,
     )
-    await db.commit()
+    if _auto_commit:
+        await db.commit()
+    else:
+        await db.flush()
     return (
         await db.execute(
             select(CanisterPool)
@@ -540,6 +544,7 @@ async def return_empty_canisters(
     data: CanisterReturnEmptyRequest,
     user_id: int,
     ip_address: Optional[str] = None,
+    _auto_commit: bool = True,
 ) -> CanisterPool:
     """Return dispatched canisters back unfilled (`away_refill_count` -> `empty_count`)."""
     pool = (
@@ -589,7 +594,10 @@ async def return_empty_canisters(
         },
         ip_address=ip_address,
     )
-    await db.commit()
+    if _auto_commit:
+        await db.commit()
+    else:
+        await db.flush()
     return (
         await db.execute(
             select(CanisterPool)
@@ -607,6 +615,7 @@ async def receive_canisters(
     ip_address: Optional[str] = None,
     user_permissions: Optional[List[str]] = None,
     is_admin: bool = False,
+    _auto_commit: bool = True,
 ) -> CanisterPool:
     """
     Bring filled canisters back to the facility (`away_refill_count` or `empty_count` -> `full_count`),
@@ -636,24 +645,38 @@ async def receive_canisters(
             await db.execute(select(FuelReceipt).where(FuelReceipt.idempotency_key == data.idempotency_key))
         ).scalars().first()
         if existing_rec:
+            if existing_rec.facility_id is not None and int(existing_rec.facility_id) != int(pool.facility_id):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ключ ідемпотентності вже використано іншим об'єктом.",
+                )
+            if int(existing_rec.stock_id) != int(pool.stock_id):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ключ ідемпотентності вже використано для іншого складу ПММ.",
+                )
             existing_tx = (
                 await db.execute(
                     select(CanisterTransaction).where(CanisterTransaction.related_receipt_id == existing_rec.id)
                 )
             ).scalars().first()
-            if existing_tx:
-                if int(existing_tx.pool_id) != int(pool_id):
-                    raise HTTPException(
-                        status_code=status.HTTP_409_CONFLICT,
-                        detail="Ключ ідемпотентності вже використано для іншого пулу каністр.",
-                    )
-                return (
-                    await db.execute(
-                        select(CanisterPool)
-                        .options(selectinload(CanisterPool.facility), selectinload(CanisterPool.stock))
-                        .where(CanisterPool.id == pool.id)
-                    )
-                ).scalars().first()
+            if not existing_tx:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ключ ідемпотентності вже використано для прямого надходження палива (не операції з каністрами).",
+                )
+            if int(existing_tx.pool_id) != int(pool_id):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ключ ідемпотентності вже використано для іншого пулу каністр.",
+                )
+            return (
+                await db.execute(
+                    select(CanisterPool)
+                    .options(selectinload(CanisterPool.facility), selectinload(CanisterPool.stock))
+                    .where(CanisterPool.id == pool.id)
+                )
+            ).scalars().first()
 
     from backend.app.services.measurement_service import ensure_facility_not_locked_by_measurement
     await ensure_facility_not_locked_by_measurement(db, pool.facility_id, "canister_op")
@@ -759,7 +782,10 @@ async def receive_canisters(
         },
         ip_address=ip_address,
     )
-    await db.commit()
+    if _auto_commit:
+        await db.commit()
+    else:
+        await db.flush()
 
     loaded = (
         await db.execute(

@@ -7,7 +7,7 @@ class FuelStockCreate(BaseModel):
     facility_id: int = Field(..., description="ID об'єкта, до якого належить склад")
     name: str = Field(..., min_length=2, max_length=100, description="Назва складу ПММ")
     fuel_type: str = Field(default="А-95", max_length=50)
-    initial_balance_l: float = Field(default=0.0, ge=0, description="Початковий залишок (л)")
+    initial_balance_l: float = Field(default=0.0, ge=0, allow_inf_nan=False, description="Початковий залишок (л)")
 
 
 class FuelStockUpdate(BaseModel):
@@ -42,15 +42,17 @@ class FuelReceiptCreate(BaseModel):
     canister_pool_id: Optional[int] = None
     fuel_provider: Optional[str] = Field(default=None, description="Мережа АЗС / Постачальник (wog, okko, other)")
     fuel_type: Optional[str] = Field(default=None, description="Тип палива (за замовчуванням зі складу)")
-    liters: float = Field(..., gt=0, description="Кількість літрів за чеком")
+    liters: float = Field(..., gt=0, allow_inf_nan=False, description="Кількість літрів за чеком")
     cost_total: Optional[float] = Field(
         default=None,
         ge=0,
+        allow_inf_nan=False,
         description="Загальна сума за чеком (грн). Якщо не вказано або 0 — розраховується автоматично з налаштувань або інтернету"
     )
     price_per_liter: Optional[float] = Field(
         default=None,
         ge=0,
+        allow_inf_nan=False,
         description="Ціна за літр (грн, необов'язково)"
     )
     driver_name: str = Field(..., min_length=2, description="ПІБ водія бензовоза")
@@ -62,9 +64,9 @@ class FuelReceiptCreate(BaseModel):
 
 class FuelReceiptUpdate(BaseModel):
     fuel_provider: Optional[str] = Field(default=None, max_length=50, description="Мережа АЗС ('wog', 'okko', 'other')")
-    liters: Optional[float] = Field(default=None, gt=0, description="Оновлена кількість літрів")
-    cost_total: Optional[float] = Field(default=None, ge=0, description="Оновлена загальна сума (грн)")
-    price_per_liter: Optional[float] = Field(default=None, ge=0, description="Оновлена ціна за літр (грн)")
+    liters: Optional[float] = Field(default=None, gt=0, allow_inf_nan=False, description="Оновлена кількість літрів")
+    cost_total: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False, description="Оновлена загальна сума (грн)")
+    price_per_liter: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False, description="Оновлена ціна за літр (грн)")
     driver_name: Optional[str] = Field(default=None, min_length=2, max_length=255, description="ПІБ водія / постачальника")
     receipt_number: Optional[str] = Field(default=None, min_length=1, max_length=100, description="Номер чека або накладної")
     comment: Optional[str] = Field(default=None, max_length=1000, description="Коментар")
@@ -102,7 +104,7 @@ class FuelTransferCreate(BaseModel):
     stock_id: Optional[int] = None
     canister_pool_id: Optional[int] = None
     generator_id: Optional[int] = None
-    liters: float = Field(..., gt=0, description="Кількість літрів для заправки бака")
+    liters: float = Field(..., gt=0, allow_inf_nan=False, description="Кількість літрів для заправки бака")
     comment: Optional[str] = None
     idempotency_key: Optional[str] = Field(None, max_length=64, description="Унікальний ключ ідемпотентності")
 
@@ -159,20 +161,20 @@ class CanisterPoolCreate(BaseModel):
     facility_id: int
     stock_id: int
     name: str = Field(..., min_length=2, max_length=120)
-    canister_volume_l: float = Field(default=20.0, gt=0, le=200)
+    canister_volume_l: float = Field(default=20.0, gt=0, le=200, allow_inf_nan=False)
     full_count: int = Field(default=0, ge=0)
     empty_count: int = Field(default=0, ge=0)
     away_refill_count: int = Field(default=0, ge=0)
-    reserve_liters: float = Field(default=0.0, ge=0)
+    reserve_liters: float = Field(default=0.0, ge=0, allow_inf_nan=False)
 
 
 class CanisterPoolUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=2, max_length=120)
-    canister_volume_l: Optional[float] = Field(None, gt=0, le=200)
+    canister_volume_l: Optional[float] = Field(None, gt=0, le=200, allow_inf_nan=False)
     full_count: Optional[int] = Field(None, ge=0)
     empty_count: Optional[int] = Field(None, ge=0)
     away_refill_count: Optional[int] = Field(None, ge=0)
-    reserve_liters: Optional[float] = Field(None, ge=0)
+    reserve_liters: Optional[float] = Field(None, ge=0, allow_inf_nan=False)
     is_active: Optional[bool] = None
 
 
@@ -218,8 +220,8 @@ class CanisterReceiveRequest(BaseModel):
     )
     create_receipt: bool = Field(default=True, description="Створити прибутковий чек у журналі надходжень")
     fuel_provider: Optional[str] = None
-    cost_total: Optional[float] = Field(default=None, ge=0)
-    price_per_liter: Optional[float] = Field(default=None, ge=0)
+    cost_total: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False)
+    price_per_liter: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False)
     driver_name: str = Field(default="Доставка каністр", min_length=2)
     receipt_number: Optional[str] = None
     comment: Optional[str] = None

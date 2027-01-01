@@ -52,6 +52,9 @@ async def run_idempotent_endpoint(
     if not key:
         return await action_fn()
 
+    # Cache user_id before any rollback so SQLAlchemy never triggers MissingGreenlet on expired current_user
+    cached_user_id = int(current_user.id)
+
     raw_dump = body_data.model_dump(mode="json") if hasattr(body_data, "model_dump") else dict(body_data or {})
     raw_dump.pop("idempotency_key", None)
     req_hash = compute_request_hash(raw_dump)
@@ -59,7 +62,7 @@ async def run_idempotent_endpoint(
     existing = (
         await db.execute(
             select(IdempotencyRecord).where(
-                IdempotencyRecord.user_id == current_user.id,
+                IdempotencyRecord.user_id == cached_user_id,
                 IdempotencyRecord.endpoint == endpoint,
                 IdempotencyRecord.idempotency_key == key,
             )
@@ -82,7 +85,7 @@ async def run_idempotent_endpoint(
 
     serialized = json.dumps(jsonable_encoder(result), ensure_ascii=False)
     rec = IdempotencyRecord(
-        user_id=current_user.id,
+        user_id=cached_user_id,
         endpoint=endpoint,
         idempotency_key=key,
         request_hash=req_hash,
@@ -97,7 +100,7 @@ async def run_idempotent_endpoint(
         existing_race = (
             await db.execute(
                 select(IdempotencyRecord).where(
-                    IdempotencyRecord.user_id == current_user.id,
+                    IdempotencyRecord.user_id == cached_user_id,
                     IdempotencyRecord.endpoint == endpoint,
                     IdempotencyRecord.idempotency_key == key,
                 )

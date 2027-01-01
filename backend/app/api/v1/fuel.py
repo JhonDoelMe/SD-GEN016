@@ -216,6 +216,7 @@ async def create_receipt(
         if fac:
             fac_name = fac.name
 
+    rec_author = await db.get(User, receipt.user_id) if receipt.user_id else None
     return FuelReceiptOut(
         id=receipt.id,
         facility_id=receipt.facility_id,
@@ -223,7 +224,7 @@ async def create_receipt(
         stock_id=receipt.stock_id,
         stock_name=stock.name if stock else "Склад ПММ",
         user_id=receipt.user_id,
-        user_name=current_user.full_name,
+        user_name=(rec_author.full_name or rec_author.login) if rec_author else None,
         fuel_provider=getattr(receipt, "fuel_provider", "wog") or "wog",
         fuel_type=receipt.fuel_type,
         liters=float(receipt.liters),
@@ -294,12 +295,21 @@ async def edit_receipt(
     current_user: User = Depends(get_current_admin),
 ):
     """Редагування надходження ПММ (тільки Admin / SuperAdmin, не пізніше 72 годин від створення)."""
+    if not is_user_admin_or_super(current_user):
+        rec_meta = await db.get(FuelReceipt, receipt_id)
+        if rec_meta:
+            st_meta = await db.get(FuelStock, rec_meta.stock_id) if rec_meta.stock_id else None
+            verify_facility_access(current_user, rec_meta.facility_id or (st_meta.facility_id if st_meta else None))
+    user_perms = [perm.code for role in (current_user.roles or []) for perm in (role.permissions or [])]
+    is_admin = is_user_admin_or_super(current_user)
     receipt = await update_fuel_receipt(
         db=db,
         receipt_id=receipt_id,
         update_data=payload,
         user_id=current_user.id,
         ip_address=get_client_ip(request),
+        user_permissions=user_perms,
+        is_admin=is_admin,
     )
     stock = await db.get(FuelStock, receipt.stock_id)
     fac_name = None
@@ -513,6 +523,7 @@ async def create_transfer(
             fac_name = fac.name
 
     gen = await db.get(Generator, transfer.generator_id) if transfer.generator_id else None
+    tr_author = await db.get(User, transfer.user_id) if transfer.user_id else None
 
     return FuelTransferOut(
         id=transfer.id,
@@ -523,7 +534,7 @@ async def create_transfer(
         generator_id=transfer.generator_id,
         generator_name=gen.name if gen else "Генератор",
         user_id=transfer.user_id,
-        user_name=current_user.full_name,
+        user_name=(tr_author.full_name or tr_author.login) if tr_author else None,
         liters=float(transfer.liters),
         source_balance_before=float(transfer.source_balance_before),
         source_balance_after=float(transfer.source_balance_after),
@@ -676,7 +687,10 @@ async def dispatch_canisters_api(
     data.idempotency_key = resolve_idempotency_key(request, data.idempotency_key)
 
     async def _exec():
-        pool = await dispatch_canisters(db, pool_id, data, current_user.id, get_client_ip(request))
+        pool = await dispatch_canisters(
+            db, pool_id, data, current_user.id, get_client_ip(request),
+            _auto_commit=(data.idempotency_key is None),
+        )
         return to_pool_out(pool)
 
     return await run_idempotent_endpoint(
@@ -705,7 +719,10 @@ async def return_empty_canisters_api(
     data.idempotency_key = resolve_idempotency_key(request, data.idempotency_key)
 
     async def _exec():
-        pool = await return_empty_canisters(db, pool_id, data, current_user.id, get_client_ip(request))
+        pool = await return_empty_canisters(
+            db, pool_id, data, current_user.id, get_client_ip(request),
+            _auto_commit=(data.idempotency_key is None),
+        )
         return to_pool_out(pool)
 
     return await run_idempotent_endpoint(
@@ -739,6 +756,7 @@ async def receive_canisters_api(
         pool = await receive_canisters(
             db, pool_id, data, current_user.id, get_client_ip(request),
             user_permissions=user_perms, is_admin=is_admin,
+            _auto_commit=(data.idempotency_key is None),
         )
         return to_pool_out(pool)
 

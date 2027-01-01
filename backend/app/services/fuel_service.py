@@ -1,11 +1,13 @@
 import datetime
 import json
 import logging
-from decimal import Decimal, ROUND_HALF_UP
+import math
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Optional, List, Dict, Any
 from zoneinfo import ZoneInfo
 from fastapi import HTTPException, status
-from sqlalchemy import select, func, or_, update, delete
+from sqlalchemy import select, func, or_, and_, update, delete
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, raiseload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,14 +33,30 @@ def to_decimal(val, places: int = 2) -> Decimal:
     """Конвертує значення в Decimal із заданою кількістю знаків та банківським/арифметичним округленням"""
     if val is None:
         return Decimal("0").quantize(Decimal(f"0.{'0' * places}"))
-    if isinstance(val, Decimal):
-        d = val
-    elif isinstance(val, (int, str)):
-        d = Decimal(str(val))
-    else:
-        # float
-        d = Decimal(str(round(val, places + 2)))
-    return d.quantize(Decimal(f"0.{'0' * places}"), rounding=ROUND_HALF_UP)
+    try:
+        if isinstance(val, Decimal):
+            d = val
+        elif isinstance(val, (int, str)):
+            d = Decimal(str(val))
+        else:
+            fval = float(val)
+            if not math.isfinite(fval):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Некоректне числове значення (NaN або Infinity недопустимі).",
+                )
+            d = Decimal(str(round(fval, places + 2)))
+        if not d.is_finite():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Некоректне числове значення (NaN або Infinity недопустимі).",
+            )
+        return d.quantize(Decimal(f"0.{'0' * places}"), rounding=ROUND_HALF_UP)
+    except InvalidOperation as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Некоректне числове значення.",
+        ) from exc
 
 
 def to_money(val) -> Decimal:
@@ -236,7 +254,9 @@ async def update_fuel_stock(
     ip_address: Optional[str] = None
 ) -> FuelStock:
     """Оновити параметри складу ПММ (назву, тип палива, об'єкт, статус активності)"""
-    stock = await db.get(FuelStock, stock_id)
+    stock = (
+        await db.execute(select(FuelStock).where(FuelStock.id == stock_id).with_for_update())
+    ).scalars().first()
     if not stock:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Склад ПММ не знайдено")
 
@@ -271,11 +291,25 @@ async def update_fuel_stock(
         fac = await db.get(Facility, data.facility_id)
         if not fac:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Цільовий об'єкт не знайдено")
-        # Забороняємо переносити склад з історією або залишком на інший об'єкт
+        # Забороняємо переносити склад з історією, пулами каністр або залишком на інший об'єкт
         if to_liters(stock.current_balance_l) > Decimal("0.000"):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Неможливо змінити об'єкт складу з ненульовим залишком. Перенесіть залишок або створіть новий склад."
+            )
+        linked_pools = await db.scalar(
+            select(func.count(CanisterPool.id)).where(CanisterPool.stock_id == stock.id)
+        ) or 0
+        linked_receipts = await db.scalar(
+            select(func.count(FuelReceipt.id)).where(FuelReceipt.stock_id == stock.id)
+        ) or 0
+        linked_transfers = await db.scalar(
+            select(func.count(FuelTransfer.id)).where(FuelTransfer.stock_id == stock.id)
+        ) or 0
+        if linked_pools > 0 or linked_receipts > 0 or linked_transfers > 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Неможливо змінити об'єкт складу, який має прив'язані пули каністр або історію операцій."
             )
         stock.facility_id = data.facility_id
 
@@ -343,23 +377,43 @@ async def delete_fuel_stock(
     - Історичні записи НЕ переприв'язуються на інший склад і суворо зберігають автентичний stock_id!
     - Якщо склад порожній і без історії — виконується фізичне видалення.
     """
-    stock = await db.get(FuelStock, stock_id)
+    stock_meta = (
+        await db.execute(select(FuelStock.id, FuelStock.facility_id).where(FuelStock.id == stock_id))
+    ).first()
+    if not stock_meta:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Склад ПММ не знайдено")
+
+    # Lock all active stocks of the facility in deterministic ID order to serialize concurrent deletions (no deadlock)
+    locked_stocks = list(
+        (
+            await db.execute(
+                select(FuelStock)
+                .where(
+                    or_(
+                        FuelStock.id == stock_id,
+                        and_(FuelStock.facility_id == stock_meta.facility_id, FuelStock.is_active == True),  # noqa: E712
+                    )
+                )
+                .order_by(FuelStock.id.asc())
+                .with_for_update()
+            )
+        ).scalars().all()
+    )
+    stock = next((s for s in locked_stocks if int(s.id) == int(stock_id)), None)
     if not stock:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Склад ПММ не знайдено")
+    if not stock.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Склад '{stock.name}' вже архівовано."
+        )
 
     from backend.app.services.measurement_service import ensure_facility_not_locked_by_measurement
     await ensure_facility_not_locked_by_measurement(db, stock.facility_id, "fuel_adjustment")
 
     # Знаходимо альтернативний активний склад цього ж об'єкта
-    alt_stock = await db.scalar(
-        select(FuelStock).where(
-            FuelStock.facility_id == stock.facility_id,
-            FuelStock.is_active == True,
-            FuelStock.id != stock_id
-        ).order_by(FuelStock.id.asc())
-    )
-
-    if not alt_stock:
+    other_active = [s for s in locked_stocks if int(s.id) != int(stock_id) and s.is_active]
+    if not other_active:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Неможливо видалити єдиний склад ПММ на цьому об'єкті. Створіть інший склад перед видаленням."
@@ -368,6 +422,23 @@ async def delete_fuel_stock(
     stock_name = stock.name
     fac_id = stock.facility_id
     stock_balance = to_liters(stock.current_balance_l)
+
+    if stock_balance > Decimal("0.000"):
+        stock_family = normalize_fuel_family(stock.fuel_type)
+        alt_stock = next(
+            (s for s in other_active if normalize_fuel_family(s.fuel_type) == stock_family),
+            None,
+        )
+        if not alt_stock:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Неможливо перенести залишок {float(stock_balance):.1f} л типу '{stock.fuel_type}': "
+                    f"на об'єкті відсутній інший активний склад із сумісним типом пального."
+                ),
+            )
+    else:
+        alt_stock = other_active[0]
 
     active_pools_count = await db.scalar(
         select(func.count(CanisterPool.id)).where(
@@ -381,19 +452,41 @@ async def delete_fuel_stock(
             detail="Спочатку видаліть або перенесіть активні пули каністр, прив'язані до цього складу ПММ."
         )
 
-    # Перевіряємо наявність історичних операцій
+    # Перевіряємо наявність історичних операцій (вкл. неактивні пули каністр та їх транзакції)
+    any_pools_count = await db.scalar(
+        select(func.count(CanisterPool.id)).where(CanisterPool.stock_id == stock_id)
+    )
     receipts_count = await db.scalar(
         select(func.count(FuelReceipt.id)).where(FuelReceipt.stock_id == stock_id)
     )
     transfers_count = await db.scalar(
         select(func.count(FuelTransfer.id)).where(FuelTransfer.stock_id == stock_id)
     )
-    has_history = ((receipts_count or 0) > 0) or ((transfers_count or 0) > 0)
+    has_history = ((receipts_count or 0) > 0) or ((transfers_count or 0) > 0) or ((any_pools_count or 0) > 0)
 
-    # Якщо на складі був залишок — переносимо його на альтернативний склад об'єкта
+    # Якщо на складі був залишок — переносимо його на альтернативний склад об'єкта (та синхронізуємо його пули каністр)
     if stock_balance > Decimal("0.000"):
-        alt_stock.current_balance_l = to_liters(alt_stock.current_balance_l) + stock_balance
-        alt_stock.updated_at = utc_now()
+        new_alt_bal = to_liters(alt_stock.current_balance_l) + stock_balance
+        alt_pools_count = await db.scalar(
+            select(func.count(CanisterPool.id)).where(
+                CanisterPool.stock_id == alt_stock.id,
+                CanisterPool.is_active == True,  # noqa: E712
+            )
+        ) or 0
+        if alt_pools_count > 0:
+            from backend.app.services.canister_service import adjust_stock_canisters_to_balance
+            await adjust_stock_canisters_to_balance(
+                db=db,
+                stock=alt_stock,
+                target_balance=new_alt_bal,
+                user_id=user_id,
+                reason=f"Перенесення залишку при видаленні складу '{stock_name}'",
+                operation="STOCK_MERGE_TRANSFER",
+                comment_prefix=f"Перенесення зі складу '{stock_name}'",
+            )
+        else:
+            alt_stock.current_balance_l = new_alt_bal
+            alt_stock.updated_at = utc_now()
         stock.current_balance_l = Decimal("0.000")
 
     if has_history:
@@ -467,12 +560,24 @@ async def add_fuel_receipt(
     Оприбуткування палива з транзакційним блокуванням, перевіркою відповідності об'єкта,
     контролем типу палива, перевіркою дозволу force_confirm та точною арифметикою Decimal.
     """
-    # Захист від повторного виконання (Idempotency)
+    # Захист від повторного виконання (Idempotency) із перевіркою належності до об'єкта/складу
     if receipt_data.idempotency_key:
         existing_receipt = (await db.execute(
-            select(FuelReceipt).where(FuelReceipt.idempotency_key == receipt_data.idempotency_key)
+            select(FuelReceipt)
+            .options(selectinload(FuelReceipt.user))
+            .where(FuelReceipt.idempotency_key == receipt_data.idempotency_key)
         )).scalars().first()
         if existing_receipt:
+            if receipt_data.facility_id is not None and existing_receipt.facility_id is not None and int(existing_receipt.facility_id) != int(receipt_data.facility_id):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ключ ідемпотентності вже використано іншим об'єктом.",
+                )
+            if receipt_data.stock_id is not None and int(existing_receipt.stock_id) != int(receipt_data.stock_id):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ключ ідемпотентності вже використано для іншого складу ПММ.",
+                )
             return existing_receipt
 
     # Отримуємо склад із блокуванням рядка для запобігання гонкам
@@ -632,7 +737,34 @@ async def add_fuel_receipt(
     stock.current_balance_l = stock_after
     stock.updated_at = utc_now()
 
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        if receipt_data.idempotency_key:
+            ex_retry = (
+                await db.execute(
+                    select(FuelReceipt)
+                    .options(selectinload(FuelReceipt.user))
+                    .where(FuelReceipt.idempotency_key == receipt_data.idempotency_key)
+                )
+            ).scalars().first()
+            if ex_retry:
+                if receipt_data.facility_id is not None and ex_retry.facility_id is not None and int(ex_retry.facility_id) != int(receipt_data.facility_id):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Ключ ідемпотентності вже використано іншим об'єктом.",
+                    ) from exc
+                if receipt_data.stock_id is not None and int(ex_retry.stock_id) != int(receipt_data.stock_id):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Ключ ідемпотентності вже використано для іншого складу ПММ.",
+                    ) from exc
+                return ex_retry
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Конфлікт при збереженні надходження ПММ. Спробуйте повторити запит.",
+        ) from exc
 
     if not _skip_canister_sync:
         from backend.app.services.canister_service import apply_direct_receipt_to_canister_pool
@@ -685,6 +817,8 @@ async def update_fuel_receipt(
     update_data,
     user_id: int,
     ip_address: Optional[str] = None,
+    user_permissions: Optional[List[str]] = None,
+    is_admin: bool = False,
 ) -> FuelReceipt:
     """
     Редагування надходження ПММ на склад (тільки Admin / SuperAdmin) у межах 72 годин від створення.
@@ -785,23 +919,32 @@ async def update_fuel_receipt(
 
     is_volume_breach = new_liters > max_liters_warn
     is_price_breach = new_price_per_l < min_price_warn or new_price_per_l > max_price_warn
-    if (is_volume_breach or is_price_breach) and not update_data.force_confirm:
-        if is_volume_breach:
+    if is_volume_breach or is_price_breach:
+        if not update_data.force_confirm:
+            if is_volume_breach:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=(
+                        f"Запобіжник об'єму палива: вказано значний об'єм ({float(new_liters):.1f} л > {float(max_liters_warn):.0f} л). "
+                        f"Перевірте введені дані або підтвердіть дію."
+                    )
+                )
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=(
-                    f"Запобіжник об'єму палива: вказано значний об'єм ({float(new_liters):.1f} л > {float(max_liters_warn):.0f} л). "
-                    f"Перевірте введені дані або підтвердіть дію."
+                    f"Запобіжник вартості палива: розрахункова ціна ({float(new_price_per_l):.2f} грн/л) виходить за межі "
+                    f"очікуваного діапазону ({float(min_price_warn):.0f} - {float(max_price_warn):.0f} грн/л). "
+                    f"Перевірте суму чека або підтвердіть дію."
                 )
             )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                f"Запобіжник вартості палива: розрахункова ціна ({float(new_price_per_l):.2f} грн/л) виходить за межі "
-                f"очікуваного діапазону ({float(min_price_warn):.0f} - {float(max_price_warn):.0f} грн/л). "
-                f"Перевірте суму чека або підтвердіть дію."
-            )
+        has_override_permission = is_admin or (
+            user_permissions is not None and "fuel:receipt:override" in user_permissions
         )
+        if not has_override_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Для підтвердження нетипового об'єму або ціни палива (force_confirm) потрібен дозвіл 'fuel:receipt:override'."
+            )
 
     delta_liters = new_liters - old_liters
     stock_before = to_liters(stock.current_balance_l)
@@ -918,12 +1061,29 @@ async def transfer_fuel_to_tank(
     Заправка бака генератора зі складу з транзакційними блокуваннями для виключення race condition,
     контролем належності до об'єкта, сумісності типу палива та захистом від переливу/від'ємного залишку.
     """
-    # Захист від повторного виконання запиту
+    # Захист від повторного виконання запиту із перевіркою належності до об'єкта/складу/генератора
     if transfer_data.idempotency_key:
         existing_tr = (await db.execute(
-            select(FuelTransfer).where(FuelTransfer.idempotency_key == transfer_data.idempotency_key)
+            select(FuelTransfer)
+            .options(selectinload(FuelTransfer.user))
+            .where(FuelTransfer.idempotency_key == transfer_data.idempotency_key)
         )).scalars().first()
         if existing_tr:
+            if transfer_data.facility_id is not None and existing_tr.facility_id is not None and int(existing_tr.facility_id) != int(transfer_data.facility_id):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ключ ідемпотентності вже використано іншим об'єктом.",
+                )
+            if transfer_data.stock_id is not None and int(existing_tr.stock_id) != int(transfer_data.stock_id):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ключ ідемпотентності вже використано для іншого складу ПММ.",
+                )
+            if transfer_data.generator_id is not None and int(existing_tr.generator_id) != int(transfer_data.generator_id):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ключ ідемпотентності вже використано для іншого генератора.",
+                )
             return existing_tr
 
     # Послідовне взяття блокувань: спочатку склад, потім генератор
@@ -983,6 +1143,12 @@ async def transfer_fuel_to_tank(
         )
 
     facility_id = stock.facility_id
+
+    if not getattr(generator, "is_active", True) or str(generator.status or "").upper() == "ARCHIVED":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Заправка архівованого генератора '{generator.name}' заборонена.",
+        )
 
     if str(generator.status or "").upper() == "RUNNING":
         raise HTTPException(
@@ -1067,7 +1233,39 @@ async def transfer_fuel_to_tank(
         idempotency_key=transfer_data.idempotency_key
     )
     db.add(transfer)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        if transfer_data.idempotency_key:
+            ex_tr_retry = (
+                await db.execute(
+                    select(FuelTransfer)
+                    .options(selectinload(FuelTransfer.user))
+                    .where(FuelTransfer.idempotency_key == transfer_data.idempotency_key)
+                )
+            ).scalars().first()
+            if ex_tr_retry:
+                if transfer_data.facility_id is not None and ex_tr_retry.facility_id is not None and int(ex_tr_retry.facility_id) != int(transfer_data.facility_id):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Ключ ідемпотентності вже використано іншим об'єктом.",
+                    ) from exc
+                if transfer_data.stock_id is not None and int(ex_tr_retry.stock_id) != int(transfer_data.stock_id):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Ключ ідемпотентності вже використано для іншого складу ПММ.",
+                    ) from exc
+                if transfer_data.generator_id is not None and int(ex_tr_retry.generator_id) != int(transfer_data.generator_id):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Ключ ідемпотентності вже використано для іншого генератора.",
+                    ) from exc
+                return ex_tr_retry
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Конфлікт при збереженні заправки генератора. Спробуйте повторити запит.",
+        ) from exc
 
     from backend.app.services.canister_service import consume_from_canister_pool_for_transfer
     canister_breakdown = await consume_from_canister_pool_for_transfer(
