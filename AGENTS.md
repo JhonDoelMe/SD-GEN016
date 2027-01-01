@@ -24,3 +24,12 @@
    - створення та пуш Git-тегу `vX.Y.Z` у всі три репозиторії;
    - збірку й публікацію OTA-артефактів (підписаний Android APK, Web-OTA ZIP, Server Install ZIP) і повний деплой на VPS.
 
+## Обов'язкова синхронізація версій (Zero Version Drift)
+При будь-якому **глобальному релізі** (`vX.Y.Z`) агент **ЗАВЖДИ** повинен перевірити та синхронізувати версію в усіх джерелах, щоб **Release Monitor** (`/ota/`) мав статус `OK` без розбіжностей:
+1. **Код і маніфести:** `node scripts/bump-version.js --set X.Y.Z --code N` + перевірка `python scripts/check_version_consistency.py`.
+2. **Документація:** `CHANGELOG.md`, `README.md` (бейджі `Release`/`PWA` та посилання), `docs/releases/RELEASE_NOTES_vX.Y.Z.md`, `docs/releases/README.md` і заголовки версій у `docs/*.md`.
+3. **Git-тег і GitHub Release:** створити й запушити тег `vX.Y.Z` у всі три репозиторії та опублікувати **GitHub Release `vX.Y.Z`** (або явно надати користувачеві посилання `.../releases/new?tag=vX.Y.Z`, якщо токен read-only).
+4. **OTA-артефакти (усі три канали підписані й верифіковані):** Android APK (`verify_apk.ps1`), Web-OTA ZIP (Ed25519 маніфест) та Server ZIP (Ed25519 маніфест) однієї версії `X.Y.Z` / `build N`.
+5. **Local Release Gate:** запустити `scripts/run_release_gate.ps1 -Report` і переконатися, що `/ota/api/status` показує `overall_status: "OK"` та `mismatches: []`.
+
+
