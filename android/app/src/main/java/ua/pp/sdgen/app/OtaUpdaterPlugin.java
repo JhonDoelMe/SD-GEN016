@@ -32,6 +32,11 @@ import java.security.Signature;
 import java.security.spec.X509EncodedKeySpec;
 import android.util.Base64;
 import android.util.Log;
+import net.i2p.crypto.eddsa.EdDSAEngine;
+import net.i2p.crypto.eddsa.EdDSAPublicKey;
+import net.i2p.crypto.eddsa.spec.EdDSANamedCurveTable;
+import net.i2p.crypto.eddsa.spec.EdDSAParameterSpec;
+import net.i2p.crypto.eddsa.spec.EdDSAPublicKeySpec;
 import org.json.JSONObject;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -56,8 +61,8 @@ public class OtaUpdaterPlugin extends Plugin {
     private static final byte[] ED25519_SPKI_PREFIX = new byte[] {
         0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00
     };
-    // Phased rollout: keep false for compatibility with legacy unsigned manifests until all Web-OTA uploads are signed
-    private static final boolean REQUIRE_WEB_ED25519_SIGNATURE = false;
+    // Mandatory Ed25519 manifest signature verification on ALL supported Android versions (API 24-36)
+    private static final boolean REQUIRE_WEB_ED25519_SIGNATURE = true;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
@@ -400,9 +405,13 @@ public class OtaUpdaterPlugin extends Plugin {
             throw new SecurityException("SHA-256 у маніфесті Web-OTA не збігається.");
         }
 
-        // Verify Ed25519 signature via platform JCA provider (Android 13 / API 33+)
+        // Verify Ed25519 signature cryptographically on ALL supported Android versions (API 24-36)
+        byte[] rawPub = Base64.decode(PINNED_WEB_ED25519_PUB_B64, Base64.DEFAULT);
+        byte[] sigBytes = Base64.decode(sigTrim, Base64.DEFAULT);
+        byte[] manifestBytes = manTrim.getBytes(StandardCharsets.UTF_8);
+
+        boolean valid;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            byte[] rawPub = Base64.decode(PINNED_WEB_ED25519_PUB_B64, Base64.DEFAULT);
             byte[] spki = new byte[ED25519_SPKI_PREFIX.length + rawPub.length];
             System.arraycopy(ED25519_SPKI_PREFIX, 0, spki, 0, ED25519_SPKI_PREFIX.length);
             System.arraycopy(rawPub, 0, spki, ED25519_SPKI_PREFIX.length, rawPub.length);
@@ -411,13 +420,19 @@ public class OtaUpdaterPlugin extends Plugin {
             PublicKey pubKey = kf.generatePublic(new X509EncodedKeySpec(spki));
             Signature sig = Signature.getInstance("Ed25519");
             sig.initVerify(pubKey);
-            sig.update(manTrim.getBytes(StandardCharsets.UTF_8));
-            byte[] sigBytes = Base64.decode(sigTrim, Base64.DEFAULT);
-            if (!sig.verify(sigBytes)) {
-                throw new SecurityException("Недійсний криптографічний підпис Ed25519 маніфесту Web-OTA!");
-            }
+            sig.update(manifestBytes);
+            valid = sig.verify(sigBytes);
         } else {
-            Log.i(TAG, "Android API " + Build.VERSION.SDK_INT + " < 33: JCA Ed25519 недоступний, перевірено SHA-256 та поля маніфесту.");
+            EdDSAParameterSpec spec = EdDSANamedCurveTable.getByName("Ed25519");
+            EdDSAPublicKeySpec pubKeySpec = new EdDSAPublicKeySpec(rawPub, spec);
+            PublicKey pubKey = new EdDSAPublicKey(pubKeySpec);
+            Signature sig = new EdDSAEngine(MessageDigest.getInstance(spec.getHashAlgorithm()));
+            sig.initVerify(pubKey);
+            sig.update(manifestBytes);
+            valid = sig.verify(sigBytes);
+        }
+        if (!valid) {
+            throw new SecurityException("Недійсний криптографічний підпис Ed25519 маніфесту Web-OTA!");
         }
     }
 

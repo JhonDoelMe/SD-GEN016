@@ -115,6 +115,17 @@ $apkMeta = $verifyRaw | ConvertFrom-Json
 $apkCertSha256 = [string]$apkMeta.certSha256
 Write-Host "  APK перевірено: appId=$($apkMeta.applicationId), v$($apkMeta.versionName) ($($apkMeta.versionCode)), cert=$($apkCertSha256.Substring(0,16))..." -ForegroundColor Green
 
+# Mandatory Local Release Gate check before publishing APK
+Write-Host "`n[3.5/4] Запуск обов'язкового Local Release Gate..." -ForegroundColor Cyan
+$gateScript = Join-Path $PSScriptRoot "run_release_gate.ps1"
+if (-not (Test-Path $gateScript)) {
+    throw "Не знайдено скрипт Local Release Gate: $gateScript"
+}
+& $gateScript -ApkPath $finalApkPath
+if ($LASTEXITCODE -ne 0) {
+    throw "Local Release Gate не пройдено! Публікація Android APK заборонена."
+}
+
 # 3. Prepare Changelog
 if (-not $Changelog) {
     $gitLogs = & git log -n 5 --pretty=format:"- %s" 2>$null

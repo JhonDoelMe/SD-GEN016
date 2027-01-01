@@ -47,6 +47,7 @@ class OtaStorage:
         public_keyring: dict[str, bytes] | None = None,
         require_server_signature: bool = False,
         require_web_signature: bool = False,
+        expected_apk_cert_sha256: str = "",
     ) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.apks_dir = self.data_dir / "apks"
@@ -61,6 +62,7 @@ class OtaStorage:
         self.public_keyring: dict[str, bytes] = dict(public_keyring or {})
         self.require_server_signature = bool(require_server_signature)
         self.require_web_signature = bool(require_web_signature)
+        self.expected_apk_cert_sha256 = (expected_apk_cert_sha256 or "").strip().lower().replace(":", "")
         self._lock = threading.RLock()
 
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -508,6 +510,11 @@ class OtaStorage:
 
             sha256_hex = hasher.hexdigest()
             clean_cert = (apk_cert_sha256 or "").strip().lower().replace(":", "")
+            if self.expected_apk_cert_sha256:
+                if not clean_cert:
+                    raise OtaValidationError("Відсутній обов'язковий SHA-256 fingerprint сертифіката APK.")
+                if clean_cert != self.expected_apk_cert_sha256:
+                    raise OtaValidationError("SHA-256 fingerprint сертифіката APK не збігається з очікуваним.")
             apk_sig_verified = 1 if len(clean_cert) == 64 else 0
             apk_sig_status = "verified" if apk_sig_verified else "unknown"
             now_iso = datetime.now(timezone.utc).isoformat()

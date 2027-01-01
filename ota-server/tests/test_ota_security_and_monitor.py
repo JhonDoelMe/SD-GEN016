@@ -576,3 +576,54 @@ def test_local_ci_report_overrides_failed_github_ci(tmp_path: Path) -> None:
     assert st_stale["github"]["ci"]["is_stale"] is True
     assert st_stale["github"]["ci"]["label"] == "Local Gate: STALE"
     assert st_stale["github"]["ci"]["status"] == "WARNING"
+
+
+def test_apk_cert_fingerprint_enforcement_and_bypass_rejection(tmp_path: Path) -> None:
+    token = "admin-token-cert-guard-1234567890"
+    headers = {"X-OTA-Admin-Token": token}
+    expected_cert = "e2a4ec0903e020fc143bbaba93ed4d357fd13e134a2069c95b3d3a85291f3597"
+
+    app = create_ota_app(
+        data_dir=str(tmp_path / "cert"),
+        admin_token=token,
+        expected_apk_cert_sha256=expected_cert,
+        require_server_signature=True,
+    )
+    client = TestClient(app)
+    apk = _fake_apk("bypass")
+
+    # Bypass 1: missing apk_cert_sha256 rejected
+    assert client.post(
+        "/ota/api/releases",
+        headers=headers,
+        files={"file": ("app.apk", io.BytesIO(apk), "application/vnd.android.package-archive")},
+        data={"version_code": "75", "version_name": "6.11.1"},
+    ).status_code == 400
+
+    # Bypass 2: mismatched apk_cert_sha256 rejected
+    assert client.post(
+        "/ota/api/releases",
+        headers=headers,
+        files={"file": ("app.apk", io.BytesIO(apk), "application/vnd.android.package-archive")},
+        data={"version_code": "75", "version_name": "6.11.1", "apk_cert_sha256": "0" * 64},
+    ).status_code == 400
+
+    # Valid cert accepted
+    ok_res = client.post(
+        "/ota/api/releases",
+        headers=headers,
+        files={"file": ("app.apk", io.BytesIO(apk), "application/vnd.android.package-archive")},
+        data={"version_code": "75", "version_name": "6.11.1", "apk_cert_sha256": expected_cert},
+    )
+    assert ok_res.status_code == 201
+    assert ok_res.json()["signature_status"] == "verified"
+
+    # Bypass 3: Server ZIP with require_server_signature=True and missing keys rejected
+    srv = _fake_server_zip("6.11.1")
+    srv_res = client.post(
+        "/ota/api/server/releases",
+        headers=headers,
+        files={"file": ("srv.zip", io.BytesIO(srv), "application/zip")},
+        data={"version_code": "75", "version_name": "6.11.1"},
+    )
+    assert srv_res.status_code == 400

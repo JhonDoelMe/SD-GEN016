@@ -44,6 +44,17 @@ $verInfo = Get-Content (Join-Path $RepoRoot "version.json") -Raw -Encoding UTF8 
 $verName = $verInfo.versionName
 $verCode = [int]$verInfo.versionCode
 
+# Mandatory Local Release Gate check before building/publishing Server ZIP
+Write-Host "`n[0/2] Запуск обов'язкового Local Release Gate..." -ForegroundColor Cyan
+$gateScript = Join-Path $PSScriptRoot "run_release_gate.ps1"
+if (-not (Test-Path $gateScript)) {
+    throw "Не знайдено скрипт Local Release Gate: $gateScript"
+}
+& $gateScript
+if ($LASTEXITCODE -ne 0) {
+    throw "Local Release Gate не пройдено! Публікація Server ZIP заборонена."
+}
+
 Write-Host "`n[1/2] Збірка чистого інсталяційного ZIP (v$verName, build $verCode)..." -ForegroundColor Cyan
 & python scripts/build_install_zip.py
 if ($LASTEXITCODE -ne 0) { throw "Не вдалося зібрати інсталяційний ZIP." }

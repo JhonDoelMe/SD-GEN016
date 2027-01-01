@@ -75,10 +75,9 @@ python scripts/sign_ota.py dist/sd-gen016-v6.11.0-install.zip \
 
 ### 4.2. Web-OTA (`scripts/release_web_ota.ps1`)
 Збирає ZIP-архів веб-ресурсів, підписує канонічний маніфест Ed25519 та публікує його на `/ota/api/web/releases`.
-На Android-клієнті:
+На Android-клієнті (`REQUIRE_WEB_ED25519_SIGNATURE = true`):
 - перевіряється HTTPS, розмір архіву, захист від Zip Slip, SHA-256 та захист від downgrade;
-- на Android 13+ (API 33+) додатково перевіряється підпис Ed25519 закріпленим публічним ключем;
-- на Android 7–12 (API 24–32) для сумісності використовується перевірка SHA-256 та прив'язки полів маніфесту (поетапне впровадження).
+- **обов'язково** перевіряється підпис Ed25519 закріпленим публічним ключем на **всіх** підтримуваних версіях Android (API 24–36: platform JCA на Android 13+ / API 33+, `net.i2p.crypto:eddsa:0.3.0` на Android 7–12 / API 24–32) — без тихого fallback на лише SHA-256.
 
 ### 4.3. Server ZIP (`scripts/release_server_zip.ps1`)
 Збирає чистий інсталяційний ZIP без `.env` та БД, **обов'язково** підписує канонічний маніфест Ed25519 і публікує на `/ota/api/server/releases`.

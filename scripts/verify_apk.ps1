@@ -58,6 +58,9 @@ if (-not $apksigner) {
 $aapt2 = Get-ChildItem -Path $btRoot -Filter "aapt2*" -Recurse -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -in @("aapt2.exe", "aapt2") } |
     Sort-Object FullName -Descending | Select-Object -First 1
+if (-not $aapt2) {
+    throw "aapt2 не знайдено у $btRoot! Обов'язкова перевірка package ID та версій APK неможлива."
+}
 
 # 1. Verify APK signature + extract certificate SHA-256
 $sigOutput = & $apksigner.FullName verify --print-certs $resolvedApk 2>&1
@@ -81,37 +84,41 @@ $envExpectedCert = [Environment]::GetEnvironmentVariable("OTA_EXPECTED_APK_CERT_
 if (-not $ExpectedCertSha256 -and $envExpectedCert) {
     $ExpectedCertSha256 = $envExpectedCert
 }
-if ($ExpectedCertSha256) {
-    $normExpected = $ExpectedCertSha256.Trim().ToLower().Replace(":", "")
-    if ($certSha -ne $normExpected) {
-        throw "Невідповідність SHA-256 fingerprint сертифіката APK! Отримано: $certSha, очікувалось: $normExpected"
-    }
+if (-not $ExpectedCertSha256) {
+    # Pinned production release signing certificate SHA-256 fingerprint
+    $ExpectedCertSha256 = "e2a4ec0903e020fc143bbaba93ed4d357fd13e134a2069c95b3d3a85291f3597"
+}
+$normExpected = $ExpectedCertSha256.Trim().ToLower().Replace(":", "")
+if ($certSha -ne $normExpected) {
+    throw "Невідповідність SHA-256 fingerprint сертифіката APK! Отримано: $certSha, очікувалось: $normExpected"
 }
 
-# 2. Verify APK badging metadata (applicationId, versionName, versionCode) via aapt2
+# 2. Mandatory APK badging metadata check (applicationId, versionName, versionCode) via aapt2
+$badging = & $aapt2.FullName dump badging $resolvedApk 2>&1
+if ($LASTEXITCODE -ne 0) {
+    throw "Не вдалося прочитати метадані APK через aapt2."
+}
+$pkgLine = $badging | Where-Object { $_ -match '^package:\s+' } | Select-Object -First 1
+if (-not $pkgLine) {
+    throw "aapt2 не повернув рядок package: для APK."
+}
 $actualAppId = ""
 $actualVerName = ""
 $actualVerCode = 0
-if ($aapt2) {
-    $badging = & $aapt2.FullName dump badging $resolvedApk 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        throw "Не вдалося прочитати метадані APK через aapt2."
-    }
-    $pkgLine = $badging | Where-Object { $_ -match '^package:\s+' } | Select-Object -First 1
-    if ($pkgLine) {
-        if ($pkgLine -match "name='([^']+)'") { $actualAppId = $Matches[1] }
-        if ($pkgLine -match "versionCode='(\d+)'") { $actualVerCode = [int]$Matches[1] }
-        if ($pkgLine -match "versionName='([^']+)'") { $actualVerName = $Matches[1] }
-    }
-    if ($ExpectedAppId -and $actualAppId -ne $ExpectedAppId) {
-        throw "Невірний applicationId в APK: '$actualAppId' (очікується '$ExpectedAppId')"
-    }
-    if ($ExpectedVersionName -and $actualVerName -ne $ExpectedVersionName) {
-        throw "Невірний versionName в APK: '$actualVerName' (очікується '$ExpectedVersionName')"
-    }
-    if ($ExpectedVersionCode -gt 0 -and $actualVerCode -ne $ExpectedVersionCode) {
-        throw "Невірний versionCode в APK: $actualVerCode (очікується $ExpectedVersionCode)"
-    }
+if ($pkgLine -match "name='([^']+)'") { $actualAppId = $Matches[1] }
+if ($pkgLine -match "versionCode='(\d+)'") { $actualVerCode = [int]$Matches[1] }
+if ($pkgLine -match "versionName='([^']+)'") { $actualVerName = $Matches[1] }
+if (-not $actualAppId -or -not $actualVerName -or $actualVerCode -lt 1) {
+    throw "Неповні метадані APK: appId='$actualAppId', versionName='$actualVerName', versionCode=$actualVerCode"
+}
+if ($ExpectedAppId -and $actualAppId -ne $ExpectedAppId) {
+    throw "Невірний applicationId в APK: '$actualAppId' (очікується '$ExpectedAppId')"
+}
+if ($ExpectedVersionName -and $actualVerName -ne $ExpectedVersionName) {
+    throw "Невірний versionName в APK: '$actualVerName' (очікується '$ExpectedVersionName')"
+}
+if ($ExpectedVersionCode -gt 0 -and $actualVerCode -ne $ExpectedVersionCode) {
+    throw "Невірний versionCode в APK: $actualVerCode (очікується $ExpectedVersionCode)"
 }
 
 $apkSha256 = (Get-FileHash -LiteralPath $resolvedApk -Algorithm SHA256).Hash.ToLower()

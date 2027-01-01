@@ -107,6 +107,7 @@ def create_ota_app(
     public_keyring: Optional[dict[str, bytes]] = None,
     require_server_signature: Optional[bool] = None,
     require_web_signature: Optional[bool] = None,
+    expected_apk_cert_sha256: Optional[str] = None,
     monitor: Optional[ReleaseMonitor] = None,
 ) -> FastAPI:
     """Create configured FastAPI OTA application instance."""
@@ -128,6 +129,11 @@ def create_ota_app(
         if require_web_signature is not None
         else _env_bool("OTA_REQUIRE_WEB_SIGNATURE", default=False)
     )
+    resolved_expected_cert = (
+        expected_apk_cert_sha256
+        if expected_apk_cert_sha256 is not None
+        else os.getenv("OTA_EXPECTED_APK_CERT_SHA256", "")
+    ).strip()
     resolved_monitor = monitor if monitor is not None else ReleaseMonitor()
 
     storage = OtaStorage(
@@ -139,6 +145,7 @@ def create_ota_app(
         public_keyring=resolved_keyring,
         require_server_signature=resolved_req_srv_sig,
         require_web_signature=resolved_req_web_sig,
+        expected_apk_cert_sha256=resolved_expected_cert,
     )
 
     app = FastAPI(
