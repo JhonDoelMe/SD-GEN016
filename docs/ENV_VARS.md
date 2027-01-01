@@ -1,7 +1,7 @@
 # Змінні середовища та Конфігурація (Environment Variables & Zero-`.env`)
 
-**Версія документа:** 6.10.0 (Zero-`.env` CMS Bootstrap, Encrypted DB Settings `Fernet enc:v1:`, Optional TraceBox Observability, Telegram/Google OAuth & Demo Mode Flags)  
-**Дата набрання чинності:** 31 грудня 2026 року
+**Версія документа:** 6.11.0 (Zero-`.env` CMS Bootstrap, Encrypted DB Settings `Fernet enc:v1:`, Optional TraceBox Observability, Telegram/Google OAuth & Demo Mode Flags)  
+**Дата набрання чинності:** 1 січня 2027 року
 
 Конфігурація системи **SD-GEN016 v6.6.6** побудована за трирівневою CMS-моделлю без обов'язкової залежності від ручного редагування `.env`:
 1. **Рівень 1 — Зашифрована база даних (`system_settings`):** домен (`PRIMARY_DOMAIN`), `ALLOWED_HOSTS`, `CORS_ORIGINS`, JWT TTL, ліміти входу, API-ключі інтеграцій (`OpenWeatherMap`, `alerts.in.ua`, `UkraineAlarm`, `Telegram`, `Google OAuth`, `TraceBox`), JSON сервісного акаунту Firebase та бізнес-регламенти. Секретні поля шифруються симетрично (`Fernet enc:v1:`) і керуються через вкладку **«Адміністрування → 🖥️ Сервер та Інтеграції»** (`SuperAdmin Only`).
