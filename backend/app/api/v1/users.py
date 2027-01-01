@@ -41,9 +41,15 @@ async def list_users(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_permission("users:manage"))
 ):
-    res = await db.execute(
-        select(User).options(selectinload(User.roles)).order_by(User.id.asc())
-    )
+    stmt = select(User).options(selectinload(User.roles))
+    if not current_user.is_superadmin:
+        if current_user.facility_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Адміністратор не прив'язаний до об'єкта",
+            )
+        stmt = stmt.where(User.facility_id == current_user.facility_id)
+    res = await db.execute(stmt.order_by(User.id.asc()))
     users = list(res.scalars().all())
     if users:
         user_ids = [u.id for u in users]

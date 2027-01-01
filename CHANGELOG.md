@@ -7,6 +7,9 @@
 
 ## [v6.11.0] — 2027-01-01 — OTA Release Monitor, Ed25519 маніфести та Local Release Gate
 
+### Виправлення безпеки (фастфікс після аудиту RBAC)
+- `GET /api/v1/users` (`backend/app/api/v1/users.py`): додано обов'язкову SQL-фільтрацію за `facility_id` для `Admin` із правом `users:manage` (раніше повертав користувачів усіх об'єктів). `Admin` без `facility_id` отримує HTTP `403`, `SuperAdmin` бачить усіх. Додано регресійні тести `backend/tests/test_users_isolation.py`.
+
 ### Посилення безпеки (точковий аудит)
 - `scripts/release_android.ps1` та `scripts/release_server_zip.ps1`: інтегровано обов'язковий запуск `scripts/run_release_gate.ps1` перед публікацією.
 - `scripts/verify_apk.ps1`: зроблено обов'язковою перевірку через `aapt2` (package ID, `versionName`, `versionCode`) та SHA-256 відбиток сертифіката підпису.
