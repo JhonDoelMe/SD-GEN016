@@ -9,11 +9,12 @@ from backend.app.database import get_db
 from backend.app.models.user import User
 from backend.app.models.facility import Facility
 from backend.app.models.generator import Generator
+from backend.app.models.fault import Fault
 from backend.app.models.fuel import FuelStock
 from backend.app.models.maintenance import MaintenanceSchedule
 from backend.app.models.audit import SystemAdjustment
 from backend.app.schemas.audit import SystemAdjustmentCreate, SystemAdjustmentOut
-from backend.app.api.deps import get_current_superadmin, require_permission, get_client_ip, verify_facility_access
+from backend.app.api.deps import get_current_superadmin, require_permission, get_client_ip
 from backend.app.services.audit_service import record_system_adjustment
 from backend.app.services.canister_service import (
     adjust_canister_pool_field,
@@ -66,12 +67,26 @@ async def list_adjustments(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_permission("audit:view"))
 ):
-    eff_facility_id = verify_facility_access(current_user, facility_id)
+    if current_user.is_superadmin:
+        eff_facility_id = facility_id
+    else:
+        if current_user.facility_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Доступ заборонено: ваш обліковий запис очікує закріплення за об'єктом адміністратором",
+            )
+        if facility_id is not None and int(facility_id) != int(current_user.facility_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Доступ заборонено: ви можете переглядати лише коригування свого об'єкта",
+            )
+        eff_facility_id = int(current_user.facility_id)
+
     query = (
         select(SystemAdjustment)
         .options(selectinload(SystemAdjustment.user), selectinload(SystemAdjustment.facility))
     )
-    if eff_facility_id:
+    if eff_facility_id is not None:
         query = query.where(SystemAdjustment.facility_id == eff_facility_id)
 
     query = query.order_by(SystemAdjustment.id.desc()).limit(limit)
@@ -112,27 +127,44 @@ async def perform_adjustment(
         )
 
     old_val_str = ""
+    new_val_str = str(data.new_value)
     target_entity_type = data.entity_type.strip()
     target_facility_id = data.facility_id
     target_name = None
 
+    def _check_facility_match(entity_fac_id: Optional[int]) -> Optional[int]:
+        if data.facility_id is not None and entity_fac_id is not None and int(data.facility_id) != int(entity_fac_id):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Вказаний об'єкт не відповідає обраній сутності.",
+            )
+        return entity_fac_id if entity_fac_id is not None else data.facility_id
+
     if target_entity_type == "Generator":
-        gen = await db.get(Generator, data.entity_id)
+        gen = (
+            await db.execute(select(Generator).where(Generator.id == data.entity_id).with_for_update())
+        ).scalars().first()
         if not gen:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Генератор не знайдено")
-        target_facility_id = gen.facility_id or target_facility_id
+        target_facility_id = _check_facility_match(gen.facility_id)
         target_name = f"{gen.name} ({gen.model or 'Генератор'})"
         from backend.app.services.measurement_service import ensure_facility_not_locked_by_measurement
         await ensure_facility_not_locked_by_measurement(db, target_facility_id, "system_adjustment")
 
         if data.field_name == "current_operating_hours":
             old_val_str = str(gen.current_operating_hours)
-            gen.current_operating_hours = round(_parse_non_negative_float(data.new_value, data.field_name), 1)
+            new_hours = round(_parse_non_negative_float(data.new_value, data.field_name), 1)
+            new_val_str = str(new_hours)
+            if old_val_str == new_val_str:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Нове значення не відрізняється від поточного — коригування не потрібне.",
+                )
+            gen.current_operating_hours = new_hours
             await db.flush()
             if gen.status not in ("RUNNING", "ARCHIVED"):
                 gen.status = await _evaluate_generator_resting_status(db, gen)
         elif data.field_name == "fuel_tank_level_l":
-            from backend.app.services.measurement_service import ensure_facility_not_locked_by_measurement
             await ensure_facility_not_locked_by_measurement(db, target_facility_id, "fuel_adjustment")
             old_val_str = str(float(gen.fuel_tank_level_l))
             new_tank_val = _parse_float(data.new_value, data.field_name)
@@ -142,8 +174,26 @@ async def perform_adjustment(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"Рівень палива в баку ({new_tank_val} л) не може перевищувати місткість бака ({cap} л)"
                 )
-            gen.fuel_tank_level_l = to_liters(new_tank_val)
+            min_allowed = -max(cap * 2.0, 200.0) if cap > 0 else -200.0
+            if new_tank_val < min_allowed:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Рівень палива в баку ({new_tank_val} л) виходить за допустиму нижню межу ({min_allowed} л)"
+                )
+            new_tank_dec = to_liters(new_tank_val)
+            new_val_str = str(float(new_tank_dec))
+            if old_val_str == new_val_str:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Нове значення не відрізняється від поточного — коригування не потрібне.",
+                )
+            gen.fuel_tank_level_l = new_tank_dec
         elif data.field_name == "status":
+            if not gen.is_active or str(gen.status).upper() == "ARCHIVED":
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Неможливо змінити статус архівованого генератора через коригування (спочатку відновіть його з архіву)"
+                )
             new_status = str(data.new_value).strip().upper()
             if new_status not in ALLOWED_GENERATOR_STATUSES:
                 raise HTTPException(
@@ -160,10 +210,30 @@ async def perform_adjustment(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Генератор наразі працює (RUNNING). Спочатку виконайте штатну зупинку генератора"
                 )
+            if gen.status in ("FAULTY", "BLOCKED") and new_status in ("STOPPED", "MAINTENANCE_REQUIRED"):
+                open_crit = (
+                    await db.execute(
+                        select(Fault.id).where(
+                            Fault.generator_id == gen.id,
+                            Fault.priority == "CRITICAL",
+                            Fault.status.notin_(("RESOLVED", "CLOSED")),
+                        ).limit(1)
+                    )
+                ).scalar_one_or_none()
+                if open_crit is not None:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="На генераторі є відкрита критична несправність — спочатку закрийте її в модулі несправностей",
+                    )
             old_val_str = str(gen.status)
+            new_val_str = new_status
+            if old_val_str == new_val_str:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Нове значення не відрізняється від поточного — коригування не потрібне.",
+                )
             gen.status = new_status
         elif data.field_name == "nominal_consumption_l_per_h":
-            from backend.app.services.measurement_service import ensure_facility_not_locked_by_measurement
             await ensure_facility_not_locked_by_measurement(db, target_facility_id, "fuel_adjustment")
             new_cons = _parse_non_negative_float(data.new_value, data.field_name)
             if new_cons <= 0:
@@ -172,15 +242,23 @@ async def perform_adjustment(
                     detail="Нормативна витрата палива повинна бути більшою за 0"
                 )
             old_val_str = str(gen.nominal_consumption_l_per_h)
+            new_val_str = str(new_cons)
+            if old_val_str == new_val_str:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Нове значення не відрізняється від поточного — коригування не потрібне.",
+                )
             gen.nominal_consumption_l_per_h = new_cons
         else:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Непідтримуване поле: {data.field_name}")
 
     elif target_entity_type == "FuelStock":
-        stock = await db.get(FuelStock, data.entity_id)
+        stock = (
+            await db.execute(select(FuelStock).where(FuelStock.id == data.entity_id).with_for_update())
+        ).scalars().first()
         if not stock:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Склад ПММ не знайдено")
-        target_facility_id = stock.facility_id or target_facility_id
+        target_facility_id = _check_facility_match(stock.facility_id)
         from backend.app.services.measurement_service import ensure_facility_not_locked_by_measurement
         await ensure_facility_not_locked_by_measurement(db, target_facility_id, "fuel_adjustment")
         target_name = f"{stock.name} ({stock.fuel_type})"
@@ -188,6 +266,11 @@ async def perform_adjustment(
         if data.field_name == "current_balance_l":
             old_val_str = str(float(stock.current_balance_l))
             new_bal = to_liters(_parse_non_negative_float(data.new_value, data.field_name))
+            if float(stock.current_balance_l) == float(new_bal):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Нове значення не відрізняється від поточного — коригування не потрібне.",
+                )
             stock.current_balance_l = new_bal
             await adjust_stock_canisters_to_balance(
                 db=db,
@@ -196,14 +279,27 @@ async def perform_adjustment(
                 user_id=current_user.id,
                 reason=data.reason,
             )
+            new_val_str = str(float(stock.current_balance_l))
         elif data.field_name == "name":
+            new_stock_name = str(data.new_value).strip()
+            if not new_stock_name:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Назва складу ПММ не може бути порожньою",
+                )
             old_val_str = str(stock.name)
-            stock.name = str(data.new_value).strip()
+            new_val_str = new_stock_name
+            if old_val_str == new_val_str:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Нове значення не відрізняється від поточного — коригування не потрібне.",
+                )
+            stock.name = new_stock_name
         else:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Непідтримуване поле: {data.field_name}")
 
     elif target_entity_type == "CanisterPool":
-        pool, old_val_str, _ = await adjust_canister_pool_field(
+        pool, old_val_str, new_val_str = await adjust_canister_pool_field(
             db=db,
             pool_id=data.entity_id,
             field_name=data.field_name,
@@ -211,15 +307,28 @@ async def perform_adjustment(
             user_id=current_user.id,
             reason=data.reason,
         )
-        target_facility_id = pool.facility_id or target_facility_id
+        target_facility_id = _check_facility_match(pool.facility_id)
+        if old_val_str == new_val_str:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Нове значення не відрізняється від поточного — коригування не потрібне.",
+            )
         target_name = f"{pool.name} ({pool.fuel_type})"
 
     elif target_entity_type == "MaintenanceSchedule":
-        sched = await db.get(MaintenanceSchedule, data.entity_id)
+        sched = (
+            await db.execute(
+                select(MaintenanceSchedule).where(MaintenanceSchedule.id == data.entity_id).with_for_update()
+            )
+        ).scalars().first()
         if not sched:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Графік ТО не знайдено")
-        gen = await db.get(Generator, sched.generator_id) if sched.generator_id else None
-        target_facility_id = (gen.facility_id if gen else None) or target_facility_id
+        gen = (
+            await db.execute(select(Generator).where(Generator.id == sched.generator_id).with_for_update())
+        ).scalars().first() if sched.generator_id else None
+        target_facility_id = _check_facility_match(gen.facility_id if gen else None)
+        from backend.app.services.measurement_service import ensure_facility_not_locked_by_measurement
+        await ensure_facility_not_locked_by_measurement(db, target_facility_id, "system_adjustment")
         target_name = f"Графік ТО ({gen.name if gen else f'Генератор #{sched.generator_id}'})"
 
         if data.field_name == "interval_hours":
@@ -230,14 +339,35 @@ async def perform_adjustment(
                     detail="Інтервал ТО повинен бути більшим за 0"
                 )
             old_val_str = str(sched.interval_hours)
-            sched.interval_hours = round(new_int, 1)
+            new_int_rounded = round(new_int, 1)
+            new_val_str = str(new_int_rounded)
+            if old_val_str == new_val_str:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Нове значення не відрізняється від поточного — коригування не потрібне.",
+                )
+            sched.interval_hours = new_int_rounded
             sched.next_due_hours = round(sched.last_performed_hours + sched.interval_hours, 1)
         elif data.field_name == "next_due_hours":
             old_val_str = str(sched.next_due_hours)
-            sched.next_due_hours = round(_parse_non_negative_float(data.new_value, data.field_name), 1)
+            new_due = round(_parse_non_negative_float(data.new_value, data.field_name), 1)
+            new_val_str = str(new_due)
+            if old_val_str == new_val_str:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Нове значення не відрізняється від поточного — коригування не потрібне.",
+                )
+            sched.next_due_hours = new_due
         elif data.field_name == "last_performed_hours":
             old_val_str = str(sched.last_performed_hours)
-            sched.last_performed_hours = round(_parse_non_negative_float(data.new_value, data.field_name), 1)
+            new_last = round(_parse_non_negative_float(data.new_value, data.field_name), 1)
+            new_val_str = str(new_last)
+            if old_val_str == new_val_str:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Нове значення не відрізняється від поточного — коригування не потрібне.",
+                )
+            sched.last_performed_hours = new_last
             sched.next_due_hours = round(sched.last_performed_hours + sched.interval_hours, 1)
         else:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Непідтримуване поле: {data.field_name}")
@@ -247,18 +377,39 @@ async def perform_adjustment(
             gen.status = await _evaluate_generator_resting_status(db, gen)
 
     elif target_entity_type == "Facility":
-        fac = await db.get(Facility, data.entity_id)
+        fac = (
+            await db.execute(select(Facility).where(Facility.id == data.entity_id).with_for_update())
+        ).scalars().first()
         if not fac:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Об'єкт не знайдено")
-        target_facility_id = fac.id
+        target_facility_id = _check_facility_match(fac.id)
         target_name = fac.name
 
         if data.field_name == "name":
+            new_fac_name = str(data.new_value).strip()
+            if not new_fac_name:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Назва об'єкта не може бути порожньою",
+                )
             old_val_str = str(fac.name)
-            fac.name = str(data.new_value).strip()
+            new_val_str = new_fac_name
+            if old_val_str == new_val_str:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Нове значення не відрізняється від поточного — коригування не потрібне.",
+                )
+            fac.name = new_fac_name
         elif data.field_name == "address":
             old_val_str = str(fac.address or "")
-            fac.address = str(data.new_value).strip()
+            new_addr = str(data.new_value).strip()
+            new_val_str = new_addr
+            if old_val_str == new_val_str:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Нове значення не відрізняється від поточного — коригування не потрібне.",
+                )
+            fac.address = new_addr
         else:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Непідтримуване поле: {data.field_name}")
 
@@ -284,7 +435,7 @@ async def perform_adjustment(
         entity_id=data.entity_id,
         field_name=data.field_name,
         old_value=old_val_str,
-        new_value=data.new_value,
+        new_value=new_val_str,
         reason=data.reason,
         ip_address=get_client_ip(request)
     )

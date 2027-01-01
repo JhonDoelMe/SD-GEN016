@@ -159,7 +159,7 @@ def format_audit_details_ua(details_obj: Any, action: str = "") -> str:
         try:
             details = json.loads(details_obj)
         except Exception:
-            return details_obj
+            return "[Пошкоджені деталі журналу приховано]"
     elif isinstance(details_obj, dict):
         details = details_obj
     else:

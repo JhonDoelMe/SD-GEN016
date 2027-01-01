@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from typing import Optional, Any
 from sqlalchemy import select
 from sqlalchemy.orm import raiseload
@@ -14,7 +15,8 @@ SENSITIVE_KEY_MARKERS = (
     "api_key", "apikey", "private_key", "encryption_key", "access_key",
     "auth_key", "signing_key", "master_key", "session_key", "client_secret",
     "service_account", "firebase_service_account",
-    "database_url", "conn_str", "connection_string", "bearer", "key"
+    "database_url", "conn_str", "connection_string", "bearer", "key",
+    "authorization", "cookie", "set-cookie", "dsn", "jwt", "private",
 )
 
 NON_SENSITIVE_KEY_ALLOWLIST = {
@@ -26,19 +28,47 @@ NON_SENSITIVE_KEY_ALLOWLIST = {
     "idempotency_key",
 }
 
+_SENSITIVE_TOKEN_RE = re.compile(r"(^|[_.\-\s])(auth|pass)$")
+
+_INLINE_SECRET_KV_RE = re.compile(
+    r'(?i)(["\']?(?:password|passwd|pwd|pass|secret|token|api_?key|authorization|cookie|dsn|credential|'
+    r'private_key|encryption_key|auth_key|signing_key|access_key|master_key|session_key|'
+    r'client_secret|database_url|connection_string|conn_str|auth)["\']?\s*[:=]\s*)'
+    r'("[^"]*"|\'[^\']*\'|[^\s,;}\]]+)'
+)
+_INLINE_BEARER_RE = re.compile(r"(?i)\b(Bearer|Basic)\s+[A-Za-z0-9\-._~+/]+=*")
+_INLINE_URL_CREDS_RE = re.compile(
+    r"(?i)\b(postgres(?:ql)?|mysql|redis|mongodb(?:\+srv)?|amqps?)://[^:@/\s]+:[^@/\s]+@"
+)
+
+INVALID_JSON_PLACEHOLDER = "[INVALID_JSON_REDACTED]"
+
+
+def redact_inline_secrets(text: str) -> str:
+    """Redact common secret patterns (key=value, Bearer/Basic tokens, DB URLs with passwords) inside strings."""
+    if not text:
+        return text
+    cleaned = _INLINE_URL_CREDS_RE.sub(r"\1://[REDACTED]@", text)
+    cleaned = _INLINE_BEARER_RE.sub(r"\1 [REDACTED]", cleaned)
+    cleaned = _INLINE_SECRET_KV_RE.sub(r"\1[REDACTED]", cleaned)
+    return cleaned
+
 
 def is_sensitive_key(key: str) -> bool:
     """Returns True if the key name indicates a sensitive secret."""
     k = str(key).strip().lower()
     if k in NON_SENSITIVE_KEY_ALLOWLIST:
         return False
-    return any(marker in k for marker in SENSITIVE_KEY_MARKERS)
+    if any(marker in k for marker in SENSITIVE_KEY_MARKERS):
+        return True
+    return bool(_SENSITIVE_TOKEN_RE.search(k))
 
 
 def sanitize_audit_details(data: Any) -> Any:
     """
     Recursively inspects dicts, lists, tuples and sets, redacting any sensitive fields
-    such as passwords, tokens, API keys, encryption keys and secrets with '[REDACTED]'.
+    such as passwords, tokens, API keys, encryption keys and secrets with '[REDACTED]',
+    and scrubbing inline secret patterns in string values.
     """
     if isinstance(data, dict):
         sanitized = {}
@@ -56,6 +86,8 @@ def sanitize_audit_details(data: Any) -> Any:
         return sanitized
     elif isinstance(data, (list, tuple, set)):
         return [sanitize_audit_details(item) for item in data]
+    elif isinstance(data, str):
+        return redact_inline_secrets(data)
     return data
 
 
@@ -152,7 +184,9 @@ async def sanitize_historical_audit_logs(db: AsyncSession) -> int:
         try:
             parsed = json.loads(log.details_json)
         except Exception as exc:
-            logger.debug("Skipping malformed audit log details_json (id=%s): %s", log.id, exc)
+            logger.warning("Redacting malformed audit log details_json (id=%s): %s", log.id, exc)
+            log.details_json = json.dumps({"raw_redacted": INVALID_JSON_PLACEHOLDER}, ensure_ascii=False)
+            count += 1
             continue
 
         sanitized = sanitize_audit_details(parsed)

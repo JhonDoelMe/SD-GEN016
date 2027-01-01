@@ -453,18 +453,34 @@ async def delete_user(
     user_login = target_user.login
     old_avatar_path = target_user.avatar_path
     hard_deleted = False
-    try:
-        async with db.begin_nested():
-            await db.delete(target_user)
-            await db.flush()
-        action_msg = f"Користувача '{user_login}' успішно видалено з системи"
-        audit_action = "USER_DELETED"
-        hard_deleted = True
-    except Exception:
+
+    # Preserve audit & adjustment history even when DB FK enforcement is off (e.g. SQLite)
+    from backend.app.models.audit import SystemAdjustment
+    has_adj = (
+        await db.execute(select(SystemAdjustment.id).where(SystemAdjustment.user_id == user_id).limit(1))
+    ).scalar_one_or_none() is not None
+    has_aud = (
+        await db.execute(select(AuditLog.id).where(AuditLog.user_id == user_id).limit(1))
+    ).scalar_one_or_none() is not None
+
+    if has_adj or has_aud:
         target_user.is_active = False
         await db.flush()
         action_msg = f"Користувач '{user_login}' має пов'язані записи в системі, тому його акаунт деактивовано для збереження історії"
         audit_action = "USER_DEACTIVATED"
+    else:
+        try:
+            async with db.begin_nested():
+                await db.delete(target_user)
+                await db.flush()
+            action_msg = f"Користувача '{user_login}' успішно видалено з системи"
+            audit_action = "USER_DELETED"
+            hard_deleted = True
+        except Exception:
+            target_user.is_active = False
+            await db.flush()
+            action_msg = f"Користувач '{user_login}' має пов'язані записи в системі, тому його акаунт деактивовано для збереження історії"
+            audit_action = "USER_DEACTIVATED"
 
     await log_audit(
         db=db,
