@@ -50,6 +50,16 @@ class ServerPolicyUpdateRequest(BaseModel):
     changelog: Optional[str] = Field(default=None, max_length=4000)
 
 
+class CiReportRequest(BaseModel):
+    status: str = Field(..., pattern=r"^(OK|WARNING|ERROR|UNKNOWN)$")
+    commit_sha: str = Field(default="", max_length=40)
+    version_name: str = Field(default="", max_length=32)
+    version_code: int = Field(default=0, ge=0)
+    source: str = Field(default="local", max_length=32)
+    summary: str = Field(default="", max_length=500)
+    checks: dict = Field(default_factory=dict)
+
+
 def _parse_cors_origins(raw: str) -> list[str]:
     defaults = [
         "https://sdgen.pp.ua",
@@ -195,8 +205,35 @@ def create_ota_app(
             apk_manifest=storage.get_latest_manifest(),
             web_manifest=storage.get_latest_web_manifest(),
             server_manifest=storage.get_latest_server_manifest(),
+            local_ci_report=storage.get_latest_ci_report(),
             force_refresh=force_refresh,
         )
+
+    @app.get("/ota/api/ci/latest")
+    def ota_ci_latest() -> JSONResponse:
+        report = storage.get_latest_ci_report()
+        return JSONResponse(content=report or {"status": "UNKNOWN"}, headers=NO_CACHE_HEADERS)
+
+    @app.post("/ota/api/ci/report", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
+    def ota_ci_report(request: Request, payload: CiReportRequest) -> JSONResponse:
+        saved = storage.save_ci_report(
+            status=payload.status,
+            commit_sha=payload.commit_sha,
+            version_name=payload.version_name,
+            version_code=payload.version_code,
+            source=payload.source,
+            summary=payload.summary,
+            checks=payload.checks,
+        )
+        storage.log_audit(
+            action="ci_report",
+            channel="ci",
+            version=f"{payload.version_name} ({payload.version_code})".strip(),
+            outcome=payload.status.lower(),
+            client_ip=_client_ip(request),
+            detail=payload.summary,
+        )
+        return JSONResponse(content=saved, status_code=status.HTTP_201_CREATED, headers=NO_CACHE_HEADERS)
 
     @app.get("/ota/api/status")
     def ota_monitor_status(

@@ -427,3 +427,77 @@ def test_release_monitor_states_unknown_error_warning_and_ok(tmp_path: Path) -> 
     st4 = c4.get("/ota/api/status").json()
     assert st4["overall_status"] == "WARNING"
     assert len(st4["mismatches"]) == 4
+
+
+def test_local_ci_report_overrides_failed_github_ci(tmp_path: Path) -> None:
+    priv, kid, pub = _gen_keypair()
+    token = "admin-token-local-ci-1234567890"
+    headers = {"X-OTA-Admin-Token": token}
+
+    vj_b64 = base64.b64encode(json.dumps({"versionName": "6.10.0", "versionCode": 73}).encode()).decode()
+
+    def fetch_gh_ci_blocked(url: str, hdrs: dict, timeout: float) -> tuple[int, str]:
+        if "contents/version.json" in url:
+            return 200, json.dumps({"content": vj_b64})
+        if "/commits/" in url:
+            return 200, json.dumps({"sha": "3d97c5e359c3"})
+        if "/releases/latest" in url:
+            return 200, json.dumps({"tag_name": "v6.10.0", "html_url": "https://github.com/x/y/releases/tag/v6.10.0"})
+        if "/actions/runs" in url:
+            return 200, json.dumps({"workflow_runs": [{"run_number": 160, "status": "completed", "conclusion": "failure", "head_sha": "3d97c5e"}]})
+        return 404, "{}"
+
+    mon = ReleaseMonitor(ci_mode="local", fetch_fn=fetch_gh_ci_blocked)
+    app = create_ota_app(data_dir=str(tmp_path), admin_token=token, public_keyring={kid: pub}, monitor=mon)
+    client = TestClient(app)
+
+    # Seed matching signed artifacts
+    apk = _fake_apk("6.10.0")
+    assert client.post(
+        "/ota/api/releases",
+        headers=headers,
+        files={"file": ("app.apk", io.BytesIO(apk), "application/vnd.android.package-archive")},
+        data={"version_code": "73", "version_name": "6.10.0", "apk_cert_sha256": "b" * 64},
+    ).status_code == 201
+    web = _fake_web_zip("6.10.0")
+    wman, wsig = _sign_manifest(priv, kid, "web", "6.10.0", 73, web, min_native=27)
+    assert client.post(
+        "/ota/api/web/releases",
+        headers=headers,
+        files={"file": ("web.zip", io.BytesIO(web), "application/zip")},
+        data={"web_build": "73", "version_name": "6.10.0", "min_native_version_code": "27", "signature_ed25519": wsig, "key_id": kid, "signed_manifest": wman},
+    ).status_code == 201
+    srv = _fake_server_zip("6.10.0")
+    sman, ssig = _sign_manifest(priv, kid, "server", "6.10.0", 73, srv)
+    assert client.post(
+        "/ota/api/server/releases",
+        headers=headers,
+        files={"file": ("srv.zip", io.BytesIO(srv), "application/zip")},
+        data={"version_code": "73", "version_name": "6.10.0", "signature_ed25519": ssig, "key_id": kid, "signed_manifest": sman},
+    ).status_code == 201
+
+    # Before local report -> UNKNOWN
+    assert client.get("/ota/api/status").json()["github"]["ci"]["status"] == "UNKNOWN"
+
+    # Unauthenticated report rejected
+    assert client.post("/ota/api/ci/report", json={"status": "OK"}).status_code == 401
+
+    # Submit valid local CI report -> overall OK and landing shows Local Release Gate
+    rep = client.post(
+        "/ota/api/ci/report",
+        headers=headers,
+        json={
+            "status": "OK",
+            "commit_sha": "3d97c5e359c3",
+            "version_name": "6.10.0",
+            "version_code": 73,
+            "summary": "Усі локальні перевірки пройдено (5/5)",
+            "checks": {"pytest": "OK", "js_syntax": "OK"},
+        },
+    )
+    assert rep.status_code == 201
+    st = client.get("/ota/api/status").json()
+    assert st["overall_status"] == "OK"
+    assert st["github"]["ci"]["source"] == "local"
+    assert st["github"]["ci"]["status"] == "OK"
+    assert "Local Release Gate" in client.get("/ota/").text

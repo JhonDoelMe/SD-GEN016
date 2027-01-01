@@ -139,6 +139,17 @@ class OtaStorage:
                     client_ip TEXT NOT NULL DEFAULT '',
                     detail TEXT NOT NULL DEFAULT ''
                 );
+                CREATE TABLE IF NOT EXISTS ci_reports (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    created_at TEXT NOT NULL,
+                    source TEXT NOT NULL DEFAULT 'local',
+                    status TEXT NOT NULL,
+                    commit_sha TEXT NOT NULL DEFAULT '',
+                    version_name TEXT NOT NULL DEFAULT '',
+                    version_code INTEGER NOT NULL DEFAULT 0,
+                    summary TEXT NOT NULL DEFAULT '',
+                    checks_json TEXT NOT NULL DEFAULT '{}'
+                );
                 """
             )
             self._ensure_column(conn, "releases", "apk_cert_sha256", "TEXT NOT NULL DEFAULT ''")
@@ -200,6 +211,74 @@ class OtaStorage:
                 (safe_limit,),
             ).fetchall()
             return [dict(r) for r in rows]
+
+    def save_ci_report(
+        self,
+        *,
+        status: str,
+        commit_sha: str = "",
+        version_name: str = "",
+        version_code: int = 0,
+        source: str = "local",
+        summary: str = "",
+        checks: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        import json
+
+        norm_status = str(status or "").strip().upper()
+        if norm_status not in ("OK", "WARNING", "ERROR", "UNKNOWN"):
+            raise OtaValidationError("status має бути одним із: OK, WARNING, ERROR, UNKNOWN.")
+        now_iso = datetime.now(timezone.utc).isoformat()
+        checks_str = json.dumps(checks or {}, ensure_ascii=False)
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO ci_reports (created_at, source, status, commit_sha, version_name, version_code, summary, checks_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    now_iso,
+                    (source or "local").strip()[:32],
+                    norm_status,
+                    (commit_sha or "").strip()[:40],
+                    (version_name or "").strip()[:32],
+                    int(version_code or 0),
+                    (summary or "").strip()[:500],
+                    checks_str,
+                ),
+            )
+            row_id = cur.lastrowid
+            # Keep last 50 CI reports
+            conn.execute(
+                "DELETE FROM ci_reports WHERE id NOT IN (SELECT id FROM ci_reports ORDER BY id DESC LIMIT 50)"
+            )
+            row = conn.execute("SELECT * FROM ci_reports WHERE id = ?", (row_id,)).fetchone()
+        return self._ci_row_to_dict(row)
+
+    def get_latest_ci_report(self) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM ci_reports ORDER BY id DESC LIMIT 1").fetchone()
+        return self._ci_row_to_dict(row) if row else None
+
+    @staticmethod
+    def _ci_row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
+        import json
+
+        try:
+            checks = json.loads(str(row["checks_json"] or "{}"))
+        except Exception:
+            checks = {}
+        return {
+            "id": int(row["id"]),
+            "created_at": str(row["created_at"]),
+            "source": str(row["source"]),
+            "status": str(row["status"]),
+            "commit_sha": str(row["commit_sha"]),
+            "version_name": str(row["version_name"]),
+            "version_code": int(row["version_code"]),
+            "summary": str(row["summary"]),
+            "checks": checks,
+        }
 
     def _get_min_supported(self, conn: sqlite3.Connection) -> int:
         row = conn.execute(

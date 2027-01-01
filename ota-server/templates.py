@@ -92,9 +92,16 @@ def _render_monitor_section(
         if gh_rel_url
         else gh_rel_tag
     )
+    ci_is_local = str(gh_ci.get("source") or "") == "local"
+    ci_source_label = "Local Release Gate" if ci_is_local else "GitHub Actions"
     ci_run = gh_ci.get("run_number")
     ci_url = html.escape(str(gh_ci.get("html_url") or ""))
-    ci_label = f"Run #{ci_run} ({gh_ci.get('conclusion') or gh_ci.get('run_status') or '—'})" if ci_run else "—"
+    if ci_is_local:
+        ci_sha = html.escape(str(gh_ci.get("head_sha") or "—"))
+        ci_sum = html.escape(str(gh_ci.get("summary") or "Локальна перевірка"))
+        ci_label = f"{ci_sum} · {ci_sha}"
+    else:
+        ci_label = f"Run #{ci_run} ({gh_ci.get('conclusion') or gh_ci.get('run_status') or '—'})" if ci_run else "—"
     ci_cell = (
         f'<a class="mon-link" href="{ci_url}" target="_blank" rel="noopener">{html.escape(ci_label)}</a>'
         if ci_url
@@ -166,7 +173,7 @@ def _render_monitor_section(
               <td>{_status_pill(str(gh_rel.get("status") or "UNKNOWN"))}</td>
             </tr>
             <tr>
-              <td><code>ci</code><br><small>GitHub Actions</small></td>
+              <td><code>ci</code><br><small>{html.escape(ci_source_label)}</small></td>
               <td><strong>{last_ok_cell}</strong><br><small>ост. успішний</small></td>
               <td>{ci_cell}{gh_ci_note}</td>
               <td>{_status_pill(str(gh_ci.get("status") or "UNKNOWN"))}</td>

@@ -52,6 +52,7 @@ class ReleaseMonitor:
         github_repo: Optional[str] = None,
         github_branch: Optional[str] = None,
         github_token: Optional[str] = None,
+        ci_mode: Optional[str] = None,
         cache_ttl_sec: Optional[float] = None,
         timeout_sec: float = 8.0,
         fetch_fn: Optional[FetchFunc] = None,
@@ -59,6 +60,7 @@ class ReleaseMonitor:
         self.github_repo = (github_repo if github_repo is not None else os.getenv("OTA_GITHUB_REPO", "JhonDoelMe/SD-GEN016")).strip()
         self.github_branch = (github_branch if github_branch is not None else os.getenv("OTA_GITHUB_BRANCH", "main")).strip()
         self.github_token = (github_token if github_token is not None else os.getenv("GITHUB_TOKEN", "")).strip()
+        self.ci_mode = (ci_mode if ci_mode is not None else os.getenv("OTA_CI_MODE", "auto")).strip().lower()
         raw_ttl = os.getenv("OTA_GITHUB_CACHE_TTL_SEC", "300")
         self.cache_ttl_sec = float(cache_ttl_sec if cache_ttl_sec is not None else raw_ttl)
         self.timeout_sec = timeout_sec
@@ -261,10 +263,39 @@ class ReleaseMonitor:
         apk_manifest: dict[str, Any],
         web_manifest: dict[str, Any],
         server_manifest: dict[str, Any],
+        local_ci_report: dict[str, Any] | None = None,
         force_refresh: bool = False,
     ) -> dict[str, Any]:
         """Build consolidated public Release Monitor status report (zero secrets)."""
         gh = self.fetch_github_state(force_refresh=force_refresh)
+
+        ci_data = dict(gh["ci"])
+        if local_ci_report and (self.ci_mode == "local" or (self.ci_mode == "auto" and ci_data.get("status") in ("ERROR", "UNKNOWN"))):
+            st = str(local_ci_report.get("status") or "UNKNOWN").upper()
+            ci_data = {
+                "status": st,
+                "source": "local",
+                "conclusion": "success" if st == "OK" else ("failure" if st == "ERROR" else st.lower()),
+                "run_status": "completed",
+                "run_number": local_ci_report.get("id"),
+                "head_sha": (str(local_ci_report.get("commit_sha") or "")[:12]) or None,
+                "updated_at": local_ci_report.get("created_at"),
+                "html_url": None,
+                "last_success_run_number": local_ci_report.get("id") if st == "OK" else None,
+                "last_success_at": local_ci_report.get("created_at") if st == "OK" else None,
+                "last_success_sha": (str(local_ci_report.get("commit_sha") or "")[:12]) or None if st == "OK" else None,
+                "last_success_url": None,
+                "summary": local_ci_report.get("summary") or "",
+                "checks": local_ci_report.get("checks") or {},
+                "detail": "" if st == "OK" else (local_ci_report.get("summary") or "Локальний гейт не пройдено."),
+            }
+        elif self.ci_mode == "local" and not local_ci_report:
+            ci_data = {
+                **ci_data,
+                "source": "local",
+                "status": "UNKNOWN",
+                "detail": "Локальний Release Gate ще не надсилав звіт.",
+            }
 
         source_ver = gh["source"].get("version") or None
         gh_rel_ver = gh["release"].get("version") or None
@@ -317,7 +348,7 @@ class ReleaseMonitor:
 
         gh_source_status = gh["source"]["status"]
         gh_rel_status = gh["release"]["status"]
-        ci_status = gh["ci"]["status"]
+        ci_status = ci_data["status"]
 
         if gh_rel_status == "OK" and reference_ver and gh_rel_ver and gh_rel_ver != reference_ver:
             gh_rel_status = "WARNING"
@@ -344,7 +375,7 @@ class ReleaseMonitor:
                 "branch": gh["github_branch"],
                 "source": gh["source"],
                 "release": {**gh["release"], "status": gh_rel_status},
-                "ci": gh["ci"],
+                "ci": ci_data,
             },
             "artifacts": {
                 "android": {
