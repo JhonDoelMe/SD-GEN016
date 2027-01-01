@@ -108,6 +108,7 @@ def create_ota_app(
     require_server_signature: Optional[bool] = None,
     require_web_signature: Optional[bool] = None,
     expected_apk_cert_sha256: Optional[str] = None,
+    strict_startup: Optional[bool] = None,
     monitor: Optional[ReleaseMonitor] = None,
 ) -> FastAPI:
     """Create configured FastAPI OTA application instance."""
@@ -134,6 +135,20 @@ def create_ota_app(
         if expected_apk_cert_sha256 is not None
         else os.getenv("OTA_EXPECTED_APK_CERT_SHA256", "")
     ).strip()
+    resolved_strict = (
+        strict_startup
+        if strict_startup is not None
+        else os.getenv("OTA_ENV", "").strip().lower() == "production"
+    )
+    if resolved_strict:
+        if not resolved_req_srv_sig:
+            raise RuntimeError(
+                "У режимі production (OTA_ENV=production) обов'язково потрібно OTA_REQUIRE_SERVER_SIGNATURE=true."
+            )
+        if not resolved_keyring:
+            raise RuntimeError(
+                "У режимі production (OTA_ENV=production) відсутні публічні ключі Ed25519 (OTA_ED25519_PUBLIC_KEYS)."
+            )
     resolved_monitor = monitor if monitor is not None else ReleaseMonitor()
 
     storage = OtaStorage(

@@ -11,7 +11,8 @@
 - `scripts/release_android.ps1` та `scripts/release_server_zip.ps1`: інтегровано обов'язковий запуск `scripts/run_release_gate.ps1` перед публікацією.
 - `scripts/verify_apk.ps1`: зроблено обов'язковою перевірку через `aapt2` (package ID, `versionName`, `versionCode`) та SHA-256 відбиток сертифіката підпису.
 - `OtaUpdaterPlugin.java` + `android/app/build.gradle`: додано `net.i2p.crypto:eddsa:0.3.0` і увімкнено обов'язкову Ed25519-перевірку маніфесту Web-OTA на **всіх** версіях Android (API 24–36) без тихого fallback.
-- `ota-server/storage.py` / `app.py`: додано серверну перевірку `OTA_EXPECTED_APK_CERT_SHA256` для блокування обходів через прямий API / `/ota/admin`.
+- `ota-server/storage.py` / `app.py` / `signing.py`: незалежна серверна перевірка реального сертифіката підпису APK з бінарного файлу (APK Signing Block v2/v3 + PKCS#7 v1 fallback; сервер не довіряє `apk_cert_sha256` від клієнта) та fail-closed блокування старту при `OTA_ENV=production` без `OTA_REQUIRE_SERVER_SIGNATURE=true` і ключів `OTA_ED25519_PUBLIC_KEYS`.
+- `scripts/release_android.ps1` та `scripts/release_server_zip.ps1`: автоматичне передавання звіту **`-Report`** у Release Monitor (без зміни локального `PASS`/`FAIL` при недоступності OTA).
 
 ### Додано
 - **OTA Release Monitor (`/ota/` та `GET /ota/api/status`)**: незалежна перевірка `source_version`, `github_release_version`, `ota_android_version`, `ota_web_version`, `ota_server_package_version`, статусів `OK`/`WARNING`/`ERROR`/`UNKNOWN`, останнього CI, Commit SHA, розмірів, SHA-256 та статусу криптопідпису (з кешуванням GitHub API і коректною деградацією до `UNKNOWN` при HTTP 403/rate limit).

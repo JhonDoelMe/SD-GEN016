@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from signing import SignatureVerificationError, verify_package_signature
+from signing import SignatureVerificationError, extract_apk_signing_cert_sha256, verify_package_signature
 
 APK_ZIP_MAGIC = b"PK\x03\x04"
 MAX_APK_BYTES = 150 * 1024 * 1024  # 150 MiB hard ceiling
@@ -509,14 +509,38 @@ class OtaStorage:
                 ) from exc
 
             sha256_hex = hasher.hexdigest()
-            clean_cert = (apk_cert_sha256 or "").strip().lower().replace(":", "")
+            client_cert = (apk_cert_sha256 or "").strip().lower().replace(":", "")
+            binary_certs = extract_apk_signing_cert_sha256(str(tmp_path))
+
+            if client_cert and binary_certs and client_cert not in binary_certs:
+                raise OtaValidationError(
+                    "Переданий клієнтом apk_cert_sha256 не збігається із сертифікатом усередині APK!"
+                )
+
             if self.expected_apk_cert_sha256:
-                if not clean_cert:
-                    raise OtaValidationError("Відсутній обов'язковий SHA-256 fingerprint сертифіката APK.")
-                if clean_cert != self.expected_apk_cert_sha256:
-                    raise OtaValidationError("SHA-256 fingerprint сертифіката APK не збігається з очікуваним.")
-            apk_sig_verified = 1 if len(clean_cert) == 64 else 0
-            apk_sig_status = "verified" if apk_sig_verified else "unknown"
+                if not binary_certs:
+                    raise OtaValidationError(
+                        "APK не містить валідного сертифіката підпису (v1/v2/v3) у бінарному файлі."
+                    )
+                if self.expected_apk_cert_sha256 not in binary_certs:
+                    raise OtaValidationError(
+                        "Сертифікат підпису всередині APK не збігається з OTA_EXPECTED_APK_CERT_SHA256."
+                    )
+                clean_cert = self.expected_apk_cert_sha256
+                apk_sig_verified = 1
+                apk_sig_status = "verified"
+            elif binary_certs:
+                clean_cert = binary_certs[0]
+                apk_sig_verified = 1
+                apk_sig_status = "verified"
+            else:
+                if client_cert:
+                    raise OtaValidationError(
+                        "Неможливо підтвердити переданий apk_cert_sha256: APK не містить сертифіката підпису."
+                    )
+                clean_cert = ""
+                apk_sig_verified = 0
+                apk_sig_status = "unknown"
             now_iso = datetime.now(timezone.utc).isoformat()
 
             with self._lock:

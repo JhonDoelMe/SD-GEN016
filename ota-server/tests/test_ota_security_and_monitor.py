@@ -311,7 +311,7 @@ def test_release_monitor_states_unknown_error_warning_and_ok(tmp_path: Path) -> 
             "/ota/api/releases",
             headers=headers,
             files={"file": ("app.apk", io.BytesIO(apk), "application/vnd.android.package-archive")},
-            data={"version_code": str(code), "version_name": ver, "apk_cert_sha256": "a" * 64},
+            data={"version_code": str(code), "version_name": ver},
         ).status_code == 201
 
         web = _fake_web_zip(ver)
@@ -478,7 +478,7 @@ def test_local_ci_report_overrides_failed_github_ci(tmp_path: Path) -> None:
         "/ota/api/releases",
         headers=headers,
         files={"file": ("app.apk", io.BytesIO(apk), "application/vnd.android.package-archive")},
-        data={"version_code": "73", "version_name": "6.10.0", "apk_cert_sha256": "b" * 64},
+        data={"version_code": "73", "version_name": "6.10.0"},
     ).status_code == 201
     web = _fake_web_zip("6.10.0")
     wman, wsig = _sign_manifest(priv, kid, "web", "6.10.0", 73, web, min_native=27)
@@ -579,9 +579,28 @@ def test_local_ci_report_overrides_failed_github_ci(tmp_path: Path) -> None:
 
 
 def test_apk_cert_fingerprint_enforcement_and_bypass_rejection(tmp_path: Path) -> None:
+    import pytest
+
     token = "admin-token-cert-guard-1234567890"
     headers = {"X-OTA-Admin-Token": token}
     expected_cert = "e2a4ec0903e020fc143bbaba93ed4d357fd13e134a2069c95b3d3a85291f3597"
+
+    # Fail-closed production startup: missing keys or disabled server signature MUST block startup
+    with pytest.raises(RuntimeError, match="OTA_REQUIRE_SERVER_SIGNATURE"):
+        create_ota_app(
+            data_dir=str(tmp_path / "strict1"),
+            admin_token=token,
+            require_server_signature=False,
+            strict_startup=True,
+        )
+    with pytest.raises(RuntimeError, match="Ed25519"):
+        create_ota_app(
+            data_dir=str(tmp_path / "strict2"),
+            admin_token=token,
+            public_keyring={},
+            require_server_signature=True,
+            strict_startup=True,
+        )
 
     app = create_ota_app(
         data_dir=str(tmp_path / "cert"),
@@ -590,35 +609,34 @@ def test_apk_cert_fingerprint_enforcement_and_bypass_rejection(tmp_path: Path) -
         require_server_signature=True,
     )
     client = TestClient(app)
-    apk = _fake_apk("bypass")
+    unsigned_apk = _fake_apk("bypass")
 
-    # Bypass 1: missing apk_cert_sha256 rejected
+    # Bypass 1: unsigned APK with NO client cert rejected
     assert client.post(
         "/ota/api/releases",
         headers=headers,
-        files={"file": ("app.apk", io.BytesIO(apk), "application/vnd.android.package-archive")},
+        files={"file": ("app.apk", io.BytesIO(unsigned_apk), "application/vnd.android.package-archive")},
         data={"version_code": "75", "version_name": "6.11.1"},
     ).status_code == 400
 
-    # Bypass 2: mismatched apk_cert_sha256 rejected
+    # Bypass 2: SPOOFED client apk_cert_sha256 on unsigned APK MUST be rejected (server never trusts client)
+    spoof_res = client.post(
+        "/ota/api/releases",
+        headers=headers,
+        files={"file": ("app.apk", io.BytesIO(unsigned_apk), "application/vnd.android.package-archive")},
+        data={"version_code": "75", "version_name": "6.11.1", "apk_cert_sha256": expected_cert},
+    )
+    assert spoof_res.status_code == 400
+
+    # Bypass 3: mismatched client cert rejected
     assert client.post(
         "/ota/api/releases",
         headers=headers,
-        files={"file": ("app.apk", io.BytesIO(apk), "application/vnd.android.package-archive")},
+        files={"file": ("app.apk", io.BytesIO(unsigned_apk), "application/vnd.android.package-archive")},
         data={"version_code": "75", "version_name": "6.11.1", "apk_cert_sha256": "0" * 64},
     ).status_code == 400
 
-    # Valid cert accepted
-    ok_res = client.post(
-        "/ota/api/releases",
-        headers=headers,
-        files={"file": ("app.apk", io.BytesIO(apk), "application/vnd.android.package-archive")},
-        data={"version_code": "75", "version_name": "6.11.1", "apk_cert_sha256": expected_cert},
-    )
-    assert ok_res.status_code == 201
-    assert ok_res.json()["signature_status"] == "verified"
-
-    # Bypass 3: Server ZIP with require_server_signature=True and missing keys rejected
+    # Bypass 4: Server ZIP with require_server_signature=True and missing keys rejected
     srv = _fake_server_zip("6.11.1")
     srv_res = client.post(
         "/ota/api/server/releases",

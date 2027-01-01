@@ -121,7 +121,7 @@ $gateScript = Join-Path $PSScriptRoot "run_release_gate.ps1"
 if (-not (Test-Path $gateScript)) {
     throw "Не знайдено скрипт Local Release Gate: $gateScript"
 }
-& $gateScript -ApkPath $finalApkPath
+& $gateScript -ApkPath $finalApkPath -Report
 if ($LASTEXITCODE -ne 0) {
     throw "Local Release Gate не пройдено! Публікація Android APK заборонена."
 }

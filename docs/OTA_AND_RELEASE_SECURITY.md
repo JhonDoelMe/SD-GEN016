@@ -67,11 +67,12 @@ python scripts/sign_ota.py dist/sd-gen016-v6.11.0-install.zip \
 ## 4. Публікація релізів
 
 ### 4.1. Android APK (`scripts/release_android.ps1`)
-Обов'язково викликає `scripts/verify_apk.ps1`, який перевіряє:
+Обов'язково викликає `scripts/verify_apk.ps1` та `scripts/run_release_gate.ps1 -Report`, які перевіряють:
 - наявність та цілісність APK;
-- `applicationId` (`ua.pp.sdgen.app`), `versionName` та `versionCode` (через `aapt2`);
-- цифровий підпис через `apksigner` (**якщо `apksigner` відсутній — реліз зупиняється з помилкою**);
-- відповідність SHA-256 відбитка сертифіката (якщо задано `OTA_EXPECTED_APK_CERT_SHA256`).
+- `applicationId` (`ua.pp.sdgen.app`), `versionName` та `versionCode` (через обов'язковий `aapt2`);
+- цифровий підпис через `apksigner` (**якщо `apksigner` або `aapt2` відсутні — реліз зупиняється з помилкою**);
+- відповідність SHA-256 відбитка сертифіката (закріпленого `e2a4ec0903e020fc...` або `OTA_EXPECTED_APK_CERT_SHA256`).
+- **На сервері** (`ota-server/signing.py` + `storage.py`) SHA-256 сертифіката додатково **незалежно витягується з бінарного файлу APK** (APK Signing Block v2/v3 або PKCS#7 v1) — переданому клієнтом `apk_cert_sha256` сервер **не довіряє**.
 
 ### 4.2. Web-OTA (`scripts/release_web_ota.ps1`)
 Збирає ZIP-архів веб-ресурсів, підписує канонічний маніфест Ed25519 та публікує його на `/ota/api/web/releases`.
@@ -106,8 +107,12 @@ OTA_GITHUB_BRANCH=main
 OTA_GITHUB_CACHE_TTL_SEC=300
 GITHUB_TOKEN=<опціональний read-only токен GitHub для уникнення HTTP 403>
 OTA_ED25519_PUBLIC_KEYS={"ed25519-<id>":"<base64_public_key>"}
+OTA_ENV=production
 OTA_REQUIRE_SERVER_SIGNATURE=true
-OTA_REQUIRE_WEB_SIGNATURE=false
+OTA_REQUIRE_WEB_SIGNATURE=true
+OTA_EXPECTED_APK_CERT_SHA256=e2a4ec0903e020fc143bbaba93ed4d357fd13e134a2069c95b3d3a85291f3597
+OTA_CI_MODE=local
+OTA_CI_REPORT_TOKEN=<окремий токен для POST /ota/api/ci/report>
 ```
 
 ---

@@ -262,3 +262,119 @@ def _select_candidate_keys(keyring: dict[str, bytes], key_id: str) -> list[tuple
             seen.add(pub)
             out.append((kid, pub))
     return out
+
+
+APK_SIG_BLOCK_MAGIC = b"APK Sig Block 42"
+APK_V2_SCHEME_ID = 0x7109871A
+APK_V3_SCHEME_ID = 0xF05368C0
+
+
+def _read_len_prefixed_u32(buf: bytes, offset: int) -> tuple[bytes, int]:
+    import struct
+
+    if offset + 4 > len(buf):
+        raise ValueError("Truncated uint32 length prefix")
+    (length,) = struct.unpack_from("<I", buf, offset)
+    start = offset + 4
+    end = start + length
+    if end > len(buf):
+        raise ValueError("Truncated length-prefixed field")
+    return buf[start:end], end
+
+
+def _extract_v2_v3_certs_from_block(block_bytes: bytes) -> list[bytes]:
+    """Extract DER X.509 certificate blobs from an APK Signing Block (v2 or v3)."""
+    import struct
+
+    certs: list[bytes] = []
+    pos = 0
+    while pos + 12 <= len(block_bytes):
+        (pair_len,) = struct.unpack_from("<Q", block_bytes, pos)
+        pos += 8
+        if pair_len < 4 or pos + pair_len > len(block_bytes):
+            break
+        pair_end = pos + pair_len
+        (block_id,) = struct.unpack_from("<I", block_bytes, pos)
+        val = block_bytes[pos + 4 : pair_end]
+        pos = pair_end
+        if block_id not in (APK_V2_SCHEME_ID, APK_V3_SCHEME_ID):
+            continue
+        try:
+            signers, _ = _read_len_prefixed_u32(val, 0)
+            s_pos = 0
+            while s_pos < len(signers):
+                signer, s_pos = _read_len_prefixed_u32(signers, s_pos)
+                signed_data, _ = _read_len_prefixed_u32(signer, 0)
+                # signed_data layout: digests (len-prefixed), certificates (len-prefixed), ...
+                _, next_pos = _read_len_prefixed_u32(signed_data, 0)
+                cert_seq, _ = _read_len_prefixed_u32(signed_data, next_pos)
+                c_pos = 0
+                while c_pos < len(cert_seq):
+                    cert_der, c_pos = _read_len_prefixed_u32(cert_seq, c_pos)
+                    if cert_der:
+                        certs.append(cert_der)
+        except ValueError:
+            continue
+    return certs
+
+
+def extract_apk_signing_cert_sha256(apk_path: str) -> list[str]:
+    """Independently extract SHA-256 certificate fingerprint(s) from an APK binary.
+
+    Checks APK Signing Block v2/v3 first, then falls back to v1 JAR PKCS#7 (META-INF/*.RSA|*.DSA|*.EC).
+    Never trusts client-supplied metadata. Returns lowercase 64-char hex fingerprints.
+    """
+    import struct
+    import zipfile
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.serialization import pkcs7
+
+    fingerprints: list[str] = []
+
+    def _add_cert_der(der_bytes: bytes) -> None:
+        fp = hashlib.sha256(der_bytes).hexdigest().lower()
+        if fp not in fingerprints:
+            fingerprints.append(fp)
+
+    # 1. Parse APK Signing Block v2/v3 immediately before the ZIP Central Directory
+    try:
+        with open(apk_path, "rb") as fp:
+            fp.seek(0, os.SEEK_END)
+            file_size = fp.tell()
+            tail_len = min(file_size, 65557)
+            fp.seek(file_size - tail_len)
+            tail = fp.read(tail_len)
+            eocd_pos = tail.rfind(b"PK\x05\x06")
+            if eocd_pos != -1 and eocd_pos + 22 <= len(tail):
+                (cd_offset,) = struct.unpack_from("<I", tail, eocd_pos + 16)
+                if cd_offset >= 32 and cd_offset <= file_size:
+                    fp.seek(cd_offset - 24)
+                    size_of_block_footer, magic = struct.unpack("<Q16s", fp.read(24))
+                    if magic == APK_SIG_BLOCK_MAGIC and 24 <= size_of_block_footer <= cd_offset:
+                        block_start = cd_offset - size_of_block_footer - 8
+                        if block_start >= 0:
+                            fp.seek(block_start)
+                            (size_of_block_header,) = struct.unpack("<Q", fp.read(8))
+                            if size_of_block_header == size_of_block_footer:
+                                pairs = fp.read(size_of_block_footer - 24)
+                                for der in _extract_v2_v3_certs_from_block(pairs):
+                                    _add_cert_der(der)
+    except (OSError, struct.error, ValueError):
+        pass
+
+    # 2. Fallback / supplement: v1 JAR PKCS#7 signature files (META-INF/*.RSA|*.DSA|*.EC)
+    if not fingerprints:
+        try:
+            with zipfile.ZipFile(apk_path, "r") as zf:
+                for name in zf.namelist():
+                    upper = name.upper()
+                    if upper.startswith("META-INF/") and upper.endswith((".RSA", ".DSA", ".EC")):
+                        data = zf.read(name)
+                        for cert in pkcs7.load_der_pkcs7_certificates(data):
+                            fp_hex = cert.fingerprint(hashes.SHA256()).hex().lower()
+                            if fp_hex not in fingerprints:
+                                fingerprints.append(fp_hex)
+        except Exception:
+            pass
+
+    return fingerprints
