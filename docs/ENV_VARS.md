@@ -1,6 +1,6 @@
 # Змінні середовища та Конфігурація (Environment Variables & Zero-`.env`)
 
-**Версія документа:** 6.11.0 (Zero-`.env` CMS Bootstrap, Encrypted DB Settings `Fernet enc:v1:`, Optional TraceBox Observability, Telegram/Google OAuth & Demo Mode Flags)  
+**Версія документа:** 6.12.0 (Zero-`.env` CMS Bootstrap, Encrypted DB Settings `Fernet enc:v1:`, Optional TraceBox Observability, Telegram/Google OAuth & Demo Mode Flags)  
 **Дата набрання чинності:** 1 січня 2027 року
 
 Конфігурація системи **SD-GEN016 v6.6.6** побудована за трирівневою CMS-моделлю без обов'язкової залежності від ручного редагування `.env`:

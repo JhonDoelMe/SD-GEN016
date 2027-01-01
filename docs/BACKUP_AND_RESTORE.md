@@ -1,6 +1,6 @@
 # Резервне копіювання та відновлення даних (Backup & Disaster Recovery)
 
-**Версія документа:** 6.11.0 (Full DB Backup across `001–019` Migrations, Encrypted `system_settings` incl. TraceBox keys, Receipt Photos, Avatars, Telegram/Google Auth, Quiet Mode, Canister Pools, Measurement Mode & SHA-256 Hardened)  
+**Версія документа:** 6.12.0 (Full DB Backup across `001–021` Migrations, Encrypted `system_settings` incl. TraceBox keys, Receipt Photos, Avatars, Telegram/Google Auth, Quiet Mode, Canister Pools, Measurement Mode & SHA-256 Hardened)  
 **Дата набрання чинності:** 1 січня 2027 року  
 **Розробник комплексу:** ТОВ «МАКСІ-ЮА» (MAXI-UA LLC)  
 

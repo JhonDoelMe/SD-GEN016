@@ -1,6 +1,6 @@
 # Розгортання на VPS / Shared Hosting, Zero-`.env` Setup Wizard, PWA, Android APK (OTA) та FCM Push
 
-**Версія документа:** 6.11.0 (Zero-`.env` Install Archive, CLI Updater `update.py`, Web Setup Wizard `/setup`, Encrypted DB Config, Centralized TraceBox Proxy & Observability, Telegram Bot Webhook, Google OAuth 2.0 PKCE, Android `WorkManager` + Web-OTA + CORS `PATCH`)  
+**Версія документа:** 6.12.0 (Zero-`.env` Install Archive, CLI Updater `update.py`, Web Setup Wizard `/setup`, Encrypted DB Config, Centralized TraceBox Proxy & Observability, Telegram Bot Webhook, Google OAuth 2.0 PKCE, Android `WorkManager` + Web-OTA + CORS `PATCH`)  
 **Дата набрання чинності:** 1 січня 2027 року  
 
 Цей документ описує розгортання **SD-GEN016** як із готового інсталяційного ZIP-архіву без `.env` (через одноразовий Web Setup Wizard `/setup`), так і на виділеному VPS під керуванням Docker Compose, Nginx SSL, Firebase FCM HTTP v1 та OTA-сервісу Android APK (`/ota/`).

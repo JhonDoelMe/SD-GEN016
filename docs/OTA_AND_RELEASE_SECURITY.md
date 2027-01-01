@@ -56,9 +56,9 @@ python scripts/generate_ota_keys.py --key-id ed25519-2027-01
 Канонічний маніфест прив'язує підпис Ed25519 до каналу (`server` / `web`), `version_name`, `version_code`, контрольної суми `sha256`, розміру файлу `file_size`, `min_native_version_code` (для Web-OTA) та `key_id`:
 
 ```bash
-python scripts/sign_ota.py dist/sd-gen016-v6.11.0-install.zip \
+python scripts/sign_ota.py dist/sd-gen016-v6.12.0-install.zip \
   --channel server \
-  --version-name 6.11.0 \
+  --version-name 6.12.0 \
   --version-code 74
 ```
 

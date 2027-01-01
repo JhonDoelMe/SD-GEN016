@@ -5,6 +5,36 @@
 
 ---
 
+## [v6.12.0] — 2027-01-01 — Великий безпековий реліз (ТЗ №1–8), міграція `021` та оновлені артефакти (`versionCode: 75`)
+
+### База даних та міграції
+- Додано міграцію `backend/alembic/versions/021_unique_maintenance_schedule.py` (дедуплікація та унікальний індекс `uq_maintenance_schedules_generator_id` на `maintenance_schedules.generator_id`).
+
+### Безпека доступу та автентифікації (ТЗ №1, ТЗ №2)
+- `backend/app/api/v1/users.py`: обов'язкова SQL-фільтрація `GET /api/v1/users` за `facility_id` для `Admin` (`Admin` без `facility_id` → HTTP `403`, `SuperAdmin` бачить усіх). Тести: `backend/tests/test_users_isolation.py`.
+- `backend/app/services/auth_security_service.py`, `backend/app/api/v1/auth.py`: атомарний SQL UPSERT у `_record_attempt_db()` та атомарні одноразові claims (`rowcount == 1`) для `reset_password`, підтвердження пошти, Telegram/Google входу й прив'язки. Тести: `backend/tests/test_auth_atomic_security.py`.
+
+### Багатооб'єктність (ТЗ №3)
+- `backend/app/services/facility_service.py`: `delete_facility()` виконує блокування `.with_for_update()`, безпечну архівацію (`is_active=False`, `archived_at`) при наявності історії (`cascade=True`) або повертає HTTP `409` (`cascade=False`) без втрати історії та з очищенням кешів погоди/тривог. Тести: `backend/tests/test_facility_delete_safety.py`.
+
+### Генератори, паливо та каністри (ТЗ №4, ТЗ №5)
+- `backend/app/services/generator_runs_service.py`, `generator_crud_service.py`, `generator_service.py`, `fault_service.py`, `operational_guard_service.py`, `api/v1/generator.py`: закон збереження пального в `edit_run_times()`, блокування перенесення генератора при активному замірі, перевірка належності `idempotency_key` (`409`), захист `RUNNING` при помилці автостопу, `.with_for_update()` та захист довгих реальних пусків. Тести: `backend/tests/test_generator_audit_fixes.py`.
+- `backend/app/services/fuel_service.py`, `canister_service.py`, `idempotency_service.py`, `api/v1/fuel.py`, `schemas/fuel.py`: ізоляція й атомарність `idempotency_key` (`_auto_commit`), узгодження каністр при видаленні/перенесенні залишків складу, заборона `NaN`/`Infinity`, заборона заправки архівованих генераторів та перевірка `facility_id` на `PUT /fuel/receipt/{id}`. Тести: `backend/tests/test_fuel_audit_fixes.py`.
+
+### ТО та несправності (ТЗ №6)
+- `backend/app/services/fault_service.py`, `maintenance_service.py`, `models/maintenance.py`, `schemas/maintenance.py`, `api/v1/faults.py`, `api/v1/maintenance.py`: збереження `BLOCKED`/`ARCHIVED` статусів, безпечний автостоп при повторному відкритті `CRITICAL` несправності під час роботи, видалення застарілого auto-heal, заборона майбутніх мотогодин (`> current_operating_hours + 0.01`) і ретроспективних `SCHEDULED` ТО, `.with_for_update()`, атомарна ідемпотентність та захист `resolved_by_id`/`resolved_at`. Тести: `backend/tests/test_maintenance_faults_audit_fixes.py`.
+- Оновлено `backend/tests/test_auth_rbac.py::test_operator_strict_rbac_matrix` під нове правило ТЗ №6 (передача поточних мотогодин генератора замість `10.0` при `0.0`).
+
+### Звітність та експорт (ТЗ №7)
+- `backend/app/services/report_service.py`, `excel_report_service.py`, `pdf_report_service.py`, `pdf_signing_service.py`, `api/v1/reports.py`, `api/v1/audit.py`: спільний `resolve_report_scope()` (чесний експорт `"Усі об'єкти"` без підміни `Facility 1`), HTTP `400` на суперечливий `facility_id` + `generator_id` і некоректні/перевернуті дати, єдина таймзона в `parse_report_dt()`, паритет `status == "COMPLETED"` у KPI й таблицях, приховування логіну та `total_fuel_cost_uah` на публічній верифікації, заголовок `X-Report-Signed`, `asyncio.to_thread(...)` для Excel/PDF, дні без пусків із рухом палива в PDF розділі 2, зняття `.limit(100)` у PDF розділі 6 та retry при колізії `report_uid`. Тести: `backend/tests/test_reports_audit_fixes.py`.
+
+### Системний аудит та коригування (ТЗ №8)
+- `backend/app/services/audit_service.py`, `audit_format_service.py`, `api/v1/audit.py`, `api/v1/adjustments.py`, `api/v1/users.py`: безпечна заглушка для пошкодженого JSON у `_safe_details_json()`, `format_audit_details_ua()` і `sanitize_historical_audit_logs()`; розширення `SENSITIVE_KEY_MARKERS` та `redact_inline_secrets()`; ізоляція `GET /api/v1/audit` і `GET /api/v1/adjustments` для `Admin` (без `ip_address` і суперадмінських подій); `.with_for_update()`, заборона обходу `CRITICAL` несправностей і `ARCHIVED` стану, блокування `MaintenanceSchedule` при `PENDING_INVENTORY`/`PENDING_APPROVAL`, заборона порожніх назв, no-op змін, екстремального дефіциту та збереження історії користувача при `DELETE /api/v1/users/{id}`. Тести: `backend/tests/test_audit_adjustments_audit_fixes.py`.
+
+### Документація та артефакти
+- Оновлено `README.md`, `docs/releases/RELEASE_NOTES_v6.12.0.md`, `docs/releases/README.md`, заголовки `docs/*.md` та вбудовану довідку `frontend/views/modals-legal.html` до `v6.12.0` (`versionCode: 75`).
+- Зібрано й підписано оновлені артефакти: Android Release APK (`Ed25519` для всіх API 24–36), Web-OTA ZIP (Ed25519 маніфест) та Server Install ZIP (Ed25519 маніфест).
+
 ## [v6.11.0] — 2027-01-01 — OTA Release Monitor, Ed25519 маніфести та Local Release Gate
 
 ### Виправлення безпеки (фастфікс після аудиту RBAC)

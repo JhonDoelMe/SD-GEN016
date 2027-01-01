@@ -247,13 +247,14 @@ async def test_operator_strict_rbac_matrix(client, operator_auth, superadmin_aut
     )
     assert maint_sched_res.status_code == 403
 
-    # Operator CAN do INTERMEDIATE maintenance
+    # Operator CAN do INTERMEDIATE maintenance (within generator's current operating hours)
+    gen_cur_hours = (await client.get("/api/v1/generator", headers=operator_auth)).json()["current_operating_hours"]
     maint_inter_res = await client.post(
         "/api/v1/maintenance/record",
         headers=operator_auth,
         json={
             "maintenance_type": "INTERMEDIATE",
-            "operating_hours": 10.0,
+            "operating_hours": gen_cur_hours,
             "work_description": "Заміна оливи"
         }
     )
