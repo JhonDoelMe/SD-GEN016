@@ -379,6 +379,13 @@ def test_release_monitor_states_unknown_error_warning_and_ok(tmp_path: Path) -> 
     app2 = create_ota_app(data_dir=str(tmp_path / "c2"), admin_token=token, public_keyring={kid: pub}, monitor=mon_ok)
     c2 = TestClient(app2)
     _seed_all(c2)
+    # Without Local Gate report, overall status is UNKNOWN (never falsely OK)
+    assert c2.get("/ota/api/status").json()["overall_status"] == "UNKNOWN"
+    assert c2.post(
+        "/ota/api/ci/report",
+        headers=headers,
+        json={"status": "PASS", "commit_sha": "c5bbc96abcdef1234567890", "version": "6.10.0", "android_version_code": 73},
+    ).status_code == 201
     st2 = c2.get("/ota/api/status").json()
     assert st2["overall_status"] == "OK"
     assert st2["mismatches"] == []
@@ -398,7 +405,7 @@ def test_release_monitor_states_unknown_error_warning_and_ok(tmp_path: Path) -> 
         assert key in landing.text
     assert token not in landing.text and gh_secret not in landing.text
 
-    # Case 3: Failed CI -> ERROR
+    # Case 3: Local Gate FAIL -> ERROR; GitHub Actions failure alone stays isolated in github_actions
     def fetch_ci_fail(url: str, hdrs: dict, timeout: float) -> tuple[int, str]:
         if "/actions/runs" in url:
             return 200, json.dumps({"workflow_runs": [{"run_number": 159, "status": "completed", "conclusion": "failure", "head_sha": "deadbeef"}]})
@@ -408,6 +415,20 @@ def test_release_monitor_states_unknown_error_warning_and_ok(tmp_path: Path) -> 
     app3 = create_ota_app(data_dir=str(tmp_path / "c3"), admin_token=token, public_keyring={kid: pub}, monitor=mon_fail)
     c3 = TestClient(app3)
     _seed_all(c3)
+    assert c3.post(
+        "/ota/api/ci/report",
+        headers=headers,
+        json={"status": "PASS", "commit_sha": "c5bbc96abcdef1234567890", "version": "6.10.0", "android_version_code": 73},
+    ).status_code == 201
+    st3_pass = c3.get("/ota/api/status").json()
+    assert st3_pass["overall_status"] == "OK"
+    assert st3_pass["github"]["github_actions"]["status"] == "ERROR"
+
+    assert c3.post(
+        "/ota/api/ci/report",
+        headers=headers,
+        json={"status": "FAIL", "commit_sha": "c5bbc96abcdef1234567890", "version": "6.10.0", "android_version_code": 73},
+    ).status_code == 201
     st3 = c3.get("/ota/api/status").json()
     assert st3["overall_status"] == "ERROR"
     assert st3["github"]["ci"]["status"] == "ERROR"
@@ -500,4 +521,58 @@ def test_local_ci_report_overrides_failed_github_ci(tmp_path: Path) -> None:
     assert st["overall_status"] == "OK"
     assert st["github"]["ci"]["source"] == "local"
     assert st["github"]["ci"]["status"] == "OK"
-    assert "Local Release Gate" in client.get("/ota/").text
+    # Separate GitHub Actions manual status must be exposed without overriding Local Gate
+    assert "github_actions" in st["github"]
+    assert "label" in st["github"]["github_actions"]
+    assert "Local Release Gate" in client.get("/ota/").text or "CI: OK (Local Gate)" in client.get("/ota/").text
+
+    # Dedicated OTA_CI_REPORT_TOKEN support & forged/invalid JSON/SHA rejection
+    app_ci = create_ota_app(
+        data_dir=str(tmp_path / "ci_tok"),
+        admin_token=token,
+        ci_report_token="dedicated-ci-token-xyz-1234567890",
+        public_keyring={kid: pub},
+        monitor=mon,
+    )
+    c_ci = TestClient(app_ci)
+    assert c_ci.post("/ota/api/ci/report", json={"status": "PASS"}).status_code == 401
+    assert c_ci.post("/ota/api/ci/report", headers={"X-OTA-CI-Token": "wrong"}, json={"status": "PASS"}).status_code == 401
+    assert c_ci.post("/ota/api/ci/report", headers={"X-OTA-CI-Token": "dedicated-ci-token-xyz-1234567890"}, json={"status": "PASS", "commit_sha": "not-a-sha!"}).status_code == 422
+
+    # Valid PASS report with dirty working tree flag
+    r_dirty = c_ci.post(
+        "/ota/api/ci/report",
+        headers={"X-OTA-CI-Token": "dedicated-ci-token-xyz-1234567890"},
+        json={
+            "status": "PASS",
+            "commit_sha": "3d97c5e359c3",
+            "branch": "main",
+            "version": "6.10.0",
+            "android_version_code": 73,
+            "working_tree_clean": False,
+            "tests_total": 300,
+            "tests_passed": 299,
+            "tests_failed": 0,
+            "tests_skipped": 1,
+            "duration_seconds": 42.5,
+            "runner": "local-windows-pwsh",
+            "report_version": "1",
+            "summary": "Усі перевірки пройдено",
+        },
+    )
+    assert r_dirty.status_code == 201
+    assert r_dirty.json()["status"] == "PASS"
+    assert r_dirty.json()["working_tree_clean"] is False
+    assert r_dirty.json()["tests_total"] == 300
+
+    # STALE detection when report commit_sha != GitHub main commit_sha
+    r_stale = c_ci.post(
+        "/ota/api/ci/report",
+        headers={"X-OTA-CI-Token": "dedicated-ci-token-xyz-1234567890"},
+        json={"status": "PASS", "commit_sha": "000000000000", "version": "6.10.0"},
+    )
+    assert r_stale.status_code == 201
+    st_stale = c_ci.get("/ota/api/status").json()
+    assert st_stale["github"]["ci"]["is_stale"] is True
+    assert st_stale["github"]["ci"]["label"] == "Local Gate: STALE"
+    assert st_stale["github"]["ci"]["status"] == "WARNING"

@@ -269,31 +269,83 @@ class ReleaseMonitor:
         """Build consolidated public Release Monitor status report (zero secrets)."""
         gh = self.fetch_github_state(force_refresh=force_refresh)
 
-        ci_data = dict(gh["ci"])
-        if local_ci_report and (self.ci_mode == "local" or (self.ci_mode == "auto" and ci_data.get("status") in ("ERROR", "UNKNOWN"))):
-            st = str(local_ci_report.get("status") or "UNKNOWN").upper()
+        # Separate GitHub Actions manual workflow status (never blocks Local Gate)
+        gh_actions = dict(gh["ci"])
+        gh_raw_st = str(gh_actions.get("status") or "UNKNOWN").upper()
+        if gh_raw_st == "OK":
+            gh_actions["label"] = "Manual workflow: SUCCESS"
+        elif gh_raw_st == "ERROR":
+            gh_actions["label"] = "GitHub Actions: UNAVAILABLE" if "billing" in str(gh_actions.get("detail") or "").lower() else "Manual workflow: FAILED"
+        elif gh_raw_st == "UNKNOWN":
+            gh_actions["label"] = "Manual workflow: NOT RUN"
+        else:
+            gh_actions["label"] = f"Manual workflow: {gh_raw_st}"
+
+        # Local Release Gate status (independent primary CI gate with STALE detection)
+        gh_source_sha = str(gh["source"].get("commit_sha") or "").strip().lower()
+        gh_source_ver = _normalize_ver(str(gh["source"].get("version") or ""))
+        if local_ci_report:
+            raw_st = str(local_ci_report.get("status") or "UNKNOWN").upper()
+            mapped_st = {"PASS": "OK", "OK": "OK", "FAIL": "ERROR", "ERROR": "ERROR"}.get(raw_st, "UNKNOWN")
+            rep_sha = str(local_ci_report.get("commit_sha") or "").strip().lower()
+            rep_ver = _normalize_ver(str(local_ci_report.get("version") or local_ci_report.get("version_name") or ""))
+            is_stale = False
+            stale_reason = ""
+            if gh_source_sha and rep_sha and not (gh_source_sha.startswith(rep_sha[:7]) or rep_sha.startswith(gh_source_sha[:7])):
+                is_stale = True
+                stale_reason = f"Звіт для іншого коміту ({rep_sha[:12]} ≠ {gh_source_sha[:12]})."
+            elif gh_source_ver and rep_ver and rep_ver != gh_source_ver:
+                is_stale = True
+                stale_reason = f"Звіт для іншої версії (v{rep_ver} ≠ v{gh_source_ver})."
+
+            display_status = "WARNING" if (is_stale and mapped_st == "OK") else mapped_st
+            local_label = (
+                "Local Gate: STALE" if is_stale
+                else ("CI: OK (Local Gate)" if mapped_st == "OK" else ("Local Gate: FAIL" if mapped_st == "ERROR" else "Local Gate: UNKNOWN"))
+            )
             ci_data = {
-                "status": st,
+                "status": display_status,
+                "label": local_label,
+                "is_stale": is_stale,
                 "source": "local",
-                "conclusion": "success" if st == "OK" else ("failure" if st == "ERROR" else st.lower()),
+                "conclusion": "stale" if is_stale else ("success" if mapped_st == "OK" else ("failure" if mapped_st == "ERROR" else "unknown")),
                 "run_status": "completed",
                 "run_number": local_ci_report.get("id"),
-                "head_sha": (str(local_ci_report.get("commit_sha") or "")[:12]) or None,
-                "updated_at": local_ci_report.get("created_at"),
+                "head_sha": rep_sha[:12] or None,
+                "commit_url": f"https://github.com/{gh['github_repo']}/commit/{rep_sha}" if (gh["github_repo"] and rep_sha and rep_sha != "unknown") else None,
+                "updated_at": local_ci_report.get("finished_at") or local_ci_report.get("created_at"),
                 "html_url": None,
-                "last_success_run_number": local_ci_report.get("id") if st == "OK" else None,
-                "last_success_at": local_ci_report.get("created_at") if st == "OK" else None,
-                "last_success_sha": (str(local_ci_report.get("commit_sha") or "")[:12]) or None if st == "OK" else None,
-                "last_success_url": None,
+                "working_tree_clean": bool(local_ci_report.get("working_tree_clean", True)),
+                "tests_total": int(local_ci_report.get("tests_total") or 0),
+                "tests_passed": int(local_ci_report.get("tests_passed") or 0),
+                "tests_failed": int(local_ci_report.get("tests_failed") or 0),
+                "tests_skipped": int(local_ci_report.get("tests_skipped") or 0),
+                "duration_seconds": float(local_ci_report.get("duration_seconds") or 0.0),
                 "summary": local_ci_report.get("summary") or "",
                 "checks": local_ci_report.get("checks") or {},
-                "detail": "" if st == "OK" else (local_ci_report.get("summary") or "Локальний гейт не пройдено."),
+                "detail": stale_reason if is_stale else ("" if mapped_st == "OK" else (local_ci_report.get("summary") or "Локальний гейт не пройдено.")),
             }
-        elif self.ci_mode == "local" and not local_ci_report:
+        else:
             ci_data = {
-                **ci_data,
-                "source": "local",
                 "status": "UNKNOWN",
+                "label": "Local Gate: UNKNOWN",
+                "is_stale": False,
+                "source": "local",
+                "conclusion": None,
+                "run_status": None,
+                "run_number": None,
+                "head_sha": None,
+                "commit_url": None,
+                "updated_at": None,
+                "html_url": None,
+                "working_tree_clean": True,
+                "tests_total": 0,
+                "tests_passed": 0,
+                "tests_failed": 0,
+                "tests_skipped": 0,
+                "duration_seconds": 0.0,
+                "summary": "",
+                "checks": {},
                 "detail": "Локальний Release Gate ще не надсилав звіт.",
             }
 
@@ -376,6 +428,7 @@ class ReleaseMonitor:
                 "source": gh["source"],
                 "release": {**gh["release"], "status": gh_rel_status},
                 "ci": ci_data,
+                "github_actions": gh_actions,
             },
             "artifacts": {
                 "android": {

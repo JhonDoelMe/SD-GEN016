@@ -167,6 +167,17 @@ class OtaStorage:
             self._ensure_column(conn, "server_packages", "signed_manifest", "TEXT NOT NULL DEFAULT ''")
             self._ensure_column(conn, "server_packages", "signature_verified", "INTEGER NOT NULL DEFAULT 0")
             self._ensure_column(conn, "server_packages", "signature_status", "TEXT NOT NULL DEFAULT 'unsigned'")
+
+            self._ensure_column(conn, "ci_reports", "report_json", "TEXT NOT NULL DEFAULT '{}'")
+            self._ensure_column(conn, "ci_reports", "branch", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column(conn, "ci_reports", "working_tree_clean", "INTEGER NOT NULL DEFAULT 1")
+            self._ensure_column(conn, "ci_reports", "tests_total", "INTEGER NOT NULL DEFAULT 0")
+            self._ensure_column(conn, "ci_reports", "tests_passed", "INTEGER NOT NULL DEFAULT 0")
+            self._ensure_column(conn, "ci_reports", "tests_failed", "INTEGER NOT NULL DEFAULT 0")
+            self._ensure_column(conn, "ci_reports", "tests_skipped", "INTEGER NOT NULL DEFAULT 0")
+            self._ensure_column(conn, "ci_reports", "duration_seconds", "REAL NOT NULL DEFAULT 0")
+            self._ensure_column(conn, "ci_reports", "runner", "TEXT NOT NULL DEFAULT 'local'")
+            self._ensure_column(conn, "ci_reports", "report_version", "TEXT NOT NULL DEFAULT '1'")
             now_iso = datetime.now(timezone.utc).isoformat()
             conn.execute(
                 """
@@ -217,34 +228,83 @@ class OtaStorage:
         *,
         status: str,
         commit_sha: str = "",
+        branch: str = "",
         version_name: str = "",
         version_code: int = 0,
         source: str = "local",
         summary: str = "",
         checks: dict[str, Any] | None = None,
+        started_at: str = "",
+        finished_at: str = "",
+        duration_seconds: float = 0.0,
+        working_tree_clean: bool = True,
+        tests_total: int = 0,
+        tests_passed: int = 0,
+        tests_failed: int = 0,
+        tests_skipped: int = 0,
+        runner: str = "local",
+        report_version: str = "1",
     ) -> dict[str, Any]:
         import json
 
-        norm_status = str(status or "").strip().upper()
-        if norm_status not in ("OK", "WARNING", "ERROR", "UNKNOWN"):
-            raise OtaValidationError("status має бути одним із: OK, WARNING, ERROR, UNKNOWN.")
+        raw_status = str(status or "").strip().upper()
+        norm_map = {"OK": "PASS", "ERROR": "FAIL", "PASS": "PASS", "FAIL": "FAIL", "UNKNOWN": "UNKNOWN", "WARNING": "UNKNOWN"}
+        if raw_status not in norm_map:
+            raise OtaValidationError("status має бути одним із: PASS, FAIL, UNKNOWN (або legacy OK, ERROR).")
+        norm_status = norm_map[raw_status]
         now_iso = datetime.now(timezone.utc).isoformat()
-        checks_str = json.dumps(checks or {}, ensure_ascii=False)
+        checks_obj = checks or {}
+        checks_str = json.dumps(checks_obj, ensure_ascii=False)
+        full_payload = {
+            "report_version": str(report_version or "1")[:16],
+            "status": norm_status,
+            "commit_sha": (commit_sha or "").strip()[:40],
+            "branch": (branch or "").strip()[:64],
+            "version": (version_name or "").strip()[:32],
+            "android_version_code": int(version_code or 0),
+            "started_at": (started_at or now_iso)[:40],
+            "finished_at": (finished_at or now_iso)[:40],
+            "duration_seconds": round(float(duration_seconds or 0.0), 3),
+            "working_tree_clean": bool(working_tree_clean),
+            "tests_total": int(tests_total or 0),
+            "tests_passed": int(tests_passed or 0),
+            "tests_failed": int(tests_failed or 0),
+            "tests_skipped": int(tests_skipped or 0),
+            "runner": (runner or "local").strip()[:64],
+            "summary": (summary or "").strip()[:500],
+            "checks": checks_obj,
+        }
+        report_json_str = json.dumps(full_payload, ensure_ascii=False)
         with self._connect() as conn:
             cur = conn.execute(
                 """
-                INSERT INTO ci_reports (created_at, source, status, commit_sha, version_name, version_code, summary, checks_json)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO ci_reports (
+                    created_at, source, status, commit_sha, branch, version_name, version_code,
+                    summary, checks_json, report_json, working_tree_clean,
+                    tests_total, tests_passed, tests_failed, tests_skipped,
+                    duration_seconds, runner, report_version
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     now_iso,
                     (source or "local").strip()[:32],
                     norm_status,
-                    (commit_sha or "").strip()[:40],
-                    (version_name or "").strip()[:32],
-                    int(version_code or 0),
-                    (summary or "").strip()[:500],
+                    full_payload["commit_sha"],
+                    full_payload["branch"],
+                    full_payload["version"],
+                    full_payload["android_version_code"],
+                    full_payload["summary"],
                     checks_str,
+                    report_json_str,
+                    1 if working_tree_clean else 0,
+                    full_payload["tests_total"],
+                    full_payload["tests_passed"],
+                    full_payload["tests_failed"],
+                    full_payload["tests_skipped"],
+                    full_payload["duration_seconds"],
+                    full_payload["runner"],
+                    full_payload["report_version"],
                 ),
             )
             row_id = cur.lastrowid
@@ -264,18 +324,36 @@ class OtaStorage:
     def _ci_row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
         import json
 
+        keys = set(row.keys())
         try:
             checks = json.loads(str(row["checks_json"] or "{}"))
         except Exception:
             checks = {}
+        try:
+            extra = json.loads(str(row["report_json"] or "{}")) if "report_json" in keys else {}
+        except Exception:
+            extra = {}
         return {
             "id": int(row["id"]),
             "created_at": str(row["created_at"]),
             "source": str(row["source"]),
             "status": str(row["status"]),
             "commit_sha": str(row["commit_sha"]),
+            "branch": str(row["branch"]) if "branch" in keys else str(extra.get("branch") or ""),
             "version_name": str(row["version_name"]),
+            "version": str(row["version_name"]),
             "version_code": int(row["version_code"]),
+            "android_version_code": int(row["version_code"]),
+            "started_at": str(extra.get("started_at") or row["created_at"]),
+            "finished_at": str(extra.get("finished_at") or row["created_at"]),
+            "duration_seconds": float(row["duration_seconds"]) if "duration_seconds" in keys else float(extra.get("duration_seconds") or 0.0),
+            "working_tree_clean": bool(row["working_tree_clean"]) if "working_tree_clean" in keys else bool(extra.get("working_tree_clean", True)),
+            "tests_total": int(row["tests_total"]) if "tests_total" in keys else int(extra.get("tests_total") or 0),
+            "tests_passed": int(row["tests_passed"]) if "tests_passed" in keys else int(extra.get("tests_passed") or 0),
+            "tests_failed": int(row["tests_failed"]) if "tests_failed" in keys else int(extra.get("tests_failed") or 0),
+            "tests_skipped": int(row["tests_skipped"]) if "tests_skipped" in keys else int(extra.get("tests_skipped") or 0),
+            "runner": str(row["runner"]) if "runner" in keys else str(extra.get("runner") or "local"),
+            "report_version": str(row["report_version"]) if "report_version" in keys else str(extra.get("report_version") or "1"),
             "summary": str(row["summary"]),
             "checks": checks,
         }

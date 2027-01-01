@@ -51,11 +51,24 @@ class ServerPolicyUpdateRequest(BaseModel):
 
 
 class CiReportRequest(BaseModel):
-    status: str = Field(..., pattern=r"^(OK|WARNING|ERROR|UNKNOWN)$")
-    commit_sha: str = Field(default="", max_length=40)
+    status: str = Field(..., pattern=r"^(PASS|FAIL|OK|WARNING|ERROR|UNKNOWN)$")
+    commit_sha: str = Field(default="", max_length=40, pattern=r"^([0-9a-fA-F]{7,40}|unknown|)$")
+    branch: str = Field(default="", max_length=64)
     version_name: str = Field(default="", max_length=32)
+    version: str = Field(default="", max_length=32)
     version_code: int = Field(default=0, ge=0)
+    android_version_code: int = Field(default=0, ge=0)
     source: str = Field(default="local", max_length=32)
+    started_at: str = Field(default="", max_length=40)
+    finished_at: str = Field(default="", max_length=40)
+    duration_seconds: float = Field(default=0.0, ge=0.0, le=86400.0)
+    working_tree_clean: bool = True
+    tests_total: int = Field(default=0, ge=0, le=100000)
+    tests_passed: int = Field(default=0, ge=0, le=100000)
+    tests_failed: int = Field(default=0, ge=0, le=100000)
+    tests_skipped: int = Field(default=0, ge=0, le=100000)
+    runner: str = Field(default="local", max_length=64)
+    report_version: str = Field(default="1", max_length=16)
     summary: str = Field(default="", max_length=500)
     checks: dict = Field(default_factory=dict)
 
@@ -86,6 +99,7 @@ def _env_bool(name: str, default: bool = False) -> bool:
 def create_ota_app(
     data_dir: Optional[str] = None,
     admin_token: Optional[str] = None,
+    ci_report_token: Optional[str] = None,
     public_base_url: Optional[str] = None,
     app_id: Optional[str] = None,
     app_name: Optional[str] = None,
@@ -98,6 +112,7 @@ def create_ota_app(
     """Create configured FastAPI OTA application instance."""
     resolved_data_dir = data_dir or os.getenv("OTA_DATA_DIR", "/data")
     resolved_token = (admin_token if admin_token is not None else os.getenv("OTA_ADMIN_TOKEN", "")).strip()
+    resolved_ci_token = (ci_report_token if ci_report_token is not None else os.getenv("OTA_CI_REPORT_TOKEN", "")).strip()
     resolved_base_url = (public_base_url or os.getenv("OTA_PUBLIC_BASE_URL", "https://sdgen.pp.ua/ota")).rstrip("/")
     resolved_app_id = app_id or os.getenv("OTA_APP_ID", "ua.pp.sdgen.app")
     resolved_app_name = app_name or os.getenv("OTA_APP_NAME", "SD-GEN016")
@@ -209,29 +224,72 @@ def create_ota_app(
             force_refresh=force_refresh,
         )
 
+    def require_ci_token(
+        request: Request,
+        x_ota_ci_token: Optional[str] = Header(default=None),
+        x_ota_admin_token: Optional[str] = Header(default=None),
+        authorization: Optional[str] = Header(default=None),
+    ) -> None:
+        # Dedicated OTA_CI_REPORT_TOKEN takes priority; falls back to OTA_ADMIN_TOKEN for backward compatibility
+        allowed = [t for t in (resolved_ci_token, resolved_token) if t]
+        if not allowed:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="OTA_CI_REPORT_TOKEN / OTA_ADMIN_TOKEN не налаштований на сервері.",
+            )
+        candidate = (x_ota_ci_token or "").strip()
+        if not candidate:
+            candidate = (x_ota_admin_token or "").strip()
+        if not candidate and authorization and authorization.lower().startswith("bearer "):
+            candidate = authorization[7:].strip()
+        if not candidate or not any(hmac.compare_digest(candidate, secret) for secret in allowed):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Невірний або відсутній токен звіту CI.",
+            )
+
     @app.get("/ota/api/ci/latest")
     def ota_ci_latest() -> JSONResponse:
         report = storage.get_latest_ci_report()
         return JSONResponse(content=report or {"status": "UNKNOWN"}, headers=NO_CACHE_HEADERS)
 
-    @app.post("/ota/api/ci/report", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
+    @app.post("/ota/api/ci/report", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_ci_token)])
     def ota_ci_report(request: Request, payload: CiReportRequest) -> JSONResponse:
+        content_len = request.headers.get("content-length")
+        if content_len and content_len.isdigit() and int(content_len) > 65536:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail="Розмір JSON-звіту CI перевищує ліміт 64 КБ.",
+            )
+        eff_ver = (payload.version or payload.version_name or "").strip()
+        eff_code = int(payload.android_version_code or payload.version_code or 0)
         saved = storage.save_ci_report(
             status=payload.status,
             commit_sha=payload.commit_sha,
-            version_name=payload.version_name,
-            version_code=payload.version_code,
+            branch=payload.branch,
+            version_name=eff_ver,
+            version_code=eff_code,
             source=payload.source,
             summary=payload.summary,
             checks=payload.checks,
+            started_at=payload.started_at,
+            finished_at=payload.finished_at,
+            duration_seconds=payload.duration_seconds,
+            working_tree_clean=payload.working_tree_clean,
+            tests_total=payload.tests_total,
+            tests_passed=payload.tests_passed,
+            tests_failed=payload.tests_failed,
+            tests_skipped=payload.tests_skipped,
+            runner=payload.runner,
+            report_version=payload.report_version,
         )
         storage.log_audit(
             action="ci_report",
             channel="ci",
-            version=f"{payload.version_name} ({payload.version_code})".strip(),
-            outcome=payload.status.lower(),
+            version=f"{eff_ver} ({eff_code})".strip(),
+            outcome=saved["status"].lower(),
             client_ip=_client_ip(request),
-            detail=payload.summary,
+            detail=f"{payload.commit_sha[:12]} clean={payload.working_tree_clean} {payload.summary}"[:240],
         )
         return JSONResponse(content=saved, status_code=status.HTTP_201_CREATED, headers=NO_CACHE_HEADERS)
 

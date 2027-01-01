@@ -70,6 +70,7 @@ def _render_monitor_section(
     gh_src = gh.get("source") or {}
     gh_rel = gh.get("release") or {}
     gh_ci = gh.get("ci") or {}
+    gh_actions = gh.get("github_actions") or {}
     arts = status_report.get("artifacts") or {}
     art_apk = arts.get("android") or {}
     art_web = arts.get("web") or {}
@@ -93,26 +94,26 @@ def _render_monitor_section(
         else gh_rel_tag
     )
     ci_is_local = str(gh_ci.get("source") or "") == "local"
-    ci_source_label = "Local Release Gate" if ci_is_local else "GitHub Actions"
-    ci_run = gh_ci.get("run_number")
-    ci_url = html.escape(str(gh_ci.get("html_url") or ""))
-    if ci_is_local:
-        ci_sha = html.escape(str(gh_ci.get("head_sha") or "—"))
-        ci_sum = html.escape(str(gh_ci.get("summary") or "Локальна перевірка"))
-        ci_label = f"{ci_sum} · {ci_sha}"
-    else:
-        ci_label = f"Run #{ci_run} ({gh_ci.get('conclusion') or gh_ci.get('run_status') or '—'})" if ci_run else "—"
-    ci_cell = (
-        f'<a class="mon-link" href="{ci_url}" target="_blank" rel="noopener">{html.escape(ci_label)}</a>'
-        if ci_url
-        else html.escape(ci_label)
-    )
-    last_ok_run = gh_ci.get("last_success_run_number")
-    last_ok_url = html.escape(str(gh_ci.get("last_success_url") or ""))
-    last_ok_cell = (
-        f'<a class="mon-link" href="{last_ok_url}" target="_blank" rel="noopener">#{last_ok_run}</a>'
-        if (last_ok_run and last_ok_url)
-        else (f"#{last_ok_run}" if last_ok_run else "—")
+    ci_source_label = str(gh_ci.get("label") or ("Local Release Gate" if ci_is_local else "GitHub Actions"))
+    ci_sha = html.escape(str(gh_ci.get("head_sha") or "—"))
+    ci_commit_url = html.escape(str(gh_ci.get("commit_url") or ""))
+    ci_sha_html = f'<a class="mon-link" href="{ci_commit_url}" target="_blank" rel="noopener"><code>{ci_sha}</code></a>' if ci_commit_url else f"<code>{ci_sha}</code>"
+    tests_total = int(gh_ci.get("tests_total") or 0)
+    tests_passed = int(gh_ci.get("tests_passed") or 0)
+    tests_failed = int(gh_ci.get("tests_failed") or 0)
+    tests_skipped = int(gh_ci.get("tests_skipped") or 0)
+    wt_clean = bool(gh_ci.get("working_tree_clean", True))
+    wt_html = "чисте дерево" if wt_clean else "<span style='color:#fde68a;'>є незакомічені зміни</span>"
+    tests_html = f"Тести: {tests_passed}/{tests_total} (fail: {tests_failed}, skip: {tests_skipped})" if tests_total > 0 else html.escape(str(gh_ci.get("summary") or "—"))
+    ci_cell = f"{ci_sha_html} · {tests_html} · {wt_html}"
+
+    gha_label = html.escape(str(gh_actions.get("label") or "Manual workflow: NOT RUN"))
+    gha_url = html.escape(str(gh_actions.get("html_url") or ""))
+    gha_run = gh_actions.get("run_number")
+    gha_detail = (
+        f'<a class="mon-link" href="{gha_url}" target="_blank" rel="noopener">Run #{gha_run}</a>'
+        if (gha_url and gha_run)
+        else (f"Run #{gha_run}" if gha_run else "—")
     )
 
     extra_rows = ""
@@ -173,10 +174,16 @@ def _render_monitor_section(
               <td>{_status_pill(str(gh_rel.get("status") or "UNKNOWN"))}</td>
             </tr>
             <tr>
-              <td><code>ci</code><br><small>{html.escape(ci_source_label)}</small></td>
-              <td><strong>{last_ok_cell}</strong><br><small>ост. успішний</small></td>
+              <td><code>local_gate</code><br><small>{html.escape(ci_source_label)}</small></td>
+              <td><strong>{html.escape(str(gh_ci.get("status") or "UNKNOWN"))}</strong><br><small>основний гейт</small></td>
               <td>{ci_cell}{gh_ci_note}</td>
               <td>{_status_pill(str(gh_ci.get("status") or "UNKNOWN"))}</td>
+            </tr>
+            <tr>
+              <td><code>github_actions</code><br><small>{gha_label}</small></td>
+              <td><strong>—</strong><br><small>ручний запуск</small></td>
+              <td>{gha_detail}</td>
+              <td>{_status_pill("UNKNOWN", "MANUAL")}</td>
             </tr>
             <tr>
               <td><code>ota_android_version</code><br><small>Android APK</small></td>
