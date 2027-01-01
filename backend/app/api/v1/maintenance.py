@@ -22,7 +22,7 @@ from backend.app.api.deps import (
 from backend.app.services.maintenance_service import (
     get_maintenance_schedule_status, record_maintenance, recalculate_schedule
 )
-from backend.app.services.idempotency_service import run_idempotent_endpoint
+from backend.app.services.idempotency_service import resolve_idempotency_key, run_idempotent_endpoint
 
 router = APIRouter(prefix="/maintenance", tags=["Технічне обслуговування"])
 
@@ -111,6 +111,7 @@ async def create_maintenance_record(
 
     await verify_generator_facility_access(db, current_user, data.generator_id)
     user_fac_id = verify_facility_access(current_user, None)
+    data.idempotency_key = resolve_idempotency_key(request, data.idempotency_key)
 
     async def _exec():
         record = await record_maintenance(
@@ -119,13 +120,15 @@ async def create_maintenance_record(
             user_id=current_user.id,
             ip_address=get_client_ip(request),
             facility_id=user_fac_id,
+            _auto_commit=(data.idempotency_key is None),
         )
+        rec_user = await db.get(User, record.user_id) if record.user_id else None
 
         return MaintenanceRecordOut(
             id=record.id,
             generator_id=record.generator_id,
             user_id=record.user_id,
-            user_name=current_user.full_name,
+            user_name=(rec_user.full_name or rec_user.login) if rec_user else None,
             maintenance_type=record.maintenance_type,
             operating_hours=record.operating_hours,
             work_description=record.work_description,

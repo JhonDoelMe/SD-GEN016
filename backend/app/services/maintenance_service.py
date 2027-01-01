@@ -1,6 +1,8 @@
+import math
 from typing import Optional
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.models.generator import Generator
@@ -24,9 +26,13 @@ async def _resolve_maintenance_generator(
     generator_id: Optional[int],
     facility_id: Optional[int] = None,
     allow_archived: bool = False,
+    for_update: bool = False,
 ) -> Generator:
     if generator_id is not None:
-        generator = await db.get(Generator, generator_id)
+        q = select(Generator).where(Generator.id == generator_id)
+        if for_update:
+            q = q.with_for_update()
+        generator = (await db.execute(q)).scalars().first()
         if not generator:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Генератор не знайдено")
         if not allow_archived and (not getattr(generator, "is_active", True) or generator.status == "ARCHIVED"):
@@ -44,7 +50,10 @@ async def _resolve_maintenance_generator(
     q = select(Generator).where(Generator.is_active == True)  # noqa: E712
     if facility_id is not None:
         q = q.where(Generator.facility_id == facility_id)
-    gens = list((await db.execute(q.order_by(Generator.id.asc()))).scalars().all())
+    q = q.order_by(Generator.id.asc())
+    if for_update:
+        q = q.with_for_update()
+    gens = list((await db.execute(q)).scalars().all())
     if not gens:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Генератор не знайдено")
     if len(gens) > 1:
@@ -76,14 +85,15 @@ async def get_maintenance_schedule_status(
             is_active=True
         )
         db.add(m_sched)
-        await db.flush()
-    else:
-        # Auto-heal legacy schedule where last_performed was 235 and next_due was 535
-        if m_sched.last_performed_hours == 235.0 and m_sched.next_due_hours > 300.0:
-            m_sched.last_performed_hours = 0.0
-            m_sched.next_due_hours = m_sched.interval_hours
+        try:
             await db.flush()
-            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            m_sched = (
+                await db.execute(select(MaintenanceSchedule).where(MaintenanceSchedule.generator_id == generator.id))
+            ).scalars().first()
+            if not m_sched:
+                raise
 
     hours_rem = round(m_sched.next_due_hours - generator.current_operating_hours, 1)
     is_due = hours_rem <= 20.0  # Alert when within 20 operating hours
@@ -109,11 +119,50 @@ async def record_maintenance(
     user_id: int,
     ip_address: Optional[str] = None,
     facility_id: Optional[int] = None,
+    _auto_commit: bool = True,
 ) -> MaintenanceRecord:
-    generator = await _resolve_maintenance_generator(db, data.generator_id, facility_id=facility_id)
+    generator = await _resolve_maintenance_generator(
+        db, data.generator_id, facility_id=facility_id, for_update=True
+    )
+
+    if not math.isfinite(float(data.cost)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Некоректна вартість ТО (NaN або Infinity недопустимі).",
+        )
 
     target_hours = data.operating_hours if data.operating_hours is not None else generator.current_operating_hours
+    if not math.isfinite(float(target_hours)):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Некоректні мотогодини ТО (NaN або Infinity недопустимі).",
+        )
     target_hours = round(float(target_hours), 1)
+    current_hours = float(generator.current_operating_hours or 0.0)
+    if target_hours > current_hours + 0.01:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Неможливо записати ТО з мотогодинами ({target_hours:.1f}), "
+                f"що перевищують поточний лічильник генератора ({current_hours:.1f})."
+            ),
+        )
+
+    if data.maintenance_type == "SCHEDULED":
+        max_prev_sched = await db.scalar(
+            select(func.max(MaintenanceRecord.operating_hours)).where(
+                MaintenanceRecord.generator_id == generator.id,
+                MaintenanceRecord.maintenance_type == "SCHEDULED",
+            )
+        )
+        if max_prev_sched is not None and target_hours < float(max_prev_sched):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Неможливо зареєструвати планове ТО на мотогодинах ({target_hours:.1f}), "
+                    f"менших за попереднє планове ТО ({float(max_prev_sched):.1f})."
+                ),
+            )
 
     record = MaintenanceRecord(
         generator_id=generator.id,
@@ -128,8 +177,12 @@ async def record_maintenance(
     )
     db.add(record)
 
-    # Get schedule
-    m_res = await db.execute(select(MaintenanceSchedule).where(MaintenanceSchedule.generator_id == generator.id))
+    # Get schedule with row lock
+    m_res = await db.execute(
+        select(MaintenanceSchedule)
+        .where(MaintenanceSchedule.generator_id == generator.id)
+        .with_for_update()
+    )
     m_sched = m_res.scalars().first()
 
     if data.maintenance_type == "SCHEDULED":
@@ -165,7 +218,10 @@ async def record_maintenance(
         },
         ip_address=ip_address
     )
-    await db.commit()
+    if _auto_commit:
+        await db.commit()
+    else:
+        await db.flush()
     return record
 
 
@@ -176,9 +232,15 @@ async def recalculate_schedule(
     ip_address: Optional[str] = None,
     facility_id: Optional[int] = None,
 ) -> MaintenanceScheduleOut:
-    generator = await _resolve_maintenance_generator(db, generator_id, facility_id=facility_id)
+    generator = await _resolve_maintenance_generator(
+        db, generator_id, facility_id=facility_id, for_update=True
+    )
 
-    m_res = await db.execute(select(MaintenanceSchedule).where(MaintenanceSchedule.generator_id == generator.id))
+    m_res = await db.execute(
+        select(MaintenanceSchedule)
+        .where(MaintenanceSchedule.generator_id == generator.id)
+        .with_for_update()
+    )
     m_sched = m_res.scalars().first()
     if not m_sched:
         def_interval = _default_interval_hours()

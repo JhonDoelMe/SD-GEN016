@@ -19,16 +19,16 @@ class MaintenanceScheduleOut(BaseModel):
 
 
 class MaintenanceScheduleUpdate(BaseModel):
-    interval_hours: float = Field(..., gt=0)
+    interval_hours: float = Field(..., gt=0, allow_inf_nan=False)
 
 
 class MaintenanceRecordCreate(BaseModel):
     generator_id: Optional[int] = None
     maintenance_type: str = Field(..., pattern="^(SCHEDULED|INTERMEDIATE)$")
     work_description: str = Field(..., min_length=3)
-    operating_hours: Optional[float] = Field(default=None, ge=0)
+    operating_hours: Optional[float] = Field(default=None, ge=0, allow_inf_nan=False)
     consumables_used: Optional[str] = None
-    cost: float = Field(default=0.0, ge=0)
+    cost: float = Field(default=0.0, ge=0, allow_inf_nan=False)
     comment: Optional[str] = None
     photo_urls: Optional[str] = None
     idempotency_key: Optional[str] = Field(None, max_length=64)

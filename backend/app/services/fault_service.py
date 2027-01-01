@@ -19,9 +19,13 @@ async def _resolve_fault_generator(
     db: AsyncSession,
     generator_id: Optional[int],
     facility_id: Optional[int] = None,
+    for_update: bool = False,
 ) -> Generator:
     if generator_id is not None:
-        generator = await db.get(Generator, generator_id)
+        q = select(Generator).where(Generator.id == generator_id)
+        if for_update:
+            q = q.with_for_update()
+        generator = (await db.execute(q)).scalars().first()
         if not generator:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Генератор не знайдено")
         if not getattr(generator, "is_active", True) or generator.status == "ARCHIVED":
@@ -39,7 +43,10 @@ async def _resolve_fault_generator(
     q = select(Generator).where(Generator.is_active == True)  # noqa: E712
     if facility_id is not None:
         q = q.where(Generator.facility_id == facility_id)
-    gens = list((await db.execute(q.order_by(Generator.id.asc()))).scalars().all())
+    q = q.order_by(Generator.id.asc())
+    if for_update:
+        q = q.with_for_update()
+    gens = list((await db.execute(q)).scalars().all())
     if not gens:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Генератор не знайдено")
     if len(gens) > 1:
@@ -56,8 +63,11 @@ async def create_fault(
     user_id: int,
     ip_address: Optional[str] = None,
     facility_id: Optional[int] = None,
+    _auto_commit: bool = True,
 ) -> Fault:
-    generator = await _resolve_fault_generator(db, fault_data.generator_id, facility_id=facility_id)
+    generator = await _resolve_fault_generator(
+        db, fault_data.generator_id, facility_id=facility_id, for_update=True
+    )
 
     # If critical fault is reported while generator is RUNNING, safely stop the active session first
     auto_stop_error: Optional[str] = None
@@ -105,7 +115,8 @@ async def create_fault(
     db.add(fault)
 
     # Do NOT overwrite generator.status to FAULTY while an active RUNNING session still exists
-    if fault_data.priority == "CRITICAL" and not has_stuck_running_session:
+    # or when the generator is already administratively BLOCKED / ARCHIVED
+    if fault_data.priority == "CRITICAL" and not has_stuck_running_session and generator.status not in ("BLOCKED", "ARCHIVED"):
         generator.status = "FAULTY"
 
     await db.flush()
@@ -131,9 +142,12 @@ async def create_fault(
         details=fault_audit_details,
         ip_address=ip_address
     )
-    await db.commit()
+    if _auto_commit:
+        await db.commit()
+    else:
+        await db.flush()
 
-    if fault_data.priority == "CRITICAL":
+    if _auto_commit and fault_data.priority == "CRITICAL":
         try:
             from backend.app.services.notification_service import notify_critical_fault
             await notify_critical_fault(
@@ -159,17 +173,28 @@ async def update_fault_status(
     fault_id: int,
     status_data: FaultStatusUpdate,
     user_id: int,
-    ip_address: Optional[str] = None
+    ip_address: Optional[str] = None,
+    facility_id: Optional[int] = None,
 ) -> Fault:
     q = (
         select(Fault)
         .options(selectinload(Fault.user), selectinload(Fault.resolved_by))
         .where(Fault.id == fault_id)
+        .with_for_update()
     )
     res = await db.execute(q)
     fault = res.scalar_one_or_none()
     if not fault:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Несправність не знайдена")
+
+    generator = (
+        await db.execute(select(Generator).where(Generator.id == fault.generator_id).with_for_update())
+    ).scalars().first()
+    if facility_id is not None and generator and generator.facility_id != facility_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Доступ заборонено: несправність належить генератору іншого об'єкта",
+        )
 
     old_status = fault.status
     fault.status = status_data.status
@@ -177,11 +202,14 @@ async def update_fault_status(
     if status_data.resolution_notes is not None:
         fault.resolution_notes = status_data.resolution_notes.strip()
 
-    generator = await db.get(Generator, fault.generator_id)
+    auto_stop_error: Optional[str] = None
+    has_stuck_running_session = False
 
     if status_data.status in ("RESOLVED", "CLOSED"):
-        fault.resolved_by_id = user_id
-        fault.resolved_at = now_utc(naive=True)
+        # Preserve original resolver metadata when transitioning RESOLVED <-> CLOSED
+        if old_status not in ("RESOLVED", "CLOSED") or fault.resolved_at is None:
+            fault.resolved_by_id = user_id
+            fault.resolved_at = now_utc(naive=True)
 
         # Flush so the query below sees this fault as RESOLVED/CLOSED
         await db.flush()
@@ -195,10 +223,60 @@ async def update_fault_status(
         fault.resolved_by_id = None
         fault.resolved_at = None
 
-        if fault.priority == "CRITICAL" and generator and generator.status not in ("RUNNING", "ARCHIVED"):
-            generator.status = "FAULTY"
+        if fault.priority == "CRITICAL" and generator:
+            active_run_res = await db.execute(
+                select(GeneratorRun.id).where(
+                    GeneratorRun.generator_id == generator.id,
+                    GeneratorRun.status == "RUNNING",
+                ).limit(1)
+            )
+            if active_run_res.scalar_one_or_none() is not None or generator.status == "RUNNING":
+                try:
+                    await stop_generator(
+                        db=db,
+                        generator_id=generator.id,
+                        user_id=user_id,
+                        reason="CRITICAL_FAULT",
+                        system_note=f"Аварійна зупинка через повторне відкриття критичної несправності: {fault.title}",
+                        actor_type="SYSTEM_GUARD",
+                        ip_address=ip_address,
+                        facility_id=facility_id,
+                    )
+                    # Re-apply reopened status after stop_generator's internal commit
+                    fault = (
+                        await db.execute(select(Fault).where(Fault.id == fault_id).with_for_update())
+                    ).scalar_one()
+                    fault.status = status_data.status
+                    fault.resolved_by_id = None
+                    fault.resolved_at = None
+                    generator = (
+                        await db.execute(select(Generator).where(Generator.id == fault.generator_id).with_for_update())
+                    ).scalars().first()
+                except Exception as stop_err:
+                    auto_stop_error = str(stop_err)
+                    still_active = await db.execute(
+                        select(GeneratorRun.id).where(
+                            GeneratorRun.generator_id == generator.id,
+                            GeneratorRun.status == "RUNNING",
+                        ).limit(1)
+                    )
+                    has_stuck_running_session = still_active.scalar_one_or_none() is not None
+
+            if generator and not has_stuck_running_session and generator.status not in ("RUNNING", "ARCHIVED", "BLOCKED"):
+                generator.status = "FAULTY"
 
     await db.flush()
+
+    upd_details = {
+        "generator_id": fault.generator_id,
+        "old_status": old_status,
+        "new_status": fault.status,
+        "resolution_notes": fault.resolution_notes,
+        "generator_status_after": generator.status if generator else None,
+    }
+    if auto_stop_error:
+        upd_details["auto_stop_error"] = auto_stop_error
+        upd_details["needs_manual_stop"] = has_stuck_running_session
 
     await log_audit(
         db=db,
@@ -206,13 +284,7 @@ async def update_fault_status(
         entity_type="Fault",
         entity_id=str(fault.id),
         user_id=user_id,
-        details={
-            "generator_id": fault.generator_id,
-            "old_status": old_status,
-            "new_status": fault.status,
-            "resolution_notes": fault.resolution_notes,
-            "generator_status_after": generator.status if generator else None,
-        },
+        details=upd_details,
         ip_address=ip_address
     )
     await db.commit()

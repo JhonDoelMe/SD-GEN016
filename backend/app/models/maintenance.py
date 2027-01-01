@@ -7,7 +7,7 @@ class MaintenanceSchedule(Base):
     __tablename__ = "maintenance_schedules"
 
     id = Column(Integer, primary_key=True, index=True)
-    generator_id = Column(Integer, ForeignKey("generators.id", ondelete="CASCADE"), nullable=False)
+    generator_id = Column(Integer, ForeignKey("generators.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
     interval_hours = Column(Float, nullable=False, default=300.0)
     last_performed_hours = Column(Float, nullable=False, default=0.0)
     next_due_hours = Column(Float, nullable=False, default=300.0)

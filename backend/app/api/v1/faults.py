@@ -18,7 +18,7 @@ from backend.app.api.deps import (
     verify_generator_facility_access,
 )
 from backend.app.services.fault_service import create_fault, update_fault_status
-from backend.app.services.idempotency_service import run_idempotent_endpoint
+from backend.app.services.idempotency_service import resolve_idempotency_key, run_idempotent_endpoint
 
 router = APIRouter(prefix="/faults", tags=["Несправності"])
 
@@ -81,6 +81,7 @@ async def report_fault(
 ):
     await verify_generator_facility_access(db, current_user, data.generator_id)
     user_fac_id = verify_facility_access(current_user, None)
+    data.idempotency_key = resolve_idempotency_key(request, data.idempotency_key)
 
     async def _exec():
         fault = await create_fault(
@@ -89,12 +90,13 @@ async def report_fault(
             user_id=current_user.id,
             ip_address=get_client_ip(request),
             facility_id=user_fac_id,
+            _auto_commit=(data.idempotency_key is None),
         )
         return FaultOut(
             id=fault.id,
             generator_id=fault.generator_id,
             user_id=fault.user_id,
-            user_name=current_user.full_name,
+            user_name=(fault.user.full_name or fault.user.login) if fault.user else None,
             title=fault.title,
             description=fault.description,
             operating_hours=fault.operating_hours,
@@ -109,7 +111,7 @@ async def report_fault(
             updated_at=fault.updated_at
         )
 
-    return await run_idempotent_endpoint(
+    res = await run_idempotent_endpoint(
         db=db,
         request=request,
         current_user=current_user,
@@ -118,6 +120,20 @@ async def report_fault(
         success_status=status.HTTP_201_CREATED,
         action_fn=_exec,
     )
+    if data.idempotency_key is not None and data.priority == "CRITICAL" and isinstance(res, FaultOut):
+        try:
+            gen_obj = await db.get(Generator, res.generator_id)
+            if gen_obj:
+                from backend.app.services.notification_service import notify_critical_fault
+                await notify_critical_fault(
+                    db=db,
+                    generator=gen_obj,
+                    fault_title=res.title,
+                    fault_description=res.description,
+                )
+        except Exception as ex:
+            print(f"[NOTIF] Failed to send critical fault notification: {ex}", flush=True)
+    return res
 
 
 @router.put("/{fault_id}/status", response_model=FaultOut)
@@ -131,12 +147,14 @@ async def change_fault_status(
     existing_fault = await db.get(Fault, fault_id)
     if existing_fault:
         await verify_generator_facility_access(db, current_user, existing_fault.generator_id)
+    user_fac_id = None if is_user_admin_or_super(current_user) else current_user.facility_id
     fault = await update_fault_status(
         db=db,
         fault_id=fault_id,
         status_data=data,
         user_id=current_user.id,
-        ip_address=get_client_ip(request)
+        ip_address=get_client_ip(request),
+        facility_id=user_fac_id,
     )
     user_name = (fault.user.full_name or fault.user.login) if fault.user else None
     resolved_by_name = None
