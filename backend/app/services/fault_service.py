@@ -60,6 +60,8 @@ async def create_fault(
     generator = await _resolve_fault_generator(db, fault_data.generator_id, facility_id=facility_id)
 
     # If critical fault is reported while generator is RUNNING, safely stop the active session first
+    auto_stop_error: Optional[str] = None
+    has_stuck_running_session = False
     if fault_data.priority == "CRITICAL":
         active_run_res = await db.execute(
             select(GeneratorRun).where(
@@ -80,7 +82,15 @@ async def create_fault(
                     facility_id=facility_id,
                 )
             except Exception as stop_err:
+                auto_stop_error = str(stop_err)
                 print(f"[FAULT] Notice during auto-stop on critical fault: {stop_err}", flush=True)
+                still_active = await db.execute(
+                    select(GeneratorRun.id).where(
+                        GeneratorRun.generator_id == generator.id,
+                        GeneratorRun.status == "RUNNING",
+                    ).limit(1)
+                )
+                has_stuck_running_session = still_active.scalar_one_or_none() is not None
 
     fault = Fault(
         generator_id=generator.id,
@@ -94,11 +104,23 @@ async def create_fault(
     )
     db.add(fault)
 
-    # If critical fault reported, mark generator as FAULTY
-    if fault_data.priority == "CRITICAL":
+    # Do NOT overwrite generator.status to FAULTY while an active RUNNING session still exists
+    if fault_data.priority == "CRITICAL" and not has_stuck_running_session:
         generator.status = "FAULTY"
 
     await db.flush()
+
+    fault_audit_details = {
+        "generator_id": generator.id,
+        "facility_id": generator.facility_id,
+        "title": fault.title,
+        "priority": fault.priority,
+        "operating_hours": fault.operating_hours,
+        "generator_status_after": generator.status
+    }
+    if auto_stop_error:
+        fault_audit_details["auto_stop_error"] = auto_stop_error
+        fault_audit_details["needs_manual_stop"] = has_stuck_running_session
 
     await log_audit(
         db=db,
@@ -106,14 +128,7 @@ async def create_fault(
         entity_type="Fault",
         entity_id=str(fault.id),
         user_id=user_id,
-        details={
-            "generator_id": generator.id,
-            "facility_id": generator.facility_id,
-            "title": fault.title,
-            "priority": fault.priority,
-            "operating_hours": fault.operating_hours,
-            "generator_status_after": generator.status
-        },
+        details=fault_audit_details,
         ip_address=ip_address
     )
     await db.commit()

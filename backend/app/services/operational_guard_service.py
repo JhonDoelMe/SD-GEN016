@@ -86,8 +86,8 @@ async def check_operational_guardrails(db: AsyncSession) -> Dict[str, Any]:
             if not gen:
                 continue
 
-            # Ensure run is still active
-            if run.status != "RUNNING" or gen.status != "RUNNING":
+            # Ensure run is still active (even if generator.status diverged)
+            if run.status != "RUNNING":
                 continue
 
             elapsed_seconds = max(1, int((current_time - run.start_time).total_seconds()))

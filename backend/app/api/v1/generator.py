@@ -295,7 +295,7 @@ async def api_start_generator(
         is_warmup=getattr(data, "is_warmup", False),
         event_timestamp=getattr(data, "event_timestamp", None),
     )
-    return run_to_out(run, user_name=current_user.full_name)
+    return run_to_out(run)
 
 
 @router.post("/stop", response_model=GeneratorRunOut)
@@ -323,7 +323,7 @@ async def api_stop_generator(
             ip_address=get_client_ip(request),
             facility_id=eff_fac_id
         )
-        return run_to_out(run, user_name=current_user.full_name)
+        return run_to_out(run)
 
     return await run_idempotent_endpoint(
         db=db,
@@ -361,7 +361,7 @@ async def api_add_manual_run(
         ip_address=get_client_ip(request),
         facility_id=eff_fac_id
     )
-    return run_to_out(run, user_name=current_user.full_name)
+    return run_to_out(run)
 
 
 @router.get("/active-run", response_model=Optional[GeneratorRunOut])

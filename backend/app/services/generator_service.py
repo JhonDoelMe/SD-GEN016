@@ -325,7 +325,10 @@ async def setup_generator_wizard(
 
     if setup_data.generator_id is not None:
         res = await db.execute(
-            select(Generator).options(selectinload(Generator.schedules)).where(Generator.id == setup_data.generator_id)
+            select(Generator)
+            .options(selectinload(Generator.schedules))
+            .where(Generator.id == setup_data.generator_id)
+            .with_for_update()
         )
         generator = res.scalars().first()
         if not generator:
@@ -340,7 +343,7 @@ async def setup_generator_wizard(
         q = select(Generator).options(selectinload(Generator.schedules)).where(Generator.is_active == True)
         if setup_data.facility_id is not None:
             q = q.where(Generator.facility_id == setup_data.facility_id)
-        q = q.order_by(Generator.id.asc())
+        q = q.order_by(Generator.id.asc()).with_for_update()
         res = await db.execute(q)
         existing_gens = res.scalars().all()
 
@@ -360,10 +363,30 @@ async def setup_generator_wizard(
             detail="Неможливо налаштувати архівований генератор. Спочатку відновіть його з архіву."
         )
 
-    if generator.status == "RUNNING":
+    active_wiz_run = (
+        await db.execute(
+            select(GeneratorRun.id).where(
+                GeneratorRun.generator_id == generator.id,
+                GeneratorRun.status == "RUNNING",
+            ).limit(1)
+        )
+    ).scalar_one_or_none()
+    if generator.status == "RUNNING" or active_wiz_run is not None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Неможливо переналаштувати генератор через майстер під час його активної роботи (RUNNING)."
+        )
+
+    has_run_history = (
+        (await db.execute(select(func.count(GeneratorRun.id)).where(GeneratorRun.generator_id == generator.id))).scalar() or 0
+    ) > 0
+    if has_run_history and float(setup_data.initial_operating_hours) < float(generator.current_operating_hours or 0.0):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Неможливо зменшити мотогодини генератора з історією роботи "
+                f"({setup_data.initial_operating_hours} < {generator.current_operating_hours})."
+            ),
         )
 
     from backend.app.services.measurement_service import ensure_facility_not_locked_by_measurement
@@ -619,16 +642,27 @@ async def start_generator(
     Транзакційно захищений запуск генератора з блокуванням рядка,
     перевіркою конфігурації, ТО, аварій, робочого графіка та рівня пального.
     """
-    # 0. Idempotency check
+    # 0. Idempotency check (verified against generator_id & facility_id to prevent cross-facility leaks)
     clean_idem_key = idempotency_key.strip() if idempotency_key and idempotency_key.strip() else None
     if clean_idem_key:
         idem_res = await db.execute(
             select(GeneratorRun)
-            .options(selectinload(GeneratorRun.user))
+            .options(selectinload(GeneratorRun.user), selectinload(GeneratorRun.generator))
             .where(GeneratorRun.idempotency_key == clean_idem_key)
         )
         existing_idem_run = idem_res.scalars().first()
         if existing_idem_run:
+            ex_fac_id = existing_idem_run.generator.facility_id if existing_idem_run.generator else None
+            if facility_id is not None and ex_fac_id != facility_id:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ключ ідемпотентності вже використано іншим об'єктом."
+                )
+            if existing_idem_run.generator_id != generator_id:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ключ ідемпотентності вже використано для іншого генератора."
+                )
             return existing_idem_run
 
     # 1. Lock Generator row for update
@@ -821,10 +855,23 @@ async def start_generator(
         await db.rollback()
         if clean_idem_key:
             idem_retry = await db.execute(
-                select(GeneratorRun).where(GeneratorRun.idempotency_key == clean_idem_key)
+                select(GeneratorRun)
+                .options(selectinload(GeneratorRun.user), selectinload(GeneratorRun.generator))
+                .where(GeneratorRun.idempotency_key == clean_idem_key)
             )
             existing = idem_retry.scalars().first()
             if existing:
+                ex_fac_id = existing.generator.facility_id if existing.generator else None
+                if facility_id is not None and ex_fac_id != facility_id:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Ключ ідемпотентності вже використано іншим об'єктом."
+                    ) from exc
+                if existing.generator_id != generator_id:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Ключ ідемпотентності вже використано для іншого генератора."
+                    ) from exc
                 return existing
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -929,9 +976,10 @@ async def stop_generator(
     run_res = await db.execute(run_q)
     run = run_res.scalars().first()
 
-    if generator.status != "RUNNING" or not run:
+    # Always allow closing an active RUNNING session even if generator.status diverged (e.g. FAULTY/BLOCKED)
+    if not run:
         # Reconcile if state diverged
-        if generator.status == "RUNNING" and not run:
+        if generator.status == "RUNNING":
             generator.status = await _evaluate_generator_resting_status(db, generator)
             await db.commit()
         if actor_type == "USER":
@@ -1016,10 +1064,10 @@ async def stop_generator(
         if stop_data.end_hours > run.start_hours:
             # Напрацювання двигуна за лічильником
             end_hours = round(float(stop_data.end_hours), 3)
-            hours_consumed = round(end_hours - run.start_hours, 2)
+            hours_consumed = round(end_hours - run.start_hours, 4)
             duration_seconds = calendar_duration_seconds
             duration_hours = hours_consumed
-            calculated_consumption = round(hours_consumed * generator.nominal_consumption_l_per_h, 2)
+            calculated_consumption = round(hours_consumed * generator.nominal_consumption_l_per_h, 3)
 
             # Typo Guard ("Запобіжник помилки вводу мотогодин"):
             elapsed_hours = calendar_duration_seconds / 3600.0

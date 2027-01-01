@@ -370,6 +370,18 @@ async def transfer_generator_facility(
             detail="Заборонено переносити генератор на інший об'єкт під час його активної роботи (RUNNING)!"
         )
 
+    active_meas_count = (await db.execute(
+        select(func.count(FuelMeasurement.id)).where(
+            FuelMeasurement.generator_id == generator.id,
+            FuelMeasurement.status.in_(("MEASURING", "PENDING_INVENTORY", "PENDING_APPROVAL"))
+        )
+    )).scalar() or 0
+    if active_meas_count > 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Заборонено переносити генератор на інший об'єкт під час активного контрольного вимірювання витрати пального."
+        )
+
     open_faults_count = (await db.execute(
         select(func.count(Fault.id)).where(
             Fault.generator_id == generator.id,
