@@ -268,6 +268,9 @@
         sha256: latestManifest.sha256 || '',
         webBuild: Number(latestManifest.web_build),
         versionName: String(latestManifest.version_name || ''),
+        signatureEd25519: String(latestManifest.signature_ed25519 || ''),
+        keyId: String(latestManifest.key_id || ''),
+        signedManifest: String(latestManifest.signed_manifest || ''),
       });
 
       if (progTxt) progTxt.textContent = 'Оновлення застосовано. Перезавантаження інтерфейсу...';

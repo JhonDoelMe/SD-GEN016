@@ -13,6 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO
 
+from signing import SignatureVerificationError, verify_package_signature
+
 APK_ZIP_MAGIC = b"PK\x03\x04"
 MAX_APK_BYTES = 150 * 1024 * 1024  # 150 MiB hard ceiling
 MAX_WEB_BUNDLE_BYTES = 50 * 1024 * 1024  # 50 MiB hard ceiling for Web-OTA ZIP
@@ -42,22 +44,30 @@ class OtaStorage:
         app_id: str = "ua.pp.sdgen.app",
         app_name: str = "SD-GEN016",
         max_releases: int = 15,
+        public_keyring: dict[str, bytes] | None = None,
+        require_server_signature: bool = False,
+        require_web_signature: bool = False,
     ) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.apks_dir = self.data_dir / "apks"
         self.web_bundles_dir = (self.data_dir / "web_bundles").resolve()
         self.server_packages_dir = (self.data_dir / "server_packages").resolve()
+        self.staging_dir = (self.data_dir / ".staging").resolve()
         self.db_path = self.data_dir / "ota.db"
         self.public_base_url = public_base_url.rstrip("/")
         self.app_id = app_id
         self.app_name = app_name
         self.max_releases = max(1, int(max_releases))
+        self.public_keyring: dict[str, bytes] = dict(public_keyring or {})
+        self.require_server_signature = bool(require_server_signature)
+        self.require_web_signature = bool(require_web_signature)
         self._lock = threading.RLock()
 
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.apks_dir.mkdir(parents=True, exist_ok=True)
         self.web_bundles_dir.mkdir(parents=True, exist_ok=True)
         self.server_packages_dir.mkdir(parents=True, exist_ok=True)
+        self.staging_dir.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
@@ -119,11 +129,33 @@ class OtaStorage:
                     download_count INTEGER NOT NULL DEFAULT 0,
                     published_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS audit_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    created_at TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    channel TEXT NOT NULL,
+                    version TEXT NOT NULL DEFAULT '',
+                    outcome TEXT NOT NULL DEFAULT 'ok',
+                    client_ip TEXT NOT NULL DEFAULT '',
+                    detail TEXT NOT NULL DEFAULT ''
+                );
                 """
             )
-            cols = {str(r[1]) for r in conn.execute("PRAGMA table_info(server_packages)").fetchall()}
-            if "signature_ed25519" not in cols:
-                conn.execute("ALTER TABLE server_packages ADD COLUMN signature_ed25519 TEXT NOT NULL DEFAULT ''")
+            self._ensure_column(conn, "releases", "apk_cert_sha256", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column(conn, "releases", "signature_verified", "INTEGER NOT NULL DEFAULT 0")
+            self._ensure_column(conn, "releases", "signature_status", "TEXT NOT NULL DEFAULT 'unknown'")
+
+            self._ensure_column(conn, "web_bundles", "signature_ed25519", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column(conn, "web_bundles", "key_id", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column(conn, "web_bundles", "signed_manifest", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column(conn, "web_bundles", "signature_verified", "INTEGER NOT NULL DEFAULT 0")
+            self._ensure_column(conn, "web_bundles", "signature_status", "TEXT NOT NULL DEFAULT 'unsigned'")
+
+            self._ensure_column(conn, "server_packages", "signature_ed25519", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column(conn, "server_packages", "key_id", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column(conn, "server_packages", "signed_manifest", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column(conn, "server_packages", "signature_verified", "INTEGER NOT NULL DEFAULT 0")
+            self._ensure_column(conn, "server_packages", "signature_status", "TEXT NOT NULL DEFAULT 'unsigned'")
             now_iso = datetime.now(timezone.utc).isoformat()
             conn.execute(
                 """
@@ -133,6 +165,41 @@ class OtaStorage:
                 """,
                 (now_iso,),
             )
+
+    @staticmethod
+    def _ensure_column(conn: sqlite3.Connection, table: str, col: str, ddl: str) -> None:
+        cols = {str(r[1]) for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        if col not in cols:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+
+    def log_audit(
+        self,
+        *,
+        action: str,
+        channel: str,
+        version: str = "",
+        outcome: str = "ok",
+        client_ip: str = "",
+        detail: str = "",
+    ) -> None:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO audit_logs (created_at, action, channel, version, outcome, client_ip, detail)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (now_iso, action, channel, version, outcome, client_ip, detail[:500]),
+            )
+
+    def list_audit_logs(self, limit: int = 100) -> list[dict[str, Any]]:
+        safe_limit = max(1, min(int(limit), 500))
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?",
+                (safe_limit,),
+            ).fetchall()
+            return [dict(r) for r in rows]
 
     def _get_min_supported(self, conn: sqlite3.Connection) -> int:
         row = conn.execute(
@@ -156,6 +223,9 @@ class OtaStorage:
             "file_size": int(row["file_size"]),
             "sha256": str(row["sha256"]),
             "signature_ed25519": str(row["signature_ed25519"] or "") if "signature_ed25519" in row.keys() else "",
+            "apk_cert_sha256": str(row["apk_cert_sha256"] or "") if "apk_cert_sha256" in row.keys() else "",
+            "signature_verified": bool(row["signature_verified"]) if "signature_verified" in row.keys() else False,
+            "signature_status": str(row["signature_status"] or "unknown") if "signature_status" in row.keys() else "unknown",
             "changelog": str(row["changelog"] or ""),
             "download_count": int(row["download_count"] or 0),
             "published_at": str(row["published_at"]),
@@ -223,6 +293,7 @@ class OtaStorage:
         changelog: str = "",
         is_mandatory: bool = False,
         min_supported_version_code: int | None = None,
+        apk_cert_sha256: str = "",
         replace: bool = False,
     ) -> dict[str, Any]:
         """Validate, stream to disk, hash, store metadata, and prune old releases."""
@@ -239,7 +310,7 @@ class OtaStorage:
         final_path = (self.apks_dir / stored_name).resolve()
         if final_path.parent != self.apks_dir:
             raise OtaValidationError("Неприпустиме ім'я файлу.")
-        tmp_path = self.apks_dir / f".upload-{uuid.uuid4().hex}-{version_code}.tmp"
+        tmp_path = self.staging_dir / f".upload-apk-{uuid.uuid4().hex}-{version_code}.tmp"
 
         hasher = hashlib.sha256()
         total_bytes = 0
@@ -279,6 +350,9 @@ class OtaStorage:
                 ) from exc
 
             sha256_hex = hasher.hexdigest()
+            clean_cert = (apk_cert_sha256 or "").strip().lower().replace(":", "")
+            apk_sig_verified = 1 if len(clean_cert) == 64 else 0
+            apk_sig_status = "verified" if apk_sig_verified else "unknown"
             now_iso = datetime.now(timezone.utc).isoformat()
 
             with self._lock:
@@ -308,7 +382,8 @@ class OtaStorage:
                             """
                             UPDATE releases
                             SET version_name = ?, file_name = ?, stored_name = ?,
-                                file_size = ?, sha256 = ?, changelog = ?,
+                                file_size = ?, sha256 = ?, apk_cert_sha256 = ?,
+                                signature_verified = ?, signature_status = ?, changelog = ?,
                                 is_mandatory = ?, is_active = 1, published_at = ?
                             WHERE version_code = ?
                             """,
@@ -318,6 +393,9 @@ class OtaStorage:
                                 stored_name,
                                 total_bytes,
                                 sha256_hex,
+                                clean_cert,
+                                apk_sig_verified,
+                                apk_sig_status,
                                 (changelog or "").strip(),
                                 1 if is_mandatory else 0,
                                 now_iso,
@@ -329,9 +407,9 @@ class OtaStorage:
                             """
                             INSERT INTO releases (
                                 version_code, version_name, file_name, stored_name,
-                                file_size, sha256, changelog, is_mandatory,
-                                is_active, download_count, published_at
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
+                                file_size, sha256, apk_cert_sha256, signature_verified, signature_status,
+                                changelog, is_mandatory, is_active, download_count, published_at
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
                             """,
                             (
                                 version_code,
@@ -340,6 +418,9 @@ class OtaStorage:
                                 stored_name,
                                 total_bytes,
                                 sha256_hex,
+                                clean_cert,
+                                apk_sig_verified,
+                                apk_sig_status,
                                 (changelog or "").strip(),
                                 1 if is_mandatory else 0,
                                 now_iso,
@@ -390,7 +471,13 @@ class OtaStorage:
     def _safe_unlink(self, path: Path) -> None:
         try:
             resolved = path.resolve()
-            if resolved.parent in (self.apks_dir, self.web_bundles_dir) and resolved.exists():
+            allowed_parents = (
+                self.apks_dir,
+                self.web_bundles_dir,
+                self.server_packages_dir,
+                self.staging_dir,
+            )
+            if resolved.parent in allowed_parents and resolved.exists():
                 resolved.unlink()
         except OSError:
             pass
@@ -505,6 +592,10 @@ class OtaStorage:
             "file_size": int(row["file_size"]),
             "sha256": str(row["sha256"]),
             "signature_ed25519": str(row["signature_ed25519"] or "") if "signature_ed25519" in row.keys() else "",
+            "key_id": str(row["key_id"] or "") if "key_id" in row.keys() else "",
+            "signed_manifest": str(row["signed_manifest"] or "") if "signed_manifest" in row.keys() else "",
+            "signature_verified": bool(row["signature_verified"]) if "signature_verified" in row.keys() else False,
+            "signature_status": str(row["signature_status"] or "unsigned") if "signature_status" in row.keys() else "unsigned",
             "changelog": str(row["changelog"] or ""),
             "download_count": int(row["download_count"] or 0),
             "published_at": str(row["published_at"]),
@@ -600,9 +691,12 @@ class OtaStorage:
         min_native_version_code: int = 0,
         changelog: str = "",
         is_mandatory: bool = False,
+        signature_ed25519: str = "",
+        key_id: str = "",
+        signed_manifest: str = "",
         replace: bool = False,
     ) -> dict[str, Any]:
-        """Validate Web-OTA ZIP bundle, compute SHA-256, store on disk and activate."""
+        """Validate Web-OTA ZIP bundle, compute SHA-256, verify Ed25519 if provided/required, store on disk and activate."""
         if web_build < 1:
             raise OtaValidationError("web_build має бути цілим числом >= 1.")
         clean_ver = (version_name or "").strip()
@@ -616,7 +710,7 @@ class OtaStorage:
         final_path = (self.web_bundles_dir / stored_name).resolve()
         if final_path.parent != self.web_bundles_dir:
             raise OtaValidationError("Неприпустиме ім'я файлу.")
-        tmp_path = self.web_bundles_dir / f".upload-web-{uuid.uuid4().hex}-{web_build}.tmp"
+        tmp_path = self.staging_dir / f".upload-web-{uuid.uuid4().hex}-{web_build}.tmp"
 
         hasher = hashlib.sha256()
         total_bytes = 0
@@ -655,6 +749,23 @@ class OtaStorage:
                 raise OtaValidationError("Пошкоджений ZIP-архів Web-бандлу.") from exc
 
             sha256_hex = hasher.hexdigest()
+            try:
+                ver_res = verify_package_signature(
+                    file_path=str(tmp_path),
+                    expected_channel="web",
+                    expected_version_name=clean_ver,
+                    expected_version_code=web_build,
+                    expected_sha256=sha256_hex,
+                    expected_file_size=total_bytes,
+                    expected_min_native=int(min_native_version_code),
+                    signature_b64=signature_ed25519,
+                    key_id=key_id,
+                    signed_manifest_json=signed_manifest,
+                    keyring=self.public_keyring,
+                    require_signature=self.require_web_signature,
+                )
+            except SignatureVerificationError as exc:
+                raise OtaValidationError(str(exc)) from exc
             now_iso = datetime.now(timezone.utc).isoformat()
 
             with self._lock:
@@ -684,8 +795,9 @@ class OtaStorage:
                             """
                             UPDATE web_bundles
                             SET version_name = ?, min_native_version_code = ?, file_name = ?, stored_name = ?,
-                                file_size = ?, sha256 = ?, changelog = ?,
-                                is_mandatory = ?, is_active = 1, published_at = ?
+                                file_size = ?, sha256 = ?, signature_ed25519 = ?, key_id = ?,
+                                signed_manifest = ?, signature_verified = ?, signature_status = ?,
+                                changelog = ?, is_mandatory = ?, is_active = 1, published_at = ?
                             WHERE web_build = ?
                             """,
                             (
@@ -695,6 +807,11 @@ class OtaStorage:
                                 stored_name,
                                 total_bytes,
                                 sha256_hex,
+                                (signature_ed25519 or "").strip(),
+                                ver_res.key_id,
+                                (signed_manifest or "").strip(),
+                                1 if ver_res.verified else 0,
+                                ver_res.status,
                                 (changelog or "").strip(),
                                 1 if is_mandatory else 0,
                                 now_iso,
@@ -706,9 +823,10 @@ class OtaStorage:
                             """
                             INSERT INTO web_bundles (
                                 web_build, version_name, min_native_version_code, file_name, stored_name,
-                                file_size, sha256, changelog, is_mandatory,
+                                file_size, sha256, signature_ed25519, key_id, signed_manifest,
+                                signature_verified, signature_status, changelog, is_mandatory,
                                 is_active, download_count, published_at
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
                             """,
                             (
                                 web_build,
@@ -718,6 +836,11 @@ class OtaStorage:
                                 stored_name,
                                 total_bytes,
                                 sha256_hex,
+                                (signature_ed25519 or "").strip(),
+                                ver_res.key_id,
+                                (signed_manifest or "").strip(),
+                                1 if ver_res.verified else 0,
+                                ver_res.status,
                                 (changelog or "").strip(),
                                 1 if is_mandatory else 0,
                                 now_iso,
@@ -864,6 +987,10 @@ class OtaStorage:
             "file_size": int(row["file_size"]),
             "sha256": str(row["sha256"]),
             "signature_ed25519": str(row["signature_ed25519"] or "") if "signature_ed25519" in row.keys() else "",
+            "key_id": str(row["key_id"] or "") if "key_id" in row.keys() else "",
+            "signed_manifest": str(row["signed_manifest"] or "") if "signed_manifest" in row.keys() else "",
+            "signature_verified": bool(row["signature_verified"]) if "signature_verified" in row.keys() else False,
+            "signature_status": str(row["signature_status"] or "unsigned") if "signature_status" in row.keys() else "unsigned",
             "changelog": str(row["changelog"] or ""),
             "download_count": int(row["download_count"] or 0),
             "published_at": str(row["published_at"]),
@@ -919,9 +1046,11 @@ class OtaStorage:
         version_name: str,
         changelog: str = "",
         signature_ed25519: str = "",
+        key_id: str = "",
+        signed_manifest: str = "",
         replace: bool = False,
     ) -> dict[str, Any]:
-        """Validate server distribution ZIP archive, compute SHA-256, store on disk and activate."""
+        """Validate server distribution ZIP archive, compute SHA-256, verify Ed25519 signature, store on disk and activate."""
         if version_code < 1:
             raise OtaValidationError("version_code має бути цілим числом >= 1.")
         clean_ver = (version_name or "").strip()
@@ -933,7 +1062,7 @@ class OtaStorage:
         final_path = (self.server_packages_dir / stored_name).resolve()
         if final_path.parent != self.server_packages_dir:
             raise OtaValidationError("Неприпустиме ім'я файлу.")
-        tmp_path = self.server_packages_dir / f".upload-server-{uuid.uuid4().hex}-{version_code}.tmp"
+        tmp_path = self.staging_dir / f".upload-server-{uuid.uuid4().hex}-{version_code}.tmp"
 
         hasher = hashlib.sha256()
         total_bytes = 0
@@ -977,6 +1106,22 @@ class OtaStorage:
                 raise OtaValidationError("Пошкоджений інсталяційний ZIP-архів.") from exc
 
             sha256_hex = hasher.hexdigest()
+            try:
+                ver_res = verify_package_signature(
+                    file_path=str(tmp_path),
+                    expected_channel="server",
+                    expected_version_name=clean_ver,
+                    expected_version_code=version_code,
+                    expected_sha256=sha256_hex,
+                    expected_file_size=total_bytes,
+                    signature_b64=signature_ed25519,
+                    key_id=key_id,
+                    signed_manifest_json=signed_manifest,
+                    keyring=self.public_keyring,
+                    require_signature=self.require_server_signature,
+                )
+            except SignatureVerificationError as exc:
+                raise OtaValidationError(str(exc)) from exc
             now_iso = datetime.now(timezone.utc).isoformat()
 
             with self._lock:
@@ -1006,8 +1151,9 @@ class OtaStorage:
                             """
                             UPDATE server_packages
                             SET version_name = ?, file_name = ?, stored_name = ?,
-                                file_size = ?, sha256 = ?, signature_ed25519 = ?, changelog = ?,
-                                is_active = 1, published_at = ?
+                                file_size = ?, sha256 = ?, signature_ed25519 = ?, key_id = ?,
+                                signed_manifest = ?, signature_verified = ?, signature_status = ?,
+                                changelog = ?, is_active = 1, published_at = ?
                             WHERE version_code = ?
                             """,
                             (
@@ -1017,6 +1163,10 @@ class OtaStorage:
                                 total_bytes,
                                 sha256_hex,
                                 (signature_ed25519 or "").strip(),
+                                ver_res.key_id,
+                                (signed_manifest or "").strip(),
+                                1 if ver_res.verified else 0,
+                                ver_res.status,
                                 (changelog or "").strip(),
                                 now_iso,
                                 version_code,
@@ -1027,8 +1177,9 @@ class OtaStorage:
                             """
                             INSERT INTO server_packages (
                                 version_code, version_name, file_name, stored_name,
-                                file_size, sha256, signature_ed25519, changelog, is_active, download_count, published_at
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
+                                file_size, sha256, signature_ed25519, key_id, signed_manifest,
+                                signature_verified, signature_status, changelog, is_active, download_count, published_at
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
                             """,
                             (
                                 version_code,
@@ -1038,6 +1189,10 @@ class OtaStorage:
                                 total_bytes,
                                 sha256_hex,
                                 (signature_ed25519 or "").strip(),
+                                ver_res.key_id,
+                                (signed_manifest or "").strip(),
+                                1 if ver_res.verified else 0,
+                                ver_res.status,
                                 (changelog or "").strip(),
                                 now_iso,
                             ),

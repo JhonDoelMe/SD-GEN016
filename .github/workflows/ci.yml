@@ -79,6 +79,13 @@ jobs:
             node --check "$f"
           done
 
+      - name: Check version consistency across all manifests
+        run: python scripts/check_version_consistency.py
+
+      - name: Check documentation release entry exists
+        run: |
+          python -c "import json, pathlib, sys; v=json.loads(pathlib.Path('version.json').read_text())['versionName']; cl=pathlib.Path('CHANGELOG.md').read_text(encoding='utf-8'); assert v in cl, f'CHANGELOG.md missing version {v}'; print(f'Docs version check OK: {v}')"
+
       - name: Check for accidental committed secrets or .env
         run: |
           BAD="$(git ls-files | grep -E '(^\.env($|\.)|\.ota\.env$|\.jks$|\.keystore$|\.pem$|\.key$)' | grep -v '\.example$' || true)"
@@ -88,3 +95,11 @@ jobs:
             exit 1
           fi
           echo "Tracked files hygiene OK"
+
+  release-readiness:
+    name: Release Readiness Gate
+    needs: [backend-tests, frontend-and-hygiene]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm core CI gates passed
+        run: echo "READY (Backend tests, OTA crypto/monitor tests, frontend syntax, version consistency, docs check, secret hygiene passed)"

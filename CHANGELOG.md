@@ -5,6 +5,21 @@
 
 ---
 
+## [Unreleased] — OTA Release Monitor & посилення релізної безпеки
+
+### Додано
+- **OTA Release Monitor (`/ota/` та `GET /ota/api/status`)**: незалежна перевірка `source_version`, `github_release_version`, `ota_android_version`, `ota_web_version`, `ota_server_package_version`, статусів `OK`/`WARNING`/`ERROR`/`UNKNOWN`, останнього CI, Commit SHA, розмірів, SHA-256 та статусу криптопідпису (з кешуванням GitHub API і коректною деградацією до `UNKNOWN` при HTTP 403/rate limit).
+- **Криптографічний модуль `ota-server/signing.py`**: обов'язкова перевірка Ed25519-підпису для Server ZIP, підтримка канонічного маніфесту (`channel`, `version_name`, `version_code`, `sha256`, `file_size`, `key_id`) та ротації ключів через `OTA_ED25519_PUBLIC_KEYS`.
+- **Журнал аудиту OTA (`audit_logs`, `GET /ota/api/audit`)**: фіксація завантажень, відхилень підпису, відкатів і видалень.
+- **Обов'язкова перевірка Android APK (`scripts/verify_apk.ps1`)**: перевірка наявності APK, `apksigner` (заборона публікації без `apksigner`), SHA-256 відбитка сертифіката та метаданих `aapt2`.
+- **Підписаний маніфест Web-OTA**: генерація в `scripts/release_web_ota.ps1` та перевірка на Android (прив'язка полів, захист від downgrade і Ed25519 через JCA на Android 13+/API 33+ із сумісністю для старіших клієнтів).
+- **Контроль узгодженості версій (`scripts/check_version_consistency.py`)** та гейт `Release Readiness Gate` у `.github/workflows/ci.yml`.
+- **Документація**: `docs/OTA_AND_RELEASE_SECURITY.md`.
+
+### Виправлено
+- `_safe_unlink()` у `ota-server/storage.py`: додано `server_packages_dir` та `.staging` (раніше видалення/ротація старих серверних ZIP не видаляла файли з диска).
+- Атомарне завантаження всіх типів пакетів через ізольовану директорію `.staging/` без впливу на активний реліз при помилках.
+
 ## [v6.10.0] — 2026-12-31
 ### ✉️ Сповіщення про реєстрацію, відв'язування акаунтів, оновлена документація та тиха обробка мережевих збоїв (`versionCode: 73`)
 - **Email-сповіщення головним адміністраторам при новій реєстрації (`email_service.py`, `settings_service.py`, `system.py`, `google_auth_service.py`, `telegram/auth.py`, `users.py`, `admin.html`, `admin-settings.js`):**

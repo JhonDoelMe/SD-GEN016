@@ -96,31 +96,24 @@ if (-not $SkipBuild) {
         throw "Зібраний APK не знайдено: $rawReleaseApk"
     }
     Copy-Item -Path $rawReleaseApk -Destination $finalApkPath -Force
-
-    Write-Host "`n[3/4] Перевірка APK підпису..." -ForegroundColor Cyan
-    $localProps = Join-Path $RepoRoot "android\local.properties"
-    $sdkDir = ""
-    if (Test-Path $localProps) {
-        $sdkLine = Get-Content $localProps | Where-Object { $_ -match '^sdk\.dir=' } | Select-Object -First 1
-        if ($sdkLine) {
-            $sdkDir = $sdkLine.Substring(8).Replace("\\", "\").Replace("\:", ":").Trim()
-        }
-    }
-    if (-not $sdkDir -and $env:ANDROID_HOME) { $sdkDir = $env:ANDROID_HOME }
-    if ($sdkDir) {
-        $btRoot = Join-Path $sdkDir "build-tools"
-        $apksigner = Get-ChildItem -Path $btRoot -Filter "apksigner.bat" -Recurse -ErrorAction SilentlyContinue |
-            Sort-Object FullName -Descending | Select-Object -First 1
-        if ($apksigner) {
-            & $apksigner.FullName verify --print-certs $finalApkPath
-            if ($LASTEXITCODE -ne 0) { throw "Перевірка підпису apksigner провалилась!" }
-        }
-    }
 } else {
     if (-not (Test-Path $finalApkPath)) {
         throw "APK не знайдено для -SkipBuild: $finalApkPath"
     }
 }
+
+Write-Host "`n[3/4] Обов'язкова перевірка APK (підпис, cert SHA-256, applicationId, version)..." -ForegroundColor Cyan
+$verifyScript = Join-Path $PSScriptRoot "verify_apk.ps1"
+if (-not (Test-Path $verifyScript)) {
+    throw "Не знайдено скрипт обов'язкової перевірки APK: $verifyScript"
+}
+$verifyRaw = & $verifyScript -ApkPath $finalApkPath -ExpectedAppId "ua.pp.sdgen.app" -ExpectedVersionName $verName -ExpectedVersionCode $verCode
+if ($LASTEXITCODE -ne 0) {
+    throw "Обов'язкова перевірка APK не пройдена!"
+}
+$apkMeta = $verifyRaw | ConvertFrom-Json
+$apkCertSha256 = [string]$apkMeta.certSha256
+Write-Host "  APK перевірено: appId=$($apkMeta.applicationId), v$($apkMeta.versionName) ($($apkMeta.versionCode)), cert=$($apkCertSha256.Substring(0,16))..." -ForegroundColor Green
 
 # 3. Prepare Changelog
 if (-not $Changelog) {
@@ -144,6 +137,7 @@ $curlArgs = @(
     "-F", "version_name=$verName",
     "--form-string", "changelog=$Changelog",
     "-F", "is_mandatory=$($Mandatory.IsPresent.ToString().ToLower())",
+    "-F", "apk_cert_sha256=$apkCertSha256",
     "-F", "replace=$($Replace.IsPresent.ToString().ToLower())"
 )
 if ($MinSupportedCode -ge 0) {

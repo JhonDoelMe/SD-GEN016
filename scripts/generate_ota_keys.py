@@ -2,13 +2,15 @@
 
 The private key is stored OUTSIDE all git repositories (default:
 ~/.sdgen-keys/ota-ed25519.key) and must NEVER be committed or uploaded to a VPS.
-Only the base64 public key is printed for OTA_ED25519_PUBLIC_KEY.
+Only the base64 public key and key_id are printed for OTA_ED25519_PUBLIC_KEYS.
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -44,6 +46,7 @@ def main() -> int:
         default=Path.home() / ".sdgen-keys",
         help="Directory outside git repositories (default: ~/.sdgen-keys)",
     )
+    parser.add_argument("--key-id", default="", help="Optional explicit key_id (auto-derived from SHA-256 if omitted)")
     parser.add_argument("--force", action="store_true", help="Overwrite existing key files")
     args = parser.parse_args()
 
@@ -57,12 +60,12 @@ def main() -> int:
 
     out_dir.mkdir(parents=True, exist_ok=True)
     priv = Ed25519PrivateKey.generate()
+    pub_raw = priv.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
     priv_b64 = base64.b64encode(
         priv.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())
     ).decode("ascii")
-    pub_b64 = base64.b64encode(
-        priv.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
-    ).decode("ascii")
+    pub_b64 = base64.b64encode(pub_raw).decode("ascii")
+    key_id = args.key_id.strip() or ("ed25519-" + hashlib.sha256(pub_raw).hexdigest()[:12])
 
     priv_path.write_text(priv_b64 + "\n", encoding="utf-8")
     _restrict_windows_acl(priv_path)
@@ -70,7 +73,9 @@ def main() -> int:
 
     print(f"PRIVATE_KEY_PATH={priv_path}")
     print(f"PUBLIC_KEY_PATH={pub_path}")
+    print(f"KEY_ID={key_id}")
     print(f"OTA_ED25519_PUBLIC_KEY={pub_b64}")
+    print(f"OTA_ED25519_PUBLIC_KEYS={json.dumps({key_id: pub_b64}, separators=(',', ':'))}")
     return 0
 
 

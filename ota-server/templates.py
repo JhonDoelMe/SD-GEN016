@@ -31,11 +31,180 @@ def _format_size(num_bytes: int) -> str:
     return f"{num_bytes / (1024 * 1024):.2f} МБ"
 
 
+def _status_pill(status: str, label: str = "") -> str:
+    st = str(status or "UNKNOWN").upper()
+    cls_map = {
+        "OK": "st-ok",
+        "WARNING": "st-warn",
+        "ERROR": "st-err",
+        "UNKNOWN": "st-unk",
+    }
+    cls = cls_map.get(st, "st-unk")
+    text = html.escape(label or st)
+    return f'<span class="st-pill {cls}">{text}</span>'
+
+
+def _sig_label(sig_status: str) -> str:
+    s = str(sig_status or "unknown").lower()
+    if s == "verified":
+        return "Підпис перевірено"
+    if s == "unsigned":
+        return "Без підпису"
+    if s == "invalid":
+        return "Підпис недійсний"
+    return "Невідомо"
+
+
+def _render_monitor_section(
+    status_report: dict[str, Any] | None,
+    apk_history: list[dict[str, Any]] | None = None,
+    web_history: list[dict[str, Any]] | None = None,
+) -> str:
+    if not status_report:
+        return ""
+    overall = str(status_report.get("overall_status") or "UNKNOWN").upper()
+    checked_raw = str(status_report.get("checked_at") or "")
+    checked_display = html.escape(checked_raw[:19].replace("T", " ") + " UTC" if checked_raw else "—")
+    vers = status_report.get("versions") or {}
+    gh = status_report.get("github") or {}
+    gh_src = gh.get("source") or {}
+    gh_rel = gh.get("release") or {}
+    gh_ci = gh.get("ci") or {}
+    arts = status_report.get("artifacts") or {}
+    art_apk = arts.get("android") or {}
+    art_web = arts.get("web") or {}
+    art_srv = arts.get("server") or {}
+    mismatches = status_report.get("mismatches") or []
+
+    def _v(val: Any) -> str:
+        return html.escape(f"v{val}" if val else "—")
+
+    mismatch_html = ""
+    if mismatches:
+        items = "".join(f"<li>{html.escape(str(m))}</li>" for m in mismatches)
+        mismatch_html = f'<div class="mismatch-box"><strong>Виявлено розбіжності версій:</strong><ul>{items}</ul></div>'
+
+    commit_sha = html.escape(str(gh_src.get("commit_sha") or "—"))
+    gh_rel_url = html.escape(str(gh_rel.get("html_url") or ""))
+    gh_rel_tag = html.escape(str(gh_rel.get("tag_name") or "—"))
+    gh_rel_cell = (
+        f'<a class="mon-link" href="{gh_rel_url}" target="_blank" rel="noopener">{gh_rel_tag}</a>'
+        if gh_rel_url
+        else gh_rel_tag
+    )
+    ci_run = gh_ci.get("run_number")
+    ci_url = html.escape(str(gh_ci.get("html_url") or ""))
+    ci_label = f"Run #{ci_run} ({gh_ci.get('conclusion') or gh_ci.get('run_status') or '—'})" if ci_run else "—"
+    ci_cell = (
+        f'<a class="mon-link" href="{ci_url}" target="_blank" rel="noopener">{html.escape(ci_label)}</a>'
+        if ci_url
+        else html.escape(ci_label)
+    )
+    last_ok_run = gh_ci.get("last_success_run_number")
+    last_ok_url = html.escape(str(gh_ci.get("last_success_url") or ""))
+    last_ok_cell = (
+        f'<a class="mon-link" href="{last_ok_url}" target="_blank" rel="noopener">#{last_ok_run}</a>'
+        if (last_ok_run and last_ok_url)
+        else (f"#{last_ok_run}" if last_ok_run else "—")
+    )
+
+    extra_rows = ""
+    for item in (apk_history or [])[:4]:
+        extra_rows += (
+            f'<li><span>APK v{html.escape(str(item.get("version_name") or ""))} '
+            f'(build {int(item.get("version_code") or 0)})</span>'
+            f'<span class="hist-date">{html.escape(str(item.get("published_at") or "")[:10])}</span></li>'
+        )
+    for item in (web_history or [])[:4]:
+        extra_rows += (
+            f'<li><span>Web-OTA v{html.escape(str(item.get("version_name") or ""))} '
+            f'(build {int(item.get("web_build") or 0)})</span>'
+            f'<span class="hist-date">{html.escape(str(item.get("published_at") or "")[:10])}</span></li>'
+        )
+    extra_hist_block = (
+        f'<div class="mon-subhist"><div class="section-label">Останні публікації APK та Web-OTA</div>'
+        f'<ul class="history-list">{extra_rows}</ul></div>'
+        if extra_rows
+        else ""
+    )
+
+    gh_src_note = f'<div class="mon-note">{html.escape(str(gh_src.get("detail")))}</div>' if gh_src.get("detail") else ""
+    gh_rel_note = f'<div class="mon-note">{html.escape(str(gh_rel.get("detail")))}</div>' if gh_rel.get("detail") else ""
+    gh_ci_note = f'<div class="mon-note">{html.escape(str(gh_ci.get("detail")))}</div>' if gh_ci.get("detail") else ""
+
+    return f"""
+    <section class="monitor-card" aria-label="Моніторинг релізів">
+      <div class="mon-header">
+        <div>
+          <div class="section-label" style="margin:0;">Release Monitor</div>
+          <div class="mon-checked">Остання перевірка: {checked_display}</div>
+        </div>
+        {_status_pill(overall, overall)}
+      </div>
+      {mismatch_html}
+      <div class="mon-table-wrap">
+        <table class="mon-table">
+          <thead>
+            <tr>
+              <th>Джерело</th>
+              <th>Версія</th>
+              <th>Деталі / Підпис</th>
+              <th>Статус</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>source_version</code><br><small>GitHub main</small></td>
+              <td><strong>{_v(vers.get("source_version"))}</strong></td>
+              <td>Commit: <code>{commit_sha}</code>{gh_src_note}</td>
+              <td>{_status_pill(str(gh_src.get("status") or "UNKNOWN"))}</td>
+            </tr>
+            <tr>
+              <td><code>github_release_version</code><br><small>GitHub Release</small></td>
+              <td><strong>{_v(vers.get("github_release_version"))}</strong></td>
+              <td>Тег: {gh_rel_cell}{gh_rel_note}</td>
+              <td>{_status_pill(str(gh_rel.get("status") or "UNKNOWN"))}</td>
+            </tr>
+            <tr>
+              <td><code>ci</code><br><small>GitHub Actions</small></td>
+              <td><strong>{last_ok_cell}</strong><br><small>ост. успішний</small></td>
+              <td>{ci_cell}{gh_ci_note}</td>
+              <td>{_status_pill(str(gh_ci.get("status") or "UNKNOWN"))}</td>
+            </tr>
+            <tr>
+              <td><code>ota_android_version</code><br><small>Android APK</small></td>
+              <td><strong>{_v(vers.get("ota_android_version"))}</strong><br><small>code {int(art_apk.get("version_code") or 0)}</small></td>
+              <td>{_format_size(int(art_apk.get("file_size") or 0))} · {html.escape(_sig_label(str(art_apk.get("signature_status") or "")))}</td>
+              <td>{_status_pill(str(art_apk.get("status") or "UNKNOWN"))}</td>
+            </tr>
+            <tr>
+              <td><code>ota_web_version</code><br><small>Web-OTA</small></td>
+              <td><strong>{_v(vers.get("ota_web_version"))}</strong><br><small>build {int(art_web.get("version_code") or 0)}</small></td>
+              <td>{_format_size(int(art_web.get("file_size") or 0))} · {html.escape(_sig_label(str(art_web.get("signature_status") or "")))}</td>
+              <td>{_status_pill(str(art_web.get("status") or "UNKNOWN"))}</td>
+            </tr>
+            <tr>
+              <td><code>ota_server_package_version</code><br><small>Server ZIP</small></td>
+              <td><strong>{_v(vers.get("ota_server_package_version"))}</strong><br><small>code {int(art_srv.get("version_code") or 0)}</small></td>
+              <td>{_format_size(int(art_srv.get("file_size") or 0))} · {html.escape(_sig_label(str(art_srv.get("signature_status") or "")))}</td>
+              <td>{_status_pill(str(art_srv.get("status") or "UNKNOWN"))}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {extra_hist_block}
+    </section>
+    """
+
+
 def render_landing_page(
     manifest: dict[str, Any],
     web_manifest: dict[str, Any] | None = None,
     server_manifest: dict[str, Any] | None = None,
     server_history: list[dict[str, Any]] | None = None,
+    status_report: dict[str, Any] | None = None,
+    apk_history: list[dict[str, Any]] | None = None,
+    web_history: list[dict[str, Any]] | None = None,
 ) -> str:
     """Render the public, shareable APK & Server Install ZIP distribution landing page."""
     app_name = html.escape(str(manifest.get("app_name") or "SD-GEN016"))
@@ -180,6 +349,11 @@ def render_landing_page(
         """
     )
 
+    monitor_section = _render_monitor_section(
+        status_report,
+        apk_history=apk_history,
+        web_history=web_history,
+    )
     escaped_landing = html.escape(landing_url)
     return f"""<!DOCTYPE html>
 <html lang="uk">
@@ -364,6 +538,59 @@ def render_landing_page(
       color: var(--muted);
     }}
     .footer a {{ color: #93c5fd; text-decoration: none; }}
+    .monitor-card {{
+      margin: 0 0 22px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }}
+    .mon-header {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }}
+    .mon-checked {{ font-size: 11px; color: var(--muted); margin-top: 2px; }}
+    .st-pill {{
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }}
+    .st-ok {{ background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }}
+    .st-warn {{ background: rgba(245, 158, 11, 0.2); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.35); }}
+    .st-err {{ background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }}
+    .st-unk {{ background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }}
+    .mismatch-box {{
+      margin: 8px 0 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      font-size: 12px;
+    }}
+    .mismatch-box ul {{ margin: 4px 0 0; padding-left: 18px; }}
+    .mon-table-wrap {{ overflow-x: auto; }}
+    .mon-table {{ width: 100%; border-collapse: collapse; font-size: 12px; }}
+    .mon-table th, .mon-table td {{
+      padding: 7px 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      text-align: left;
+      vertical-align: top;
+    }}
+    .mon-table tr:last-child td {{ border-bottom: 0; }}
+    .mon-table th {{ color: var(--muted); font-weight: 600; font-size: 11px; }}
+    .mon-table small {{ color: var(--muted); font-size: 11px; }}
+    .mon-link {{ color: #93c5fd; text-decoration: none; font-weight: 600; }}
+    .mon-link:hover {{ text-decoration: underline; }}
+    .mon-note {{ color: #fde68a; font-size: 11px; margin-top: 2px; }}
+    .mon-subhist {{ margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(148, 163, 184, 0.14); }}
     @media (max-width: 480px) {{
       .meta-grid {{ grid-template-columns: 1fr; }}
       .qr-wrap {{ flex-direction: column; text-align: center; }}
@@ -374,7 +601,8 @@ def render_landing_page(
   <main class="card">
     <span class="badge">OTA Service • Android</span>
     <h1>{app_name}</h1>
-    <p class="subtitle">Офіційна сторінка встановлення та оновлення мобільного додатка. Посилання завжди веде на найсвіжіший підписаний реліз.</p>
+    <p class="subtitle">Офіційна сторінка моніторингу релізів, встановлення та оновлення додатка. Посилання завжди веде на найсвіжіший перевірений реліз.</p>
+    {monitor_section}
     {action_block}
     <div class="qr-wrap">
       <div class="qr-box">{qr_svg}</div>

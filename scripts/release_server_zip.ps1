@@ -54,21 +54,28 @@ if (-not (Test-Path $zipPath)) {
 }
 
 $sigEd25519 = ""
+$sigKeyId = ""
+$signedManifest = ""
 $defaultKeyPath = Join-Path $env:USERPROFILE ".sdgen-keys\ota-ed25519.key"
 $signScript = Join-Path $RepoRoot "scripts\sign_ota.py"
-if ((Test-Path $defaultKeyPath) -and (Test-Path $signScript)) {
-    Write-Host "  Підпис Ed25519 локальним ключем..." -ForegroundColor Cyan
-    $sigOut = & python $signScript $zipPath --key $defaultKeyPath
-    if ($LASTEXITCODE -ne 0) { throw "Не вдалося підписати серверний ZIP через Ed25519." }
-    foreach ($line in $sigOut) {
-        if ($line -match '^signature_ed25519=(.+)$') {
-            $sigEd25519 = $Matches[1].Trim()
-        }
-    }
-    if ($sigEd25519) {
-        Write-Host "  Ed25519-підпис створено." -ForegroundColor Green
-    }
+if (-not (Test-Path $defaultKeyPath)) {
+    throw "Приватний ключ Ed25519 не знайдено: $defaultKeyPath. Публікація непідписаного серверного пакета заборонена!"
 }
+if (-not (Test-Path $signScript)) {
+    throw "Не знайдено скрипт підпису: $signScript"
+}
+Write-Host "  Підпис канонічного маніфесту Ed25519 локальним ключем..." -ForegroundColor Cyan
+$sigOut = & python $signScript $zipPath --key $defaultKeyPath --channel server --version-name $verName --version-code $verCode
+if ($LASTEXITCODE -ne 0) { throw "Не вдалося підписати серверний ZIP через Ed25519." }
+foreach ($line in $sigOut) {
+    if ($line -match '^signature_ed25519=(.+)$') { $sigEd25519 = $Matches[1].Trim() }
+    if ($line -match '^key_id=(.+)$') { $sigKeyId = $Matches[1].Trim() }
+    if ($line -match '^signed_manifest=(.+)$') { $signedManifest = $Matches[1].Trim() }
+}
+if (-not $sigEd25519 -or -not $signedManifest) {
+    throw "sign_ota.py не повернув підпис або signed_manifest."
+}
+Write-Host "  Ed25519-підпис маніфесту створено (key_id=$sigKeyId)." -ForegroundColor Green
 
 Write-Host "`n[2/2] Публікація серверного інсталяційного ZIP на $OtaBaseUrl..." -ForegroundColor Cyan
 $uploadUrl = "$OtaBaseUrl/api/server/releases"
@@ -79,9 +86,11 @@ $curlArgs = @(
     "-F", "file=@$zipPath",
     "-F", "version_code=$verCode",
     "-F", "version_name=$verName",
-    "-F", "replace=$($Replace.IsPresent.ToString().ToLower())"
+    "-F", "replace=$($Replace.IsPresent.ToString().ToLower())",
+    "--form-string", "signature_ed25519=$sigEd25519",
+    "--form-string", "key_id=$sigKeyId",
+    "--form-string", "signed_manifest=$signedManifest"
 )
-if ($sigEd25519) { $curlArgs += @("--form-string", "signature_ed25519=$sigEd25519") }
 if ($Changelog) { $curlArgs += @("--form-string", "changelog=$Changelog") }
 $curlArgs += $uploadUrl
 

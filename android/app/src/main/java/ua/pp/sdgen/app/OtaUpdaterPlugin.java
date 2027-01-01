@@ -24,7 +24,15 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
 import java.security.MessageDigest;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.security.spec.X509EncodedKeySpec;
+import android.util.Base64;
+import android.util.Log;
+import org.json.JSONObject;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,6 +50,14 @@ public class OtaUpdaterPlugin extends Plugin {
     private static final int READ_TIMEOUT_MS = 60000;
     private static final long MAX_WEB_ZIP_BYTES = 50L * 1024L * 1024L;
     private static final Pattern SHA256_PATTERN = Pattern.compile("^[0-9a-f]{64}$");
+    private static final String TAG = "SdgenOtaPlugin";
+    // Pinned raw Ed25519 public key (SubjectPublicKeyInfo DER prefix for RFC 8410 Ed25519)
+    private static final String PINNED_WEB_ED25519_PUB_B64 = "aykOerRMFMxo4aSudqjBjIKFr1cTD0Z0bXNHlr3/k1s=";
+    private static final byte[] ED25519_SPKI_PREFIX = new byte[] {
+        0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00
+    };
+    // Phased rollout: keep false for compatibility with legacy unsigned manifests until all Web-OTA uploads are signed
+    private static final boolean REQUIRE_WEB_ED25519_SIGNATURE = false;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
@@ -192,6 +208,8 @@ public class OtaUpdaterPlugin extends Plugin {
         String downloadUrl = call.getString("url");
         String expectedSha256 = call.getString("sha256", "");
         String versionName = call.getString("versionName", "");
+        String signatureEd25519 = call.getString("signatureEd25519", "");
+        String signedManifest = call.getString("signedManifest", "");
         long targetWebBuild = call.getInt("webBuild", 0);
 
         final URL parsedDownloadUrl = validateHttpsUrl(downloadUrl);
@@ -220,6 +238,18 @@ public class OtaUpdaterPlugin extends Plugin {
                 if (targetWebBuild <= nativeCode) {
                     throw new IllegalStateException("Вбудована версія додатка вже новіша або дорівнює обраному Web-бандлу.");
                 }
+                WebOtaManager.WebOtaState currentState = WebOtaManager.getState(getContext());
+                if (targetWebBuild <= currentState.effectiveWebBuild) {
+                    throw new SecurityException("Блокування downgrade: цільовий webBuild не новіший за поточний.");
+                }
+
+                verifySignedWebManifestIfPresent(
+                    signedManifest,
+                    signatureEd25519,
+                    versionName,
+                    targetWebBuild,
+                    normalizedExpectedSha
+                );
 
                 File otaCache = new File(getContext().getCacheDir(), "web_ota_dl");
                 if (!otaCache.exists() && !otaCache.mkdirs()) {
@@ -332,6 +362,62 @@ public class OtaUpdaterPlugin extends Plugin {
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Не вдалося відкрити браузер: " + e.getMessage(), e);
+        }
+    }
+
+    private void verifySignedWebManifestIfPresent(
+        String signedManifest,
+        String signatureB64,
+        String expectedVersionName,
+        long expectedWebBuild,
+        String expectedSha256
+    ) throws Exception {
+        String sigTrim = signatureB64 != null ? signatureB64.trim() : "";
+        String manTrim = signedManifest != null ? signedManifest.trim() : "";
+
+        if (sigTrim.isEmpty() || manTrim.isEmpty()) {
+            if (REQUIRE_WEB_ED25519_SIGNATURE) {
+                throw new SecurityException("Відсутній обов'язковий Ed25519-підпис маніфесту Web-OTA.");
+            }
+            return;
+        }
+
+        // Bind manifest metadata strictly before signature check (protects against tampering & downgrade)
+        JSONObject obj = new JSONObject(manTrim);
+        if (obj.optInt("schema_version", 0) != 1) {
+            throw new SecurityException("Непідтримувана schema_version маніфесту Web-OTA.");
+        }
+        if (!"web".equalsIgnoreCase(obj.optString("channel", ""))) {
+            throw new SecurityException("Невірний канал маніфесту Web-OTA.");
+        }
+        if (!expectedVersionName.equals(obj.optString("version_name", ""))) {
+            throw new SecurityException("version_name у маніфесті Web-OTA не збігається.");
+        }
+        if (obj.optLong("version_code", -1L) != expectedWebBuild) {
+            throw new SecurityException("version_code у маніфесті Web-OTA не збігається.");
+        }
+        if (!expectedSha256.equalsIgnoreCase(obj.optString("sha256", ""))) {
+            throw new SecurityException("SHA-256 у маніфесті Web-OTA не збігається.");
+        }
+
+        // Verify Ed25519 signature via platform JCA provider (Android 13 / API 33+)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            byte[] rawPub = Base64.decode(PINNED_WEB_ED25519_PUB_B64, Base64.DEFAULT);
+            byte[] spki = new byte[ED25519_SPKI_PREFIX.length + rawPub.length];
+            System.arraycopy(ED25519_SPKI_PREFIX, 0, spki, 0, ED25519_SPKI_PREFIX.length);
+            System.arraycopy(rawPub, 0, spki, ED25519_SPKI_PREFIX.length, rawPub.length);
+
+            KeyFactory kf = KeyFactory.getInstance("Ed25519");
+            PublicKey pubKey = kf.generatePublic(new X509EncodedKeySpec(spki));
+            Signature sig = Signature.getInstance("Ed25519");
+            sig.initVerify(pubKey);
+            sig.update(manTrim.getBytes(StandardCharsets.UTF_8));
+            byte[] sigBytes = Base64.decode(sigTrim, Base64.DEFAULT);
+            if (!sig.verify(sigBytes)) {
+                throw new SecurityException("Недійсний криптографічний підпис Ed25519 маніфесту Web-OTA!");
+            }
+        } else {
+            Log.i(TAG, "Android API " + Build.VERSION.SDK_INT + " < 33: JCA Ed25519 недоступний, перевірено SHA-256 та поля маніфесту.");
         }
     }
 

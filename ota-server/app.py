@@ -14,6 +14,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
+from monitor import ReleaseMonitor
+from signing import load_keyring_from_env
 from storage import (
     OtaConflictError,
     OtaNotFoundError,
@@ -64,6 +66,13 @@ def _parse_cors_origins(raw: str) -> list[str]:
     return seen
 
 
+def _env_bool(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
 def create_ota_app(
     data_dir: Optional[str] = None,
     admin_token: Optional[str] = None,
@@ -71,6 +80,10 @@ def create_ota_app(
     app_id: Optional[str] = None,
     app_name: Optional[str] = None,
     max_releases: Optional[int] = None,
+    public_keyring: Optional[dict[str, bytes]] = None,
+    require_server_signature: Optional[bool] = None,
+    require_web_signature: Optional[bool] = None,
+    monitor: Optional[ReleaseMonitor] = None,
 ) -> FastAPI:
     """Create configured FastAPI OTA application instance."""
     resolved_data_dir = data_dir or os.getenv("OTA_DATA_DIR", "/data")
@@ -79,6 +92,18 @@ def create_ota_app(
     resolved_app_id = app_id or os.getenv("OTA_APP_ID", "ua.pp.sdgen.app")
     resolved_app_name = app_name or os.getenv("OTA_APP_NAME", "SD-GEN016")
     resolved_max = max_releases if max_releases is not None else int(os.getenv("OTA_MAX_RELEASES", "15"))
+    resolved_keyring = public_keyring if public_keyring is not None else load_keyring_from_env()
+    resolved_req_srv_sig = (
+        require_server_signature
+        if require_server_signature is not None
+        else _env_bool("OTA_REQUIRE_SERVER_SIGNATURE", default=bool(resolved_keyring))
+    )
+    resolved_req_web_sig = (
+        require_web_signature
+        if require_web_signature is not None
+        else _env_bool("OTA_REQUIRE_WEB_SIGNATURE", default=False)
+    )
+    resolved_monitor = monitor if monitor is not None else ReleaseMonitor()
 
     storage = OtaStorage(
         data_dir=resolved_data_dir,
@@ -86,15 +111,19 @@ def create_ota_app(
         app_id=resolved_app_id,
         app_name=resolved_app_name,
         max_releases=resolved_max,
+        public_keyring=resolved_keyring,
+        require_server_signature=resolved_req_srv_sig,
+        require_web_signature=resolved_req_web_sig,
     )
 
     app = FastAPI(
         title="SD-GEN016 OTA Service",
-        version="1.0.0",
+        version="1.1.0",
         docs_url=None,
         redoc_url=None,
     )
     app.state.storage = storage
+    app.state.monitor = resolved_monitor
 
     app.add_middleware(
         CORSMiddleware,
@@ -153,6 +182,47 @@ def create_ota_app(
         with auth_fail_lock:
             auth_failures.pop(client_ip, None)
 
+    refresh_lock = threading.Lock()
+    refresh_timestamps: dict[str, float] = {}
+
+    def _client_ip(request: Request) -> str:
+        return (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (
+            request.client.host if request.client else "unknown"
+        )
+
+    def _build_status_report(force_refresh: bool = False) -> dict:
+        return resolved_monitor.build_status_report(
+            apk_manifest=storage.get_latest_manifest(),
+            web_manifest=storage.get_latest_web_manifest(),
+            server_manifest=storage.get_latest_server_manifest(),
+            force_refresh=force_refresh,
+        )
+
+    @app.get("/ota/api/status")
+    def ota_monitor_status(
+        request: Request,
+        refresh: bool = Query(default=False),
+    ) -> JSONResponse:
+        allow_refresh = False
+        if refresh:
+            ip = _client_ip(request)
+            now_m = time.monotonic()
+            with refresh_lock:
+                last = refresh_timestamps.get(ip, 0.0)
+                if (now_m - last) >= 30.0:
+                    refresh_timestamps[ip] = now_m
+                    allow_refresh = True
+                if len(refresh_timestamps) > 1024:
+                    stale = [k for k, v in refresh_timestamps.items() if (now_m - v) > 300.0]
+                    for k in stale:
+                        del refresh_timestamps[k]
+        report = _build_status_report(force_refresh=allow_refresh)
+        return JSONResponse(content=report, headers=NO_CACHE_HEADERS)
+
+    @app.get("/ota/api/audit", dependencies=[Depends(require_admin)])
+    def ota_audit_logs(limit: int = Query(default=100, ge=1, le=500)) -> JSONResponse:
+        return JSONResponse(content={"logs": storage.list_audit_logs(limit=limit)}, headers=NO_CACHE_HEADERS)
+
     @app.get("/ota/health")
     def ota_health() -> JSONResponse:
         manifest = storage.get_latest_manifest()
@@ -172,6 +242,9 @@ def create_ota_app(
                 "has_server_package": server_manifest["has_server_package"],
                 "latest_server_code": server_manifest["version_code"],
                 "latest_server_version": server_manifest["version_name"],
+                "require_server_signature": storage.require_server_signature,
+                "require_web_signature": storage.require_web_signature,
+                "configured_key_count": len(storage.public_keyring),
             },
             headers=NO_CACHE_HEADERS,
         )
@@ -186,12 +259,18 @@ def create_ota_app(
         web_manifest = storage.get_latest_web_manifest()
         server_manifest = storage.get_latest_server_manifest()
         server_history = storage.list_server_packages(limit=8).get("packages", [])
+        apk_history = storage.list_releases().get("releases", [])[:8]
+        web_history = storage.list_web_bundles().get("bundles", [])[:8]
+        status_report = _build_status_report(force_refresh=False)
         return HTMLResponse(
             content=render_landing_page(
                 manifest,
                 web_manifest=web_manifest,
                 server_manifest=server_manifest,
                 server_history=server_history,
+                status_report=status_report,
+                apk_history=apk_history,
+                web_history=web_history,
             ),
             headers=NO_CACHE_HEADERS,
         )
@@ -251,12 +330,14 @@ def create_ota_app(
 
     @app.post("/ota/api/releases", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
     def ota_upload_release(
+        request: Request,
         file: UploadFile = File(...),
         version_code: int = Form(...),
         version_name: str = Form(...),
         changelog: str = Form(default=""),
         is_mandatory: bool = Form(default=False),
         min_supported_version_code: Optional[int] = Form(default=None),
+        apk_cert_sha256: str = Form(default=""),
         replace: bool = Form(default=False),
     ) -> JSONResponse:
         filename = (file.filename or "").lower()
@@ -265,6 +346,7 @@ def create_ota_app(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Дозволено завантажувати лише файли .apk.",
             )
+        ip = _client_ip(request)
         try:
             release = storage.save_release(
                 file_stream=file.file,
@@ -273,9 +355,12 @@ def create_ota_app(
                 changelog=changelog,
                 is_mandatory=is_mandatory,
                 min_supported_version_code=min_supported_version_code,
+                apk_cert_sha256=apk_cert_sha256,
                 replace=replace,
             )
+            storage.log_audit(action="upload", channel="android", version=f"{version_name} ({version_code})", outcome="ok", client_ip=ip)
         except OtaValidationError as exc:
+            storage.log_audit(action="upload", channel="android", version=f"{version_name} ({version_code})", outcome="rejected", client_ip=ip, detail=str(exc))
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         except OtaConflictError as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
@@ -284,7 +369,7 @@ def create_ota_app(
         return JSONResponse(content=release, status_code=status.HTTP_201_CREATED, headers=NO_CACHE_HEADERS)
 
     @app.patch("/ota/api/policy", dependencies=[Depends(require_admin)])
-    def ota_update_policy(payload: PolicyUpdateRequest) -> JSONResponse:
+    def ota_update_policy(request: Request, payload: PolicyUpdateRequest) -> JSONResponse:
         try:
             manifest = storage.update_policy(
                 min_supported_version_code=payload.min_supported_version_code,
@@ -292,6 +377,7 @@ def create_ota_app(
                 is_mandatory=payload.is_mandatory,
                 changelog=payload.changelog,
             )
+            storage.log_audit(action="policy_update", channel="android", version=str(payload.active_version_code or manifest.get("version_code") or ""), client_ip=_client_ip(request))
         except OtaValidationError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         except OtaNotFoundError as exc:
@@ -299,9 +385,10 @@ def create_ota_app(
         return JSONResponse(content=manifest, headers=NO_CACHE_HEADERS)
 
     @app.delete("/ota/api/releases/{version_code}", dependencies=[Depends(require_admin)])
-    def ota_delete_release(version_code: int) -> JSONResponse:
+    def ota_delete_release(request: Request, version_code: int) -> JSONResponse:
         try:
             storage.delete_release(version_code=version_code)
+            storage.log_audit(action="delete", channel="android", version=str(version_code), client_ip=_client_ip(request))
         except OtaNotFoundError as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
         except OtaConflictError as exc:
@@ -369,12 +456,16 @@ def create_ota_app(
 
     @app.post("/ota/api/web/releases", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
     def ota_upload_web_release(
+        request: Request,
         file: UploadFile = File(...),
         web_build: int = Form(...),
         version_name: str = Form(...),
         min_native_version_code: int = Form(default=0),
         changelog: str = Form(default=""),
         is_mandatory: bool = Form(default=False),
+        signature_ed25519: str = Form(default=""),
+        key_id: str = Form(default=""),
+        signed_manifest: str = Form(default=""),
         replace: bool = Form(default=False),
     ) -> JSONResponse:
         filename = (file.filename or "").lower()
@@ -383,6 +474,7 @@ def create_ota_app(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Дозволено завантажувати лише файли .zip.",
             )
+        ip = _client_ip(request)
         try:
             bundle = storage.save_web_bundle(
                 file_stream=file.file,
@@ -391,9 +483,14 @@ def create_ota_app(
                 min_native_version_code=min_native_version_code,
                 changelog=changelog,
                 is_mandatory=is_mandatory,
+                signature_ed25519=signature_ed25519,
+                key_id=key_id,
+                signed_manifest=signed_manifest,
                 replace=replace,
             )
+            storage.log_audit(action="upload", channel="web", version=f"{version_name} ({web_build})", outcome="ok", client_ip=ip, detail=f"sig={bundle.get('signature_status')}")
         except OtaValidationError as exc:
+            storage.log_audit(action="upload", channel="web", version=f"{version_name} ({web_build})", outcome="rejected", client_ip=ip, detail=str(exc))
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         except OtaConflictError as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
@@ -402,7 +499,7 @@ def create_ota_app(
         return JSONResponse(content=bundle, status_code=status.HTTP_201_CREATED, headers=NO_CACHE_HEADERS)
 
     @app.patch("/ota/api/web/policy", dependencies=[Depends(require_admin)])
-    def ota_update_web_policy(payload: WebPolicyUpdateRequest) -> JSONResponse:
+    def ota_update_web_policy(request: Request, payload: WebPolicyUpdateRequest) -> JSONResponse:
         try:
             manifest = storage.update_web_policy(
                 active_web_build=payload.active_web_build,
@@ -410,6 +507,7 @@ def create_ota_app(
                 min_native_version_code=payload.min_native_version_code,
                 changelog=payload.changelog,
             )
+            storage.log_audit(action="policy_update", channel="web", version=str(payload.active_web_build or manifest.get("web_build") or ""), client_ip=_client_ip(request))
         except OtaValidationError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         except OtaNotFoundError as exc:
@@ -417,9 +515,10 @@ def create_ota_app(
         return JSONResponse(content=manifest, headers=NO_CACHE_HEADERS)
 
     @app.delete("/ota/api/web/releases/{web_build}", dependencies=[Depends(require_admin)])
-    def ota_delete_web_release(web_build: int) -> JSONResponse:
+    def ota_delete_web_release(request: Request, web_build: int) -> JSONResponse:
         try:
             storage.delete_web_bundle(web_build=web_build)
+            storage.log_audit(action="delete", channel="web", version=str(web_build), client_ip=_client_ip(request))
         except OtaNotFoundError as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
         except OtaConflictError as exc:
@@ -467,11 +566,14 @@ def create_ota_app(
 
     @app.post("/ota/api/server/releases", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
     def ota_upload_server_release(
+        request: Request,
         file: UploadFile = File(...),
         version_code: int = Form(...),
         version_name: str = Form(...),
         changelog: str = Form(default=""),
         signature_ed25519: str = Form(default=""),
+        key_id: str = Form(default=""),
+        signed_manifest: str = Form(default=""),
         replace: bool = Form(default=False),
     ) -> JSONResponse:
         filename = (file.filename or "").lower()
@@ -480,6 +582,7 @@ def create_ota_app(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Дозволено завантажувати лише файли .zip.",
             )
+        ip = _client_ip(request)
         try:
             pkg = storage.save_server_package(
                 file_stream=file.file,
@@ -487,9 +590,13 @@ def create_ota_app(
                 version_name=version_name,
                 changelog=changelog,
                 signature_ed25519=signature_ed25519,
+                key_id=key_id,
+                signed_manifest=signed_manifest,
                 replace=replace,
             )
+            storage.log_audit(action="upload", channel="server", version=f"{version_name} ({version_code})", outcome="ok", client_ip=ip, detail=f"sig={pkg.get('signature_status')}")
         except OtaValidationError as exc:
+            storage.log_audit(action="upload", channel="server", version=f"{version_name} ({version_code})", outcome="rejected", client_ip=ip, detail=str(exc))
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         except OtaConflictError as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
@@ -498,12 +605,13 @@ def create_ota_app(
         return JSONResponse(content=pkg, status_code=status.HTTP_201_CREATED, headers=NO_CACHE_HEADERS)
 
     @app.patch("/ota/api/server/policy", dependencies=[Depends(require_admin)])
-    def ota_update_server_policy(payload: ServerPolicyUpdateRequest) -> JSONResponse:
+    def ota_update_server_policy(request: Request, payload: ServerPolicyUpdateRequest) -> JSONResponse:
         try:
             manifest = storage.update_server_policy(
                 active_version_code=payload.active_version_code,
                 changelog=payload.changelog,
             )
+            storage.log_audit(action="policy_update", channel="server", version=str(payload.active_version_code or manifest.get("version_code") or ""), client_ip=_client_ip(request))
         except OtaValidationError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         except OtaNotFoundError as exc:
@@ -511,9 +619,10 @@ def create_ota_app(
         return JSONResponse(content=manifest, headers=NO_CACHE_HEADERS)
 
     @app.delete("/ota/api/server/releases/{version_code}", dependencies=[Depends(require_admin)])
-    def ota_delete_server_release(version_code: int) -> JSONResponse:
+    def ota_delete_server_release(request: Request, version_code: int) -> JSONResponse:
         try:
             storage.delete_server_package(version_code=version_code)
+            storage.log_audit(action="delete", channel="server", version=str(version_code), client_ip=_client_ip(request))
         except OtaNotFoundError as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
         except OtaConflictError as exc:

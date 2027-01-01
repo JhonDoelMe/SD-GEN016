@@ -311,6 +311,7 @@ python -m pytest backend/tests ota-server/tests -q
 - [`docs/BUSINESS_RULES.md`](docs/BUSINESS_RULES.md) — Бізнес-правила, лічильники, пороги `< 2 год` / `< 10 год`, Демо-режим (Zero-Trust), заміри «від повного до повного», ТО та інваріанти;
 - [`docs/CANISTER_FUEL_ARCHITECTURE.md`](docs/CANISTER_FUEL_ARCHITECTURE.md) — Архітектурна специфікація обліку пулів каністр і резерву;
 - [`docs/DATA_GOVERNANCE_AND_AUDIT.md`](docs/DATA_GOVERNANCE_AND_AUDIT.md) — Управління даними, інвентаризації, українізований незмінний аудит, персональна аналітика та офлайн-ідемпотентність;
+- [`docs/OTA_AND_RELEASE_SECURITY.md`](docs/OTA_AND_RELEASE_SECURITY.md) — Моніторинг релізів (`/ota/`), криптографічний захист Ed25519, ротація ключів, перевірка APK та CI/CD;
 - [`docs/DEPLOYMENT_VPS.md`](docs/DEPLOYMENT_VPS.md) — Інструкція з розгортання на VPS, Nginx, CLI-оновлювач `update.py`, Firebase FCM, Telegram Webhook, Google OAuth та OTA-сервіс;
 - [`docs/ENV_VARS.md`](docs/ENV_VARS.md) — Довідник статичних та динамічних змінних середовища (включно з `Fernet`-ключами Telegram/Google та прапорцями безпеки);
 - [`docs/OPERATIONAL_SAFETY_POLICY.md`](docs/OPERATIONAL_SAFETY_POLICY.md) — Політика безпеки праці та пожежної безпеки;
