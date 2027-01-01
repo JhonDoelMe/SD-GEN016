@@ -13,7 +13,11 @@ from backend.app.models.audit import AuditLog
 from backend.app.schemas.audit import AuditLogOut
 from backend.app.api.deps import require_permission, get_current_superadmin
 from backend.app.services.audit_service import sanitize_audit_details
-from backend.app.services.report_service import generate_audit_excel_report, parse_report_dt
+from backend.app.services.report_service import (
+    generate_audit_excel_report,
+    parse_report_dt,
+    validate_report_date_range,
+)
 
 router = APIRouter(prefix="/audit", tags=["Аудит"])
 
@@ -78,6 +82,7 @@ async def export_audit_excel(
     """
     start_dt = parse_report_dt(start_date, is_end=False)
     end_dt = parse_report_dt(end_date, is_end=True)
+    validate_report_date_range(start_dt, end_dt)
 
     excel_bytes = await generate_audit_excel_report(
         db=db,

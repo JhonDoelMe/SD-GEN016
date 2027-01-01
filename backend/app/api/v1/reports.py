@@ -15,7 +15,10 @@ from backend.app.api.deps import (
     verify_generator_facility_access,
 )
 from backend.app.services.report_service import (
-    generate_operational_report, generate_excel_report, parse_report_dt
+    generate_operational_report,
+    generate_excel_report,
+    parse_report_dt,
+    validate_report_date_range,
 )
 from backend.app.services.pdf_report_service import generate_signed_pdf_report
 from backend.app.services.pdf_signing_service import serialize_issued_report, verify_pdf_file
@@ -36,6 +39,7 @@ async def get_report_summary(
     await verify_generator_facility_access(db, current_user, generator_id)
     start_dt = parse_report_dt(start_date, is_end=False)
     end_dt = parse_report_dt(end_date, is_end=True)
+    validate_report_date_range(start_dt, end_dt)
 
     return await generate_operational_report(
         db=db,
@@ -74,6 +78,7 @@ async def export_excel_report(
     await verify_generator_facility_access(db, current_user, generator_id)
     start_dt = parse_report_dt(start_date, is_end=False)
     end_dt = parse_report_dt(end_date, is_end=True)
+    validate_report_date_range(start_dt, end_dt)
 
     excel_bytes = await generate_excel_report(
         db=db,
@@ -109,6 +114,7 @@ async def export_pdf_report(
     await verify_generator_facility_access(db, current_user, generator_id)
     start_dt = parse_report_dt(start_date, is_end=False)
     end_dt = parse_report_dt(end_date, is_end=True)
+    validate_report_date_range(start_dt, end_dt)
 
     issued_by = f"{current_user.full_name} ({current_user.login})" if current_user.full_name else current_user.login
     signed = await generate_signed_pdf_report(
@@ -131,6 +137,7 @@ async def export_pdf_report(
             "Content-Disposition": f'attachment; filename="{filename}"',
             "X-Report-UID": signed.report_uid,
             "X-Report-SHA256": signed.sha256_hash,
+            "X-Report-Signed": "pades" if signed.signed_pades else "sha256-only",
         }
     )
 

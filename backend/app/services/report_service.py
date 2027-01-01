@@ -1,5 +1,6 @@
 import datetime
-from typing import Optional, List
+from typing import Optional, List, Tuple
+from fastapi import HTTPException, status
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,14 +28,22 @@ from backend.app.services.audit_format_service import (  # noqa: F401
 )
 
 
+MAX_REPORT_SPAN_DAYS = 365 * 20
+
+
 def parse_report_dt(dt_str: Optional[str], is_end: bool = False) -> Optional[datetime.datetime]:
     if not dt_str:
         return None
     raw = dt_str.strip()
+    if not raw:
+        return None
     try:
         dt = datetime.datetime.fromisoformat(raw)
     except ValueError:
-        return None
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Некоректний формат дати '{raw}'. Очікується ISO-8601 (YYYY-MM-DD або YYYY-MM-DDTHH:MM:SS).",
+        )
     if dt.tzinfo is not None:
         return dt.astimezone(datetime.timezone.utc).replace(tzinfo=None)
     if len(raw) <= 10:
@@ -42,9 +51,78 @@ def parse_report_dt(dt_str: Optional[str], is_end: bool = False) -> Optional[dat
             dt = dt.replace(hour=23, minute=59, second=59, microsecond=999999)
         else:
             dt = dt.replace(hour=0, minute=0, second=0, microsecond=0)
-        local_dt = dt.replace(tzinfo=get_facility_tz())
-        return local_dt.astimezone(datetime.timezone.utc).replace(tzinfo=None)
-    return dt
+    local_dt = dt.replace(tzinfo=get_facility_tz())
+    return local_dt.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+
+
+def validate_report_date_range(
+    start_date: Optional[datetime.datetime],
+    end_date: Optional[datetime.datetime],
+) -> None:
+    if start_date and end_date:
+        if start_date > end_date:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Початкова дата звіту не може бути пізнішою за кінцеву дату.",
+            )
+        if (end_date - start_date).days > MAX_REPORT_SPAN_DAYS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Період звіту не може перевищувати {MAX_REPORT_SPAN_DAYS // 365} років.",
+            )
+
+
+async def resolve_report_scope(
+    db: AsyncSession,
+    generator_id: Optional[int] = None,
+    facility_id: Optional[int] = None,
+) -> Tuple[List[Generator], Optional[Generator], Optional[int], Optional[Facility]]:
+    """
+    Resolve report scope consistently across JSON summary, Excel, and PDF exports:
+    - Validates contradictory (facility_id, generator_id) pairs with HTTP 400.
+    - Preserves facility_id=None for all-facilities exports (never substitutes Facility 1).
+    """
+    gen_query = select(Generator).options(selectinload(Generator.facility)).order_by(Generator.id.asc())
+    if generator_id is not None:
+        gen_query = gen_query.where(Generator.id == generator_id)
+    elif facility_id is not None:
+        gen_query = gen_query.where(Generator.facility_id == facility_id)
+    matched_gens = list((await db.execute(gen_query)).scalars().all())
+
+    generator: Optional[Generator] = None
+    effective_facility_id: Optional[int] = facility_id
+    facility_obj: Optional[Facility] = None
+
+    if generator_id is not None:
+        generator = matched_gens[0] if matched_gens else None
+        if generator is not None:
+            if facility_id is not None and generator.facility_id != facility_id:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Вказаний генератор не належить до обраного об'єкта.",
+                )
+            if effective_facility_id is None and generator.facility_id is not None:
+                effective_facility_id = generator.facility_id
+            facility_obj = generator.facility
+    elif facility_id is not None:
+        # Single-facility scope: bind generator only if strictly one exists on that facility
+        if len(matched_gens) == 1:
+            generator = matched_gens[0]
+        facility_obj = (
+            await db.execute(select(Facility).where(Facility.id == facility_id))
+        ).scalars().first()
+    else:
+        # All-facilities scope: never bind facility_id or a single generator implicitly
+        generator = None
+        effective_facility_id = None
+        facility_obj = None
+
+    if facility_obj is None and effective_facility_id is not None:
+        facility_obj = (
+            await db.execute(select(Facility).where(Facility.id == effective_facility_id))
+        ).scalars().first()
+
+    return matched_gens, generator, effective_facility_id, facility_obj
 
 
 def fmt_dt(dt: Optional[datetime.datetime]) -> str:
@@ -177,38 +255,30 @@ async def generate_operational_report(
     start_date: Optional[datetime.datetime] = None,
     end_date: Optional[datetime.datetime] = None
 ) -> OperationalReportOut:
-    gen_query = select(Generator).options(selectinload(Generator.facility)).order_by(Generator.id.asc())
-    if generator_id:
-        gen_query = gen_query.where(Generator.id == generator_id)
-    elif facility_id:
-        gen_query = gen_query.where(Generator.facility_id == facility_id)
-    gen_res = await db.execute(gen_query)
-    matched_gens = list(gen_res.scalars().all())
-
-    # If generator_id was explicitly requested (or only 1 generator exists in the scope), bind `generator`
-    if generator_id:
-        generator = matched_gens[0] if matched_gens else None
-    elif len(matched_gens) == 1:
-        generator = matched_gens[0]
-    else:
-        generator = None
+    validate_report_date_range(start_date, end_date)
+    matched_gens, generator, facility_id, facility_obj = await resolve_report_scope(
+        db=db,
+        generator_id=generator_id,
+        facility_id=facility_id,
+    )
 
     if generator:
         gen_name = generator.name
-        if not facility_id and generator.facility_id:
-            facility_id = generator.facility_id
     elif len(matched_gens) > 1:
         gen_name = f"Усі генератори ({len(matched_gens)} од.)"
+    elif len(matched_gens) == 1:
+        gen_name = matched_gens[0].name
     else:
         gen_name = "Генератор"
 
-    facility_name = generator.facility.name if generator and generator.facility else None
-    if not facility_name and matched_gens and matched_gens[0].facility:
-        facility_name = matched_gens[0].facility.name
-    if not facility_name and facility_id:
-        fac = (await db.execute(select(Facility).where(Facility.id == facility_id))).scalars().first()
-        if fac:
-            facility_name = fac.name
+    if facility_id is None:
+        facility_name = "Усі об'єкти"
+    elif facility_obj is not None:
+        facility_name = facility_obj.name
+    elif generator and generator.facility:
+        facility_name = generator.facility.name
+    else:
+        facility_name = None
 
     now = utc_now()
     if not end_date:

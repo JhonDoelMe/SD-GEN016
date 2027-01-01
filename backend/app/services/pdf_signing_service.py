@@ -18,6 +18,7 @@ import hashlib
 import io
 import json
 import logging
+import re
 import secrets
 from dataclasses import dataclass
 from typing import Any, Dict, Optional, Tuple
@@ -27,6 +28,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.secrets import decrypt_secret, encrypt_secret
@@ -42,6 +44,10 @@ _SEAL_CERT_SETTING = "pdf_seal_cert_pem"
 
 # In-memory cache of (cert_pem_bytes, key_pem_bytes, fingerprint_sha256, subject_str)
 _CACHED_SEAL: Optional[Tuple[bytes, bytes, str, str]] = None
+
+
+class ReportUidCollisionError(RuntimeError):
+    """Raised when a generated report_uid collides with an existing row in issued_reports."""
 
 
 @dataclass
@@ -311,7 +317,11 @@ async def sign_and_register_pdf(
         created_at=now_utc(),
     )
     db.add(record)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise ReportUidCollisionError(f"report_uid collision for {report_uid}") from exc
 
     return SignedReportResult(
         pdf_bytes=final_pdf_bytes,
@@ -377,12 +387,32 @@ def _inspect_pades_sync(pdf_bytes: bytes, trusted_cert_pem: Optional[bytes]) -> 
     return result
 
 
+_PUBLIC_SUMMARY_KEYS = (
+    "total_hours",
+    "total_fuel_consumed_l",
+    "runs_count",
+    "maintenance_count",
+    "faults_count",
+)
+
+
+def _public_issued_by(raw_issued_by: Optional[str]) -> str:
+    """Strip trailing '(login)' from issued_by so account logins are not exposed publicly."""
+    val = str(raw_issued_by or "").strip()
+    if not val:
+        return "Система SD-GEN016"
+    cleaned = re.sub(r"\s*\([^()]*\)\s*$", "", val).strip()
+    return cleaned or "Користувач SD-GEN016"
+
+
 def serialize_issued_report(rec: IssuedReport) -> Dict[str, Any]:
-    """Serialize IssuedReport for public verification responses (no sensitive PII)."""
-    summary = {}
+    """Serialize IssuedReport for public verification responses (no sensitive PII or financial figures)."""
+    summary: Dict[str, Any] = {}
     if rec.summary_json:
         try:
-            summary = json.loads(rec.summary_json)
+            raw_summary = json.loads(rec.summary_json)
+            if isinstance(raw_summary, dict):
+                summary = {k: raw_summary[k] for k in _PUBLIC_SUMMARY_KEYS if k in raw_summary}
         except Exception:
             summary = {}
 
@@ -394,7 +424,7 @@ def serialize_issued_report(rec: IssuedReport) -> Dict[str, Any]:
         "facility_name": rec.facility_name or "Усі об'єкти",
         "generator_name": rec.generator_name or "Усі генератори",
         "period_label": rec.period_label,
-        "issued_by": rec.issued_by,
+        "issued_by": _public_issued_by(rec.issued_by),
         "sha256_hash": rec.sha256_hash,
         "file_size_bytes": rec.file_size_bytes,
         "signed_pades": bool(rec.signed_pades),
