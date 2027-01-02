@@ -1,6 +1,6 @@
 """Reconcile tables and columns created via create_all/ensure_schema_updates into Alembic.
 
-Revision ID: 022_reconcile_missing_tables_and_cols
+Revision ID: 022_reconcile_missing_schema
 Revises: 021_unique_maintenance_schedule
 Create Date: 2027-01-02 09:26:00.000000
 """
@@ -8,7 +8,7 @@ Create Date: 2027-01-02 09:26:00.000000
 from alembic import op
 import sqlalchemy as sa
 
-revision = "022_reconcile_missing_tables_and_cols"
+revision = "022_reconcile_missing_schema"
 down_revision = "021_unique_maintenance_schedule"
 branch_labels = None
 depends_on = None
