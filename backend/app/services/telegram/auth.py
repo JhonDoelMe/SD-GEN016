@@ -13,7 +13,7 @@ from typing import Any, Dict, Optional, Tuple
 
 logger = logging.getLogger("sd_gen016.telegram_auth")
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.security import get_password_hash
@@ -160,8 +160,40 @@ async def handle_auth_callback(
             )
         return {"ok": True}
 
+    clean_tg_username = (tg_username or "").strip().lstrip("@")[:100] or None
+    # Atomically claim pending session before any mutation to prevent concurrent overwrite/replay (TZ19 K-3)
+    claim_status = "cancelled" if not is_confirm else "processing"
+    claim_values: Dict[str, Any] = {"status": claim_status}
+    if is_confirm:
+        claim_values.update({
+            "telegram_id": int(tg_id),
+            "telegram_username": clean_tg_username,
+            "telegram_full_name": tg_full_name[:255],
+        })
+    claim = await db.execute(
+        update(TelegramAuthSession)
+        .where(
+            TelegramAuthSession.id == sess_id,
+            TelegramAuthSession.status == "pending",
+            TelegramAuthSession.expires_at >= now,
+        )
+        .values(**claim_values)
+    )
+    if (claim.rowcount or 0) != 1:
+        await db.rollback()
+        if chat_id and msg_id:
+            await call_telegram_api(
+                "editMessageText",
+                {
+                    "chat_id": chat_id,
+                    "message_id": msg_id,
+                    "text": "⏱️ Термін дії цього запиту вичерпано або його вже оброблено. Спробуйте ще раз у SD-GEN016.",
+                    "reply_markup": {"inline_keyboard": [[{"text": "⚡ Відкрити SD-GEN016", "url": _smart_open_app_url()}]]},
+                },
+            )
+        return {"ok": True}
+
     if not is_confirm:
-        sess.status = "cancelled"
         await db.commit()
         if chat_id and msg_id:
             await call_telegram_api(
@@ -170,12 +202,13 @@ async def handle_auth_callback(
             )
         return {"ok": True}
 
+    await db.refresh(sess)
     sess.telegram_id = int(tg_id)
-    sess.telegram_username = (tg_username or "").strip().lstrip("@")[:100] or None
+    sess.telegram_username = clean_tg_username
     sess.telegram_full_name = tg_full_name[:255]
 
     if sess.purpose == "link" and sess.initiator_user_id:
-        conflict = await _find_user_by_telegram_id(db, int(tg_id))
+        conflict = await _find_user_by_telegram_id(db, int(tg_id), include_inactive=True)
         if conflict and conflict.id != sess.initiator_user_id:
             sess.status = "cancelled"
             await db.commit()
@@ -190,50 +223,62 @@ async def handle_auth_callback(
                 )
             return {"ok": True}
         target_user = await db.get(User, sess.initiator_user_id)
-        if target_user:
-            target_user.telegram_id = int(tg_id)
-            target_user.telegram_username = sess.telegram_username
-            sess.resolved_user_id = target_user.id
-            sess.status = "confirmed"
-            await log_audit(
-                db=db,
-                action="TELEGRAM_LINKED",
-                entity_type="User",
-                entity_id=str(target_user.id),
-                user_id=target_user.id,
-                details={"telegram_username": sess.telegram_username},
-                ip_address=sess.client_ip,
-            )
+        if not target_user or not target_user.is_active:
+            sess.status = "cancelled"
             await db.commit()
             if chat_id and msg_id:
-                is_apk_sess = "android apk" in str(sess.client_device or "").lower()
-                return_btn = (
-                    {"text": "📱 Повернутися в додаток SD-GEN016", "url": f"{_public_app_url()}/api/v1/auth/return-app"}
-                    if is_apk_sess
-                    else {"text": "⚡ Повернутися на сайт SD-GEN016", "url": _public_app_url()}
-                )
                 await call_telegram_api(
                     "editMessageText",
                     {
                         "chat_id": chat_id,
                         "message_id": msg_id,
-                        "parse_mode": "HTML",
-                        "text": (
-                            f"✅ <b>Telegram успішно прив'язано!</b>\n"
-                            f"Профіль: <b>{_esc_html(target_user.full_name)}</b> (@{_esc_html(target_user.login)})\n\n"
-                            "Тепер ви можете входити в SD-GEN016 в 1 клік без пароля."
-                        ),
-                        "reply_markup": {
-                            "inline_keyboard": [
-                                [return_btn],
-                                [{"text": "🏠 Головне меню", "callback_data": "menu"}],
-                            ]
-                        },
+                        "text": "⛔ Цільовий обліковий запис недоступний або деактивований адміністратором.",
                     },
                 )
+            return {"ok": True}
+        target_user.telegram_id = int(tg_id)
+        target_user.telegram_username = sess.telegram_username
+        sess.resolved_user_id = target_user.id
+        sess.status = "confirmed"
+        await log_audit(
+            db=db,
+            action="TELEGRAM_LINKED",
+            entity_type="User",
+            entity_id=str(target_user.id),
+            user_id=target_user.id,
+            details={"telegram_username": sess.telegram_username},
+            ip_address=sess.client_ip,
+        )
+        await db.commit()
+        if chat_id and msg_id:
+            is_apk_sess = "android apk" in str(sess.client_device or "").lower()
+            return_btn = (
+                {"text": "📱 Повернутися в додаток SD-GEN016", "url": f"{_public_app_url()}/api/v1/auth/return-app"}
+                if is_apk_sess
+                else {"text": "⚡ Повернутися на сайт SD-GEN016", "url": _public_app_url()}
+            )
+            await call_telegram_api(
+                "editMessageText",
+                {
+                    "chat_id": chat_id,
+                    "message_id": msg_id,
+                    "parse_mode": "HTML",
+                    "text": (
+                        f"✅ <b>Telegram успішно прив'язано!</b>\n"
+                        f"Профіль: <b>{_esc_html(target_user.full_name)}</b> (@{_esc_html(target_user.login)})\n\n"
+                        "Тепер ви можете входити в SD-GEN016 в 1 клік без пароля."
+                    ),
+                    "reply_markup": {
+                        "inline_keyboard": [
+                            [return_btn],
+                            [{"text": "🏠 Головне меню", "callback_data": "menu"}],
+                        ]
+                    },
+                },
+            )
         return {"ok": True}
 
-    user = await _find_user_by_telegram_id(db, int(tg_id))
+    user = await _find_user_by_telegram_id(db, int(tg_id), include_inactive=True)
     is_new_user = False
     if user:
         if not user.is_active:

@@ -76,15 +76,19 @@ def _get_email_hmac_secret() -> bytes:
     return hashlib.sha256(f"sdgen-email-token:{raw_secret}".encode("utf-8")).digest()
 
 
+UNSUBSCRIBE_TOKEN_MAX_AGE_SECONDS = 180 * 24 * 3600  # 180 days
+
+
 def generate_unsubscribe_token(
     email_addr: str,
     user_id: Optional[int] = None,
     action: str = "unsub",
 ) -> str:
-    """Create a stateless HMAC-SHA256 signed token for 1-click email unsubscribe/resubscribe."""
+    """Create a stateless HMAC-SHA256 signed token with issuance timestamp for 1-click email unsubscribe/resubscribe."""
     clean_email = (email_addr or "").strip().lower()
     uid_str = str(user_id) if user_id is not None else "0"
-    payload = f"{action}|{uid_str}|{clean_email}".encode("utf-8")
+    ts_str = str(int(datetime.datetime.now(datetime.timezone.utc).timestamp()))
+    payload = f"{action}|{uid_str}|{ts_str}|{clean_email}".encode("utf-8")
     payload_b64 = base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
     secret = _get_email_hmac_secret()
     sig = hmac.new(secret, payload_b64.encode("ascii"), hashlib.sha256).hexdigest()[:32]
@@ -94,8 +98,9 @@ def generate_unsubscribe_token(
 def verify_unsubscribe_token(
     token: str,
     expected_action: Optional[str] = None,
+    max_age_seconds: int = UNSUBSCRIBE_TOKEN_MAX_AGE_SECONDS,
 ) -> Optional[Dict[str, Any]]:
-    """Verify HMAC-SHA256 unsubscribe/resubscribe token and extract email & user_id."""
+    """Verify HMAC-SHA256 unsubscribe/resubscribe token, enforce TTL for timestamped tokens, and extract metadata."""
     if not token or "." not in token:
         return None
     try:
@@ -106,7 +111,20 @@ def verify_unsubscribe_token(
             return None
         padding = "=" * (-len(payload_b64) % 4)
         raw = base64.urlsafe_b64decode(payload_b64 + padding).decode("utf-8")
-        action, uid_str, email_addr = raw.split("|", 2)
+        parts = raw.split("|")
+        if len(parts) == 4:
+            action, uid_str, ts_str, email_addr = parts
+            if not ts_str.isdigit():
+                return None
+            issued_ts = int(ts_str)
+            now_ts = int(datetime.datetime.now(datetime.timezone.utc).timestamp())
+            if issued_ts > now_ts + 300 or (max_age_seconds > 0 and (now_ts - issued_ts) > max_age_seconds):
+                return None
+        elif len(parts) == 3:
+            # Legacy tokens issued before TTL was introduced
+            action, uid_str, email_addr = parts
+        else:
+            return None
         if expected_action and action != expected_action:
             return None
         uid = int(uid_str) if uid_str.isdigit() and int(uid_str) > 0 else None

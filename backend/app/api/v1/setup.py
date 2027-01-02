@@ -8,6 +8,7 @@ and system configuration have been finalized.
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 from pathlib import Path
 from typing import Any, Dict, Literal, Optional
@@ -48,6 +49,8 @@ router = APIRouter(prefix="/setup", tags=["Початкове налаштува
 
 _SETUP_LOCK = asyncio.Lock()
 _SAFE_DB_NAME_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
+_SAFE_PG_HOST_RE = re.compile(r"^[A-Za-z0-9._\-\[\]:]+$")
+_SAFE_PG_DB_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
 _LOGIN_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -80,6 +83,16 @@ class SetupDatabaseConfig(BaseModel):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Для PostgreSQL обов'язково вкажіть хост, користувача та назву бази даних",
+            )
+        if not _SAFE_PG_HOST_RE.match(host):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Некоректний хост PostgreSQL (заборонено спецсимволи URI).",
+            )
+        if not _SAFE_PG_DB_RE.match(dbname):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Некоректна назва бази даних PostgreSQL.",
             )
         import urllib.parse
         u_enc = urllib.parse.quote_plus(user)
@@ -132,7 +145,7 @@ def _require_setup_open() -> None:
 
 
 def _require_setup_token(request: Request) -> None:
-    provided = request.headers.get("X-Setup-Token") or request.query_params.get("setup_token") or ""
+    provided = request.headers.get("X-Setup-Token") or ""
     if not verify_setup_token(provided):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -195,94 +208,134 @@ async def complete_initial_setup(
                 detail=f"Не вдалося підключитися до бази даних: {msg}",
             )
 
-        await reinit_database_engine(target_dsn)
+        lock_path = Path("data") / ".setup.lock"
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        lock_fd = None
+        try:
+            lock_fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Процедура початкового налаштування вже виконується іншим процесом.",
+            )
 
-        from backend.app.main import ensure_schema_updates
-        async with get_engine().begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-            await conn.run_sync(ensure_schema_updates)
+        prev_dsn = settings.DATABASE_URL
+        switched_engine = False
+        try:
+            await reinit_database_engine(target_dsn)
+            switched_engine = True
 
-        async with AsyncSessionLocal() as db:
-            user_count = int((await db.execute(select(func.count(User.id)))).scalar() or 0)
-            if user_count > 0:
-                set_setup_required(False)
-                update_instance_config({"setup_completed": True, "database_url": settings.DATABASE_URL})
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Обрана база даних вже містить облікові записи. Майстер налаштування заблоковано для захисту даних.",
+            from backend.app.main import ensure_schema_updates
+            async with get_engine().begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+                await conn.run_sync(ensure_schema_updates)
+
+            async with AsyncSessionLocal() as db:
+                user_count = int((await db.execute(select(func.count(User.id)))).scalar() or 0)
+                if user_count > 0:
+                    if not settings.APP_SECRET_KEY or settings.APP_SECRET_KEY == DEFAULT_SECRET_KEY or len(settings.APP_SECRET_KEY) < 32:
+                        settings.APP_SECRET_KEY = generate_instance_secret()
+                    set_setup_required(False)
+                    update_instance_config({
+                        "app_secret_key": settings.APP_SECRET_KEY,
+                        "setup_completed": True,
+                        "database_url": settings.DATABASE_URL,
+                    })
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Обрана база даних вже містить облікові записи. Майстер налаштування заблоковано для захисту даних.",
+                    )
+
+                roles_map = await ensure_permissions_and_roles(db)
+                default_fac = await ensure_default_facility_and_resources(
+                    db,
+                    facility_name=payload.facility_name.strip(),
+                    facility_address=payload.facility_address.strip(),
+                    timezone_name=tz_clean,
                 )
 
-            roles_map = await ensure_permissions_and_roles(db)
-            default_fac = await ensure_default_facility_and_resources(
-                db,
-                facility_name=payload.facility_name.strip(),
-                facility_address=payload.facility_address.strip(),
-                timezone_name=tz_clean,
-            )
+                superadmin = User(
+                    login=payload.admin_login,
+                    email=payload.admin_email,
+                    password_hash=await asyncio.to_thread(get_password_hash, payload.admin_password),
+                    full_name=payload.admin_full_name.strip(),
+                    is_active=True,
+                    is_superadmin=True,
+                    facility_id=default_fac.id if default_fac else None,
+                )
+                if "superadmin" in roles_map:
+                    superadmin.roles.append(roles_map["superadmin"])
+                db.add(superadmin)
+                await db.flush()
 
-            superadmin = User(
-                login=payload.admin_login,
-                email=payload.admin_email,
-                password_hash=await asyncio.to_thread(get_password_hash, payload.admin_password),
-                full_name=payload.admin_full_name.strip(),
-                is_active=True,
-                is_superadmin=True,
-                facility_id=default_fac.id if default_fac else None,
-            )
-            if "superadmin" in roles_map:
-                superadmin.roles.append(roles_map["superadmin"])
-            db.add(superadmin)
-            await db.flush()
+                dom_clean = (payload.primary_domain or "").strip().lower()
+                dom_clean = dom_clean.removeprefix("https://").removeprefix("http://").strip("/")
 
-            dom_clean = (payload.primary_domain or "").strip().lower()
-            dom_clean = dom_clean.removeprefix("https://").removeprefix("http://").strip("/")
+                # Ensure strong APP_SECRET_KEY before encrypting any API keys
+                if not settings.APP_SECRET_KEY or settings.APP_SECRET_KEY == DEFAULT_SECRET_KEY or len(settings.APP_SECRET_KEY) < 32:
+                    settings.APP_SECRET_KEY = generate_instance_secret()
 
-            # Ensure strong APP_SECRET_KEY before encrypting any API keys
-            if not settings.APP_SECRET_KEY or settings.APP_SECRET_KEY == DEFAULT_SECRET_KEY or len(settings.APP_SECRET_KEY) < 32:
-                settings.APP_SECRET_KEY = generate_instance_secret()
-
-            settings_updates: Dict[str, Any] = {
-                "organization_name": payload.organization_name.strip(),
-                "facility_timezone": tz_clean,
-            }
-            if dom_clean:
-                settings_updates["primary_domain"] = dom_clean
-            if payload.openweather_api_key and payload.openweather_api_key.strip():
-                settings_updates["openweather_api_key"] = payload.openweather_api_key.strip()
-            if payload.alerts_in_ua_token and payload.alerts_in_ua_token.strip():
-                settings_updates["alerts_in_ua_token"] = payload.alerts_in_ua_token.strip()
-            if payload.ukraine_alarm_api_key and payload.ukraine_alarm_api_key.strip():
-                settings_updates["ukraine_alarm_api_key"] = payload.ukraine_alarm_api_key.strip()
-
-            await load_system_settings(db)
-            await update_system_settings(db, settings_updates)
-
-            await log_audit(
-                db=db,
-                action="SYSTEM_INITIAL_SETUP_COMPLETED",
-                entity_type="System",
-                entity_id="setup",
-                user_id=superadmin.id,
-                details={
+                settings_updates: Dict[str, Any] = {
                     "organization_name": payload.organization_name.strip(),
-                    "primary_domain": dom_clean or settings.PRIMARY_DOMAIN,
-                    "db_type": payload.db_type,
-                    "admin_login": payload.admin_login,
-                },
-                ip_address=get_client_ip(request),
-            )
-            await db.commit()
+                    "facility_timezone": tz_clean,
+                }
+                if dom_clean:
+                    settings_updates["primary_domain"] = dom_clean
+                if payload.openweather_api_key and payload.openweather_api_key.strip():
+                    settings_updates["openweather_api_key"] = payload.openweather_api_key.strip()
+                if payload.alerts_in_ua_token and payload.alerts_in_ua_token.strip():
+                    settings_updates["alerts_in_ua_token"] = payload.alerts_in_ua_token.strip()
+                if payload.ukraine_alarm_api_key and payload.ukraine_alarm_api_key.strip():
+                    settings_updates["ukraine_alarm_api_key"] = payload.ukraine_alarm_api_key.strip()
 
-        update_instance_config(
-            {
-                "app_secret_key": settings.APP_SECRET_KEY,
-                "database_url": settings.DATABASE_URL,
-                "app_env": "production" if settings.is_production else settings.APP_ENV,
-                "setup_completed": True,
-            }
-        )
-        set_setup_required(False)
-        clear_setup_token()
+                await load_system_settings(db)
+                await update_system_settings(db, settings_updates)
+
+                await log_audit(
+                    db=db,
+                    action="SYSTEM_INITIAL_SETUP_COMPLETED",
+                    entity_type="System",
+                    entity_id="setup",
+                    user_id=superadmin.id,
+                    details={
+                        "organization_name": payload.organization_name.strip(),
+                        "primary_domain": dom_clean or settings.PRIMARY_DOMAIN,
+                        "db_type": payload.db_type,
+                        "admin_login": payload.admin_login,
+                    },
+                    ip_address=get_client_ip(request),
+                )
+                await db.commit()
+
+            update_instance_config(
+                {
+                    "app_secret_key": settings.APP_SECRET_KEY,
+                    "database_url": settings.DATABASE_URL,
+                    "app_env": "production" if settings.is_production else settings.APP_ENV,
+                    "setup_completed": True,
+                }
+            )
+            set_setup_required(False)
+            clear_setup_token()
+        except HTTPException:
+            raise
+        except Exception:
+            if switched_engine and prev_dsn and prev_dsn != target_dsn:
+                try:
+                    await reinit_database_engine(prev_dsn)
+                except Exception:
+                    pass
+            raise
+        finally:
+            if lock_fd is not None:
+                try:
+                    os.close(lock_fd)
+                except OSError:
+                    pass
+            try:
+                lock_path.unlink(missing_ok=True)
+            except OSError:
+                pass
 
         return {
             "status": "ok",

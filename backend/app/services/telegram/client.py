@@ -328,7 +328,7 @@ async def setup_telegram_bot_webhook(
 
 
 def _is_admin_or_super(user: Optional[User]) -> bool:
-    if not user:
+    if not user or not user.is_active:
         return False
     return bool(user.is_superadmin) or any(
         (r.name or "").lower() in ("admin", "superadmin") for r in (user.roles or [])
@@ -353,8 +353,13 @@ def _is_pending_viewer(user: Optional[User]) -> bool:
     return not _is_admin_or_super(user) and user.facility_id is None
 
 
-async def _find_user_by_telegram_id(db: AsyncSession, telegram_id: int) -> Optional[User]:
-    res = await db.execute(
+async def _find_user_by_telegram_id(
+    db: AsyncSession,
+    telegram_id: int,
+    *,
+    include_inactive: bool = False,
+) -> Optional[User]:
+    q = (
         select(User)
         .options(
             selectinload(User.roles).selectinload(Role.permissions),
@@ -362,6 +367,9 @@ async def _find_user_by_telegram_id(db: AsyncSession, telegram_id: int) -> Optio
         )
         .where(User.telegram_id == telegram_id)
     )
+    if not include_inactive:
+        q = q.where(User.is_active == True)
+    res = await db.execute(q)
     return res.scalars().first()
 
 
