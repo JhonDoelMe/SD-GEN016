@@ -115,6 +115,9 @@ def normalize_threat_type(raw_threat: Optional[str]) -> str:
 # In-memory cache: facility_cache_key -> (timestamp, alert_dict)
 _ALERTS_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
 
+# Maximum age of cached alert data accepted during upstream outages (prevents false green/all-clear)
+MAX_STALE_ALERT_SECONDS = 300  # 5 minutes
+
 # Global in-memory cache for alerts.in.ua API payload to preserve rate limits
 _GLOBAL_ALERTS_IN_UA_CACHE: Dict[str, Any] = {
     "fetched_at": 0.0,
@@ -487,6 +490,18 @@ class AlertsInUaProvider(BaseAlertProvider):
                         _GLOBAL_ALERTS_IN_UA_CACHE["consecutive_errors"] = 0
                         _GLOBAL_ALERTS_IN_UA_CACHE["backoff_until"] = 0.0
                         cached_alerts = _GLOBAL_ALERTS_IN_UA_CACHE["alerts"]
+                    elif res.status_code == 429:
+                        retry_hdr = res.headers.get("retry-after", "60")
+                        try:
+                            retry_sec = min(300, max(10, int(float(retry_hdr))))
+                        except ValueError:
+                            retry_sec = 60
+                        _GLOBAL_ALERTS_IN_UA_CACHE["backoff_until"] = now_ts + retry_sec
+                        logger.warning(
+                            "alerts.in.ua API rate limit (429), cooldown %ds", retry_sec
+                        )
+                        if fetched_at == 0.0 or (now_ts - fetched_at) > MAX_STALE_ALERT_SECONDS:
+                            return None
                     else:
                         if res.status_code in (500, 502, 503, 504):
                             err_count = _GLOBAL_ALERTS_IN_UA_CACHE.get("consecutive_errors", 0) + 1
@@ -513,21 +528,23 @@ class AlertsInUaProvider(BaseAlertProvider):
                                 )
                         else:
                             logger.warning(f"alerts.in.ua API status: {res.status_code}")
-                        if fetched_at == 0.0:
+                        if fetched_at == 0.0 or (now_ts - fetched_at) > MAX_STALE_ALERT_SECONDS:
                             return None
             except httpx.RequestError as e:
                 err_desc = f"{type(e).__name__}: {e}" if str(e).strip() else type(e).__name__
-                if fetched_at == 0.0:
-                    logger.warning("Помилка alerts.in.ua запиту (кеш порожній): %s", err_desc)
+                if fetched_at == 0.0 or (now_ts - fetched_at) > MAX_STALE_ALERT_SECONDS:
+                    logger.warning("Помилка alerts.in.ua запиту (кеш відсутній або застарів): %s", err_desc)
                     return None
                 logger.info("Тимчасова мережева помилка alerts.in.ua (%s) — використовуємо кеш", err_desc)
                 cached_alerts = _GLOBAL_ALERTS_IN_UA_CACHE["alerts"]
             except Exception as e:
                 err_desc = f"{type(e).__name__}: {e}" if str(e).strip() else type(e).__name__
                 logger.error("Неочікувана помилка alerts.in.ua запиту: %s", err_desc)
-                if fetched_at == 0.0:
+                if fetched_at == 0.0 or (now_ts - fetched_at) > MAX_STALE_ALERT_SECONDS:
                     return None
                 cached_alerts = _GLOBAL_ALERTS_IN_UA_CACHE["alerts"]
+        elif now_ts < backoff_until and (fetched_at == 0.0 or (now_ts - fetched_at) > MAX_STALE_ALERT_SECONDS):
+            return None
 
         target_alert = match_target_alert(cached_alerts, region_name, city_name)
         return parse_alert_payload(target_alert, provider_name="alerts.in.ua")
@@ -792,23 +809,25 @@ class UkraineAlarmProvider(BaseAlertProvider):
                         logger.info(
                             f"ukrainealarm API rate limit (429), cooldown {retry_sec}s — використовуємо кеш"
                         )
-                        if fetched_at == 0.0:
+                        if fetched_at == 0.0 or (now_ts - fetched_at) > MAX_STALE_ALERT_SECONDS:
                             return None
                     else:
                         logger.warning(f"ukrainealarm API status: {res.status_code}")
-                        if fetched_at == 0.0:
+                        if fetched_at == 0.0 or (now_ts - fetched_at) > MAX_STALE_ALERT_SECONDS:
                             return None
             except httpx.RequestError as e:
                 err_desc = f"{type(e).__name__}: {e}" if str(e).strip() else type(e).__name__
-                if fetched_at == 0.0:
-                    logger.warning("Помилка ukrainealarm запиту (кеш порожній): %s", err_desc)
+                if fetched_at == 0.0 or (now_ts - fetched_at) > MAX_STALE_ALERT_SECONDS:
+                    logger.warning("Помилка ukrainealarm запиту (кеш відсутній або застарів): %s", err_desc)
                     return None
                 logger.info("Тимчасова мережева помилка ukrainealarm (%s) — використовуємо кеш", err_desc)
             except Exception as e:
                 err_desc = f"{type(e).__name__}: {e}" if str(e).strip() else type(e).__name__
                 logger.error("Неочікувана помилка ukrainealarm запиту: %s", err_desc)
-                if fetched_at == 0.0:
+                if fetched_at == 0.0 or (now_ts - fetched_at) > MAX_STALE_ALERT_SECONDS:
                     return None
+        elif now_ts < blocked_until and (fetched_at == 0.0 or (now_ts - fetched_at) > MAX_STALE_ALERT_SECONDS):
+            return None
 
         matched_regs = match_ukraine_alarm_regions(cached_data, region_name, city_name)
         return parse_ukraine_alarm_payload(matched_regs, provider_name="ukrainealarm.com")

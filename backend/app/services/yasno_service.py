@@ -295,7 +295,9 @@ async def fetch_raw_yasno_schedule(
     backoff_state = _YASNO_FETCH_BACKOFF.get(cache_key)
     if not force_refresh and backoff_state and now_ts < backoff_state.get("backoff_until", 0.0):
         if cache_key in _YASNO_SCHEDULE_CACHE:
-            return _YASNO_SCHEDULE_CACHE[cache_key][1]
+            cached_data = _YASNO_SCHEDULE_CACHE[cache_key][1]
+            if _is_cached_schedule_current_day(cached_data, today_kyiv_iso):
+                return cached_data
         return None
 
     url = f"https://app.yasno.ua/api/blackout-service/public/shutdowns/regions/{region_id}/dsos/{dso_id}/planned-outages"
@@ -385,9 +387,11 @@ async def fetch_raw_yasno_schedule(
         err_desc = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
         logger.warning("Error requesting YASNO API (%s): %s", url, err_desc)
 
-    # Fallback to stale cache if request failed
+    # Fallback to cache ONLY if it belongs to the current local day (TZ15 K-1)
     if cache_key in _YASNO_SCHEDULE_CACHE:
-        return _YASNO_SCHEDULE_CACHE[cache_key][1]
+        cached_data = _YASNO_SCHEDULE_CACHE[cache_key][1]
+        if _is_cached_schedule_current_day(cached_data, today_kyiv_iso):
+            return cached_data
 
     return None
 
