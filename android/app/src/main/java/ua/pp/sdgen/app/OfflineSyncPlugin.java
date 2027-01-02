@@ -54,6 +54,11 @@ public class OfflineSyncPlugin extends Plugin {
 
         executor.execute(() -> {
             try {
+                String prevScope = OfflineAuthVault.getUserScope(getContext());
+                String nextScope = userScope != null ? userScope.trim().toLowerCase() : "";
+                if (!prevScope.isEmpty() && !nextScope.isEmpty() && !prevScope.equals(nextScope)) {
+                    OfflineQueueStore.getInstance(getContext()).clearForOtherScopes(nextScope);
+                }
                 OfflineAuthVault.saveSessionContext(getContext(), apiBaseUrl, authToken, userScope);
                 if (authToken != null && !authToken.trim().isEmpty()) {
                     OfflineSyncEngine.enqueueBackgroundSync(getContext(), false);
@@ -143,8 +148,7 @@ public class OfflineSyncPlugin extends Plugin {
     public void recoverStuckSyncing(PluginCall call) {
         executor.execute(() -> {
             try {
-                int recovered = OfflineQueueStore.getInstance(getContext())
-                    .resetStuckSyncing(OfflineSyncEngine.nowUtcIso());
+                int recovered = OfflineSyncEngine.recoverStuckSyncingLocked(getContext());
                 call.resolve(new JSObject().put("recovered", recovered));
             } catch (Exception e) {
                 call.reject("Помилка відновлення статусів черги: " + e.getMessage(), e);

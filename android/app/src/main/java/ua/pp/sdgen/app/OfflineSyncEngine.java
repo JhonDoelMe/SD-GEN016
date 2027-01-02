@@ -113,13 +113,20 @@ public final class OfflineSyncEngine {
         return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
     }
 
+    public static int recoverStuckSyncingLocked(Context ctx) {
+        synchronized (SYNC_LOCK) {
+            return OfflineQueueStore.getInstance(ctx.getApplicationContext()).resetStuckSyncing(nowUtcIso());
+        }
+    }
+
     public static SyncResult syncPending(Context ctx, boolean fromBackgroundWorker) {
         Context appCtx = ctx.getApplicationContext();
         synchronized (SYNC_LOCK) {
             OfflineQueueStore store = OfflineQueueStore.getInstance(appCtx);
             store.resetStuckSyncing(nowUtcIso());
 
-            List<JSONObject> pending = store.getPending();
+            String currentScope = OfflineAuthVault.getUserScope(appCtx);
+            List<JSONObject> pending = store.getPendingForScope(currentScope);
             if (pending.isEmpty()) {
                 return new SyncResult(0, 0, 0, false, false);
             }
@@ -156,6 +163,10 @@ public final class OfflineSyncEngine {
 
             for (JSONObject item : pending) {
                 String id = item.optString("id", "");
+                if (item.optBoolean("payload_corrupted", false)) {
+                    conflictCount += 1;
+                    continue;
+                }
                 try {
                     item.put("status", "syncing");
                     store.put(item);
@@ -291,7 +302,7 @@ public final class OfflineSyncEngine {
             }
 
             int status = conn.getResponseCode();
-            if (status == 408 || status == 502 || status == 503 || status == 504) {
+            if (status == 408 || status == 429 || status == 500 || status == 502 || status == 503 || status == 504) {
                 return new TransmitOutcome(TransmitKind.NETWORK_ERROR, status, "Сервер тимчасово недоступний");
             }
             if (status == 401) {
@@ -321,7 +332,12 @@ public final class OfflineSyncEngine {
         try {
             URL parsed = new URL(baseUrl);
             String host = parsed.getHost() != null ? parsed.getHost().trim().toLowerCase(Locale.ROOT) : "";
-            return !host.isEmpty() && !"localhost".equals(host) && !host.startsWith("127.") && !"169.254.169.254".equals(host);
+            return !host.isEmpty()
+                && !"localhost".equals(host)
+                && !"0.0.0.0".equals(host)
+                && !"::1".equals(host)
+                && !host.startsWith("127.")
+                && !"169.254.169.254".equals(host);
         } catch (Exception e) {
             return false;
         }

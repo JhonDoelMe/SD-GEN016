@@ -15,6 +15,14 @@
   let _isOfflineMode = !navigator.onLine;
   let _lastOfflineCacheTime = null;
   let _isSyncing = false;
+  const _inFlightItemIds = new Set();
+
+  function _canonicalJson(val) {
+    if (val === null || typeof val !== 'object') return JSON.stringify(val);
+    if (Array.isArray(val)) return '[' + val.map(_canonicalJson).join(',') + ']';
+    const keys = Object.keys(val).sort();
+    return '{' + keys.map((k) => JSON.stringify(k) + ':' + _canonicalJson(val[k])).join(',') + '}';
+  }
   let _editingItemId = null;
   let _serverSnapCache = {};
   let _autoRetryTimerId = null;
@@ -553,6 +561,7 @@
       error_message: null,
       http_status: null,
       retry_count: 0,
+      user_scope: (() => { try { return (localStorage.getItem(USER_SCOPE_KEY) || '').trim().toLowerCase() || null; } catch (_) { return null; } })(),
       created_at: nowIso,
       updated_at: nowIso,
     };
@@ -681,7 +690,7 @@
       const res = await fetch(`/api/v1${item.endpoint}`, reqOpts);
       if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
 
-      if (res.status === 408 || res.status === 502 || res.status === 503 || res.status === 504) {
+      if (res.status === 408 || res.status === 429 || res.status === 500 || res.status === 502 || res.status === 503 || res.status === 504) {
         return { outcome: 'network_error', status: res.status };
       }
 
@@ -709,6 +718,17 @@
   }
 
   async function syncOfflineQueue({ silent = false } = {}) {
+    if (_isSyncing) return { synced: 0, conflicts: 0, deferred: 0 };
+    if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
+      return navigator.locks.request('sdgen_offline_sync_lock', { ifAvailable: true }, async (lock) => {
+        if (!lock) return { synced: 0, conflicts: 0, deferred: 0 };
+        return _syncOfflineQueueLocked({ silent });
+      });
+    }
+    return _syncOfflineQueueLocked({ silent });
+  }
+
+  async function _syncOfflineQueueLocked({ silent = false } = {}) {
     if (_isSyncing) return { synced: 0, conflicts: 0, deferred: 0 };
     if (!navigator.onLine) {
       if (!silent && typeof showToast === 'function') {
@@ -1133,6 +1153,7 @@
   }
 
   async function retryItem(id) {
+    if (_isSyncing || _inFlightItemIds.has(id)) return;
     const rows = await queueGetAll();
     const item = rows.find((r) => r.id === id);
     if (!item) return;
@@ -1140,8 +1161,16 @@
       if (typeof showToast === 'function') showToast('Немає з\'єднання з сервером.', 'warning');
       return;
     }
-
-    const result = await _sendSingleQueueItem(item);
+    _inFlightItemIds.add(id);
+    item.status = 'syncing';
+    item.updated_at = new Date().toISOString();
+    await queuePut(item);
+    let result;
+    try {
+      result = await _sendSingleQueueItem(item);
+    } finally {
+      _inFlightItemIds.delete(id);
+    }
     if (result.outcome === 'synced') {
       await queueDelete(item.id);
       if (_editingItemId === item.id) _editingItemId = null;
@@ -1162,10 +1191,16 @@
       await renderQueueModal();
       if (typeof showToast === 'function') showToast(`⚠️ Конфлікт: ${result.message}`, 'error');
     } else if (result.outcome === 'network_error') {
+      item.status = 'pending';
+      item.updated_at = new Date().toISOString();
+      await queuePut(item);
       setOfflineMode(true);
       await updateOfflineUIStatus();
       if (typeof showToast === 'function') showToast('Сервер недоступний. Спробуйте ще раз пізніше.', 'warning');
     } else if (result.outcome === 'auth_required') {
+      item.status = 'pending';
+      item.updated_at = new Date().toISOString();
+      await queuePut(item);
       _getNativeSync()?.clearAuthToken?.().catch(() => {});
       if (typeof showToast === 'function') showToast(result.message, 'warning');
       if (typeof showAuthScreen === 'function') showAuthScreen();
@@ -1182,9 +1217,9 @@
     const item = rows.find((r) => r.id === id);
     if (!item) return;
 
-    const oldCanon = JSON.stringify(item.payload || {});
+    const oldCanon = _canonicalJson(item.payload || {});
     const { payload: newPayload, summary: newSummary } = _readEditedPayload(item);
-    const newCanon = JSON.stringify(newPayload || {});
+    const newCanon = _canonicalJson(newPayload || {});
 
     // Edited parameters represent a modified intent -> generate fresh idempotency_key
     if (oldCanon !== newCanon) {

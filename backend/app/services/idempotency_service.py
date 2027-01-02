@@ -1,10 +1,11 @@
+import asyncio
 import hashlib
 import json
-from typing import Any, Awaitable, Callable, Optional, TypeVar
+from typing import Any, Awaitable, Callable, Dict, Optional, Tuple, TypeVar
 from fastapi import HTTPException, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +13,18 @@ from backend.app.models.idempotency import IdempotencyRecord
 from backend.app.models.user import User
 
 T = TypeVar("T")
+
+_idem_locks: Dict[Tuple[int, str, str], asyncio.Lock] = {}
+_idem_locks_guard = asyncio.Lock()
+
+
+async def _get_idem_lock(lock_key: Tuple[int, str, str]) -> asyncio.Lock:
+    async with _idem_locks_guard:
+        lock = _idem_locks.get(lock_key)
+        if lock is None:
+            lock = asyncio.Lock()
+            _idem_locks[lock_key] = lock
+        return lock
 
 
 def resolve_idempotency_key(request: Optional[Request], body_key: Optional[str] = None) -> Optional[str]:
@@ -59,45 +72,20 @@ async def run_idempotent_endpoint(
     raw_dump.pop("idempotency_key", None)
     req_hash = compute_request_hash(raw_dump)
 
-    existing = (
-        await db.execute(
-            select(IdempotencyRecord).where(
-                IdempotencyRecord.user_id == cached_user_id,
-                IdempotencyRecord.endpoint == endpoint,
-                IdempotencyRecord.idempotency_key == key,
-            )
-        )
-    ).scalars().first()
+    # Serialize concurrent requests with identical (user_id, endpoint, key) BEFORE action_fn() executes (TZ11 K-1)
+    lock_key = (cached_user_id, endpoint, key)
+    idem_lock = await _get_idem_lock(lock_key)
+    async with idem_lock:
+        # On PostgreSQL, also serialize across worker processes via transaction-scoped advisory lock
+        bind = db.get_bind()
+        if bind is not None and "postgres" in str(bind.dialect.name).lower():
+            lock_id = int(hashlib.sha256(f"{cached_user_id}:{endpoint}:{key}".encode("utf-8")).hexdigest()[:15], 16)
+            try:
+                await db.execute(text("SELECT pg_advisory_xact_lock(:lid)"), {"lid": lock_id})
+            except Exception:
+                pass
 
-    if existing:
-        if existing.request_hash != req_hash:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Ключ ідемпотентності вже використано з іншими параметрами операції.",
-            )
-        return JSONResponse(
-            status_code=existing.status_code,
-            content=json.loads(existing.response_json),
-            headers={"X-Idempotency-Replayed": "true"},
-        )
-
-    result = await action_fn()
-
-    serialized = json.dumps(jsonable_encoder(result), ensure_ascii=False)
-    rec = IdempotencyRecord(
-        user_id=cached_user_id,
-        endpoint=endpoint,
-        idempotency_key=key,
-        request_hash=req_hash,
-        status_code=success_status,
-        response_json=serialized,
-    )
-    db.add(rec)
-    try:
-        await db.commit()
-    except IntegrityError:
-        await db.rollback()
-        existing_race = (
+        existing = (
             await db.execute(
                 select(IdempotencyRecord).where(
                     IdempotencyRecord.user_id == cached_user_id,
@@ -106,15 +94,53 @@ async def run_idempotent_endpoint(
                 )
             )
         ).scalars().first()
-        if existing_race:
-            if existing_race.request_hash != req_hash:
+
+        if existing:
+            if existing.request_hash != req_hash:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail="Ключ ідемпотентності вже використано з іншими параметрами операції.",
                 )
             return JSONResponse(
-                status_code=existing_race.status_code,
-                content=json.loads(existing_race.response_json),
+                status_code=existing.status_code,
+                content=json.loads(existing.response_json),
                 headers={"X-Idempotency-Replayed": "true"},
             )
-    return result
+
+        result = await action_fn()
+
+        serialized = json.dumps(jsonable_encoder(result), ensure_ascii=False)
+        rec = IdempotencyRecord(
+            user_id=cached_user_id,
+            endpoint=endpoint,
+            idempotency_key=key,
+            request_hash=req_hash,
+            status_code=success_status,
+            response_json=serialized,
+        )
+        db.add(rec)
+        try:
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            existing_race = (
+                await db.execute(
+                    select(IdempotencyRecord).where(
+                        IdempotencyRecord.user_id == cached_user_id,
+                        IdempotencyRecord.endpoint == endpoint,
+                        IdempotencyRecord.idempotency_key == key,
+                    )
+                )
+            ).scalars().first()
+            if existing_race:
+                if existing_race.request_hash != req_hash:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Ключ ідемпотентності вже використано з іншими параметрами операції.",
+                    )
+                return JSONResponse(
+                    status_code=existing_race.status_code,
+                    content=json.loads(existing_race.response_json),
+                    headers={"X-Idempotency-Replayed": "true"},
+                )
+        return result

@@ -54,8 +54,14 @@ public final class OfflineAuthVault {
         if (apiBaseUrl != null && !apiBaseUrl.trim().isEmpty()) {
             editor.putString(PREF_API_BASE, apiBaseUrl.trim().replaceAll("/+$", ""));
         }
+        String prevScope = prefs(ctx).getString(PREF_USER_SCOPE, "");
         if (userScope != null && !userScope.trim().isEmpty()) {
-            editor.putString(PREF_USER_SCOPE, userScope.trim().toLowerCase());
+            String nextScope = userScope.trim().toLowerCase();
+            if (prevScope != null && !prevScope.isEmpty() && !prevScope.equals(nextScope)) {
+                editor.remove(PREF_TOKEN_ENC);
+                editor.putBoolean(PREF_AUTH_NOTIFIED, false);
+            }
+            editor.putString(PREF_USER_SCOPE, nextScope);
         }
         if (authToken != null && !authToken.trim().isEmpty()) {
             String encrypted = encryptToken(authToken.trim());

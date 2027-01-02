@@ -20,7 +20,7 @@ import java.util.List;
 public final class OfflineQueueStore extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "sdgen_offline_queue.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
     private static final String TABLE_QUEUE = "mutation_queue";
 
     private static volatile OfflineQueueStore instance;
@@ -59,17 +59,26 @@ public final class OfflineQueueStore extends SQLiteOpenHelper {
                 + "error_message TEXT, "
                 + "http_status INTEGER, "
                 + "retry_count INTEGER NOT NULL DEFAULT 0, "
+                + "user_scope TEXT, "
                 + "created_at TEXT NOT NULL, "
                 + "updated_at TEXT NOT NULL"
                 + ")"
         );
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_oq_created_at ON " + TABLE_QUEUE + " (created_at ASC)");
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_oq_status ON " + TABLE_QUEUE + " (status)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_oq_user_scope ON " + TABLE_QUEUE + " (user_scope)");
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Future migrations go here without dropping user mutations.
+        if (oldVersion < 2) {
+            try {
+                db.execSQL("ALTER TABLE " + TABLE_QUEUE + " ADD COLUMN user_scope TEXT");
+            } catch (Exception ignored) {}
+            try {
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_oq_user_scope ON " + TABLE_QUEUE + " (user_scope)");
+            } catch (Exception ignored) {}
+        }
     }
 
     public synchronized List<JSONObject> getAll() {
@@ -110,6 +119,35 @@ public final class OfflineQueueStore extends SQLiteOpenHelper {
         return out;
     }
 
+    public synchronized List<JSONObject> getPendingForScope(String userScope) {
+        List<JSONObject> out = new ArrayList<>();
+        String normalized = userScope != null ? userScope.trim().toLowerCase() : "";
+        SQLiteDatabase db = getReadableDatabase();
+        String selection = normalized.isEmpty()
+            ? "status = ?"
+            : "status = ? AND (user_scope IS NULL OR user_scope = '' OR lower(user_scope) = ?)";
+        String[] args = normalized.isEmpty()
+            ? new String[] { "pending" }
+            : new String[] { "pending", normalized };
+        try (Cursor c = db.query(TABLE_QUEUE, null, selection, args, null, null, "created_at ASC")) {
+            while (c.moveToNext()) {
+                out.add(cursorToJson(c));
+            }
+        }
+        return out;
+    }
+
+    public synchronized void clearForOtherScopes(String activeUserScope) {
+        if (activeUserScope == null || activeUserScope.trim().isEmpty()) return;
+        String normalized = activeUserScope.trim().toLowerCase();
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete(
+            TABLE_QUEUE,
+            "user_scope IS NOT NULL AND user_scope != '' AND lower(user_scope) != ?",
+            new String[] { normalized }
+        );
+    }
+
     public synchronized int countPending() {
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM " + TABLE_QUEUE + " WHERE status IN ('pending', 'syncing')", null)) {
@@ -135,7 +173,19 @@ public final class OfflineQueueStore extends SQLiteOpenHelper {
         cv.put("method", item.optString("method", "POST").toUpperCase());
 
         JSONObject payloadObj = item.optJSONObject("payload");
-        cv.put("payload_json", payloadObj != null ? payloadObj.toString() : "{}");
+        if (payloadObj != null) {
+            cv.put("payload_json", payloadObj.toString());
+        } else {
+            // Preserve existing payload_json on update instead of overwriting with "{}" (TZ11 K-5)
+            String existingPayload = null;
+            SQLiteDatabase rdb = getReadableDatabase();
+            try (Cursor ec = rdb.query(TABLE_QUEUE, new String[] { "payload_json" }, "id = ?", new String[] { id }, null, null, null)) {
+                if (ec.moveToFirst()) {
+                    existingPayload = ec.getString(0);
+                }
+            }
+            cv.put("payload_json", existingPayload != null ? existingPayload : "{}");
+        }
 
         if (item.has("facility_id") && !item.isNull("facility_id")) {
             cv.put("facility_id", item.optLong("facility_id"));
@@ -167,6 +217,11 @@ public final class OfflineQueueStore extends SQLiteOpenHelper {
         }
 
         cv.put("retry_count", item.optInt("retry_count", 0));
+        if (item.has("user_scope") && !item.isNull("user_scope")) {
+            cv.put("user_scope", item.optString("user_scope").trim().toLowerCase());
+        } else {
+            cv.putNull("user_scope");
+        }
         cv.put("created_at", item.optString("created_at", ""));
         cv.put("updated_at", item.optString("updated_at", ""));
 
@@ -210,7 +265,11 @@ public final class OfflineQueueStore extends SQLiteOpenHelper {
             try {
                 obj.put("payload", new JSONObject(payloadStr != null ? payloadStr : "{}"));
             } catch (Exception e) {
+                // Flag corrupted payload instead of silently substituting empty object (TZ11 K-5)
                 obj.put("payload", new JSONObject());
+                obj.put("payload_corrupted", true);
+                obj.put("status", "conflict");
+                obj.put("error_message", "Пошкоджені локальні дані операції (JSON).");
             }
 
             int facIdx = c.getColumnIndexOrThrow("facility_id");
@@ -231,6 +290,8 @@ public final class OfflineQueueStore extends SQLiteOpenHelper {
             obj.put("http_status", c.isNull(httpIdx) ? JSONObject.NULL : c.getInt(httpIdx));
 
             obj.put("retry_count", c.getInt(c.getColumnIndexOrThrow("retry_count")));
+            int scopeIdx = c.getColumnIndex("user_scope");
+            obj.put("user_scope", (scopeIdx >= 0 && !c.isNull(scopeIdx)) ? c.getString(scopeIdx) : JSONObject.NULL);
             obj.put("created_at", c.getString(c.getColumnIndexOrThrow("created_at")));
             obj.put("updated_at", c.getString(c.getColumnIndexOrThrow("updated_at")));
         } catch (Exception ignored) {}

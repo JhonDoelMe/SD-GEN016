@@ -25,6 +25,9 @@ public class OfflineSyncWorker extends Worker {
             return Result.success();
         }
         if (result.offline || result.deferred > 0) {
+            if (getRunAttemptCount() >= 8) {
+                return Result.failure();
+            }
             return Result.retry();
         }
         return Result.success();
