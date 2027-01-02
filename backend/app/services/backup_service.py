@@ -2,13 +2,17 @@ import os
 import json
 import zipfile
 import hashlib
+import hmac
+import uuid
+import logging
 import datetime
 import shutil
 import asyncio
+from contextlib import contextmanager
 from decimal import Decimal
 from pathlib import Path
-from typing import Dict, Any, List, Optional
-from sqlalchemy import select, delete, insert, text, DateTime, Date, Time
+from typing import Dict, Any, List, Optional, Set
+from sqlalchemy import select, delete, insert, text, DateTime, Date, Time, Numeric
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.config import settings
@@ -25,11 +29,37 @@ from backend.app.models.canister import CanisterPool, CanisterTransaction
 from backend.app.models.maintenance import MaintenanceSchedule, MaintenanceRecord
 from backend.app.models.fault import Fault
 from backend.app.models.audit import AuditLog, SystemAdjustment
-from backend.app.models.user import User, Role, Permission, PasswordResetToken, user_roles, role_permissions
+from backend.app.models.user import (
+    User,
+    Role,
+    Permission,
+    PasswordResetToken,
+    EmailVerificationToken,
+    TelegramAuthSession,
+    user_roles,
+    role_permissions,
+)
 from backend.app.models.settings import SystemSetting
 from backend.app.models.notification import PushSubscription, NotificationLog
 from backend.app.models.measurement import FuelMeasurement
 from backend.app.models.idempotency import IdempotencyRecord
+from backend.app.models.security import RevokedToken, AuthAttempt
+from backend.app.models.issued_report import IssuedReport
+
+logger = logging.getLogger("sd_gen016.backup")
+
+_backup_lock = asyncio.Lock()
+_active_backup_files: Set[str] = set()
+
+
+@contextmanager
+def _mark_backup_active(filename: str):
+    """Prevent rotate_backups() from deleting a backup file currently in use."""
+    _active_backup_files.add(filename)
+    try:
+        yield
+    finally:
+        _active_backup_files.discard(filename)
 
 
 def get_backup_dir() -> Path:
@@ -101,6 +131,7 @@ def _safe_extract_zip(zf: zipfile.ZipFile, dest_dir: Path) -> None:
         raise ValueError(f"Архів містить забагато файлів ({len(infolist)} > {MAX_ZIP_FILES}). Можлива Zip-бомба.")
 
     total_uncompressed = 0
+    seen_names: Set[str] = set()
     for info in infolist:
         total_uncompressed += info.file_size
         if total_uncompressed > MAX_UNCOMPRESSED_BYTES:
@@ -116,6 +147,10 @@ def _safe_extract_zip(zf: zipfile.ZipFile, dest_dir: Path) -> None:
         clean_name = info.filename.replace("\\", "/")
         if clean_name.startswith("/") or ":" in clean_name:
             raise ValueError(f"Виявлено небезпечний абсолютний або системний шлях у архіві: {info.filename}")
+
+        if clean_name in seen_names:
+            raise ValueError(f"Виявлено дублікат файлу в архіві: {info.filename}")
+        seen_names.add(clean_name)
 
         member_path = Path(clean_name)
         if member_path.is_absolute() or ".." in member_path.parts:
@@ -145,7 +180,11 @@ TABLE_ORDER = [
     ("roles", Role),
     ("facilities", Facility),
     ("users", User),
-    ("password_reset_tokens", PasswordResetToken),
+    ("password_resets", PasswordResetToken),
+    ("email_verification_tokens", EmailVerificationToken),
+    ("telegram_auth_sessions", TelegramAuthSession),
+    ("revoked_tokens", RevokedToken),
+    ("auth_attempts", AuthAttempt),
     ("system_settings", SystemSetting),
     ("generators", Generator),
     ("generator_schedules", GeneratorSchedule),
@@ -163,8 +202,26 @@ TABLE_ORDER = [
     ("push_subscriptions", PushSubscription),
     ("notification_logs", NotificationLog),
     ("audit_logs", AuditLog),
+    ("issued_reports", IssuedReport),
     ("idempotency_records", IdempotencyRecord),
 ]
+
+
+def _is_env_secret_filename(name: str) -> bool:
+    low = name.lower()
+    if low.endswith(".example"):
+        return False
+    return low.startswith(".env") or low.endswith(".env")
+
+
+def _read_companion_sha256(zip_path: Path) -> Optional[str]:
+    sha_file = zip_path.with_suffix(".sha256")
+    if not sha_file.exists() or not sha_file.is_file():
+        return None
+    raw = sha_file.read_text(encoding="utf-8", errors="replace").strip()
+    if not raw:
+        return None
+    return raw.split()[0].strip().lower()
 
 M2M_TABLES = [
     ("user_roles", user_roles),
@@ -180,7 +237,7 @@ def model_row_to_dict(row: Any) -> Dict[str, Any]:
         if isinstance(val, (datetime.datetime, datetime.date, datetime.time)):
             data[col.name] = val.isoformat()
         elif isinstance(val, Decimal):
-            data[col.name] = float(val)
+            data[col.name] = str(val)
         else:
             data[col.name] = val
     return data
@@ -201,18 +258,23 @@ def prepare_rows_for_insert(model_cls: Any, rows: List[Dict[str, Any]]) -> List[
                 if isinstance(col.type, (DateTime,)):
                     try:
                         v = datetime.datetime.fromisoformat(v)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        logger.warning("Invalid DateTime value in %s.%s: %s", model_cls.__tablename__, col.name, exc)
                 elif isinstance(col.type, (Date,)):
                     try:
                         v = datetime.date.fromisoformat(v)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        logger.warning("Invalid Date value in %s.%s: %s", model_cls.__tablename__, col.name, exc)
                 elif isinstance(col.type, (Time,)):
                     try:
                         v = datetime.time.fromisoformat(v)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        logger.warning("Invalid Time value in %s.%s: %s", model_cls.__tablename__, col.name, exc)
+                elif isinstance(col.type, (Numeric,)):
+                    try:
+                        v = Decimal(v)
+                    except Exception as exc:
+                        logger.warning("Invalid Numeric value in %s.%s: %s", model_cls.__tablename__, col.name, exc)
             cleaned[col.name] = v
         cleaned_rows.append(cleaned)
     return cleaned_rows
@@ -222,6 +284,12 @@ async def dump_all_tables_to_dict(session: AsyncSession) -> Dict[str, Any]:
     """Database-agnostic export of all tables to dict for JSON serialization."""
     export_data = {}
     counts = {}
+
+    if not settings.is_sqlite and not session.in_transaction():
+        try:
+            await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
+        except Exception as iso_err:
+            logger.debug("Could not set REPEATABLE READ isolation for backup dump: %s", iso_err)
 
     for table_name, model_cls in TABLE_ORDER:
         stmt = select(model_cls)
@@ -255,8 +323,9 @@ async def create_backup(
     backup_dir = get_backup_dir()
     now = now_facility()
     timestamp_str = now.strftime("%Y%m%d_%H%M%S")
+    unique_suffix = uuid.uuid4().hex[:6]
     clean_type = "partial" if backup_type in ("partial", "db_only") else "full"
-    backup_id = f"backup_{clean_type}_{timestamp_str}"
+    backup_id = f"backup_{clean_type}_{timestamp_str}_{unique_suffix}"
     zip_filename = f"{backup_id}.zip"
     zip_path = backup_dir / zip_filename
 
@@ -278,14 +347,14 @@ async def create_backup(
                         fh,
                         ensure_ascii=False,
                         indent=2,
-                        default=lambda o: float(o) if isinstance(o, Decimal) else str(o),
+                        default=lambda o: str(o),
                     )
                 else:
                     json.dump(payload, fh, ensure_ascii=False, indent=2)
 
         await asyncio.to_thread(_write_json_sync, db_dump_file, db_dump["tables"], True)
 
-        included_components = ["database_export.json (дамп 20 таблиць БД)"]
+        included_components = [f"database_export.json (дамп {len(db_dump['counts'])} таблиць БД)"]
 
         # 2. If SQLite, safely copy database using SQLite backup API to capture active WAL transactions (BAK-10)
         if settings.is_sqlite:
@@ -356,13 +425,13 @@ async def create_backup(
                                 continue
                             src_file = Path(root_path) / file_name
                             try:
-                                if low_name.startswith(".env") and not low_name.endswith(".example"):
+                                if _is_env_secret_filename(low_name):
                                     _copy_env_redacted(src_file, cur_dest / file_name)
                                 else:
                                     shutil.copy2(src_file, cur_dest / file_name)
                                 total_server_files += 1
-                            except Exception:
-                                pass
+                            except Exception as copy_err:
+                                logger.warning("Failed to copy server file %s into backup: %s", src_file, copy_err)
 
             # Copy root project files (redact .env* except .example if present)
             for root_f in project_root.iterdir():
@@ -370,14 +439,16 @@ async def create_backup(
                 if root_f.is_file() and not any(low_root.endswith(ext) for ext in exclude_extensions):
                     if "service-account" in low_root or "service_account" in low_root:
                         continue
+                    if low_root in ("service_desk.db", "service_desk.db-wal", "service_desk.db-shm"):
+                        continue
                     try:
-                        if low_root.startswith(".env") and not low_root.endswith(".example"):
+                        if _is_env_secret_filename(low_root):
                             _copy_env_redacted(root_f, server_staging / root_f.name)
                         else:
                             shutil.copy2(root_f, server_staging / root_f.name)
                         total_server_files += 1
-                    except Exception:
-                        pass
+                    except Exception as copy_err:
+                        logger.warning("Failed to copy root file %s into backup: %s", root_f, copy_err)
 
             included_components.append(f"server_files/ ({total_server_files} файлів: вихідний код, медіа, скрипти)")
 
@@ -429,9 +500,7 @@ async def create_backup(
             tmp_zip_path.unlink(missing_ok=True)
             raise ValueError(f"Помилка цілісності створеного ZIP архіву: {corrupted}")
 
-        # Atomic rename to final path (BAK-04)
-        if zip_path.exists():
-            zip_path.unlink()
+        # Atomic replace to final path (BAK-04)
         tmp_zip_path.replace(zip_path)
 
         # Write .sha256 file alongside archive (BAK-05)
@@ -461,6 +530,7 @@ async def create_backup(
         return manifest
 
     finally:
+        _active_backup_files.discard(zip_path.name)
         # Cleanup temporary staging folder
         if staging_dir.exists():
             shutil.rmtree(staging_dir, ignore_errors=True)
@@ -513,7 +583,7 @@ def list_backups() -> List[Dict[str, Any]]:
                 "note": manifest.get("notes", ""),
                 "size_bytes": size_bytes,
                 "size_formatted": format_file_size(size_bytes),
-                "sha256": manifest.get("sha256", ""),
+                "sha256": manifest.get("sha256") or _read_companion_sha256(item) or "",
                 "table_records_count": table_counts,
                 "tables_count": manifest.get("tables_count", len(table_counts) if isinstance(table_counts, dict) else 0),
                 "records_count": manifest.get("records_count", sum(table_counts.values()) if isinstance(table_counts, dict) else 0),
@@ -533,7 +603,7 @@ def list_backups() -> List[Dict[str, Any]]:
                 "note": "",
                 "size_bytes": size_bytes,
                 "size_formatted": format_file_size(size_bytes),
-                "sha256": "",
+                "sha256": _read_companion_sha256(item) or "",
                 "table_records_count": {},
                 "tables_count": 0,
                 "records_count": 0,
@@ -649,10 +719,21 @@ async def restore_backup(
         raise FileNotFoundError(f"Файл резервної копії не знайдено: {zip_path.name}")
 
     backup_dir = get_backup_dir()
-    staging_dir = backup_dir / f"_staging_restore_{int(datetime.datetime.now().timestamp())}_{zip_path.stem}"
+    staging_dir = backup_dir / f"_staging_restore_{int(datetime.datetime.now().timestamp())}_{uuid.uuid4().hex[:6]}_{zip_path.stem}"
     staging_dir.mkdir(parents=True, exist_ok=True)
+    _active_backup_files.add(zip_path.name)
 
     try:
+        # 0. Verify companion .sha256 checksum before restoring if present (TZ10 K-2)
+        expected_sha = _read_companion_sha256(zip_path)
+        if expected_sha is not None:
+            actual_sha = await asyncio.to_thread(compute_sha256, zip_path)
+            if not hmac.compare_digest(actual_sha.lower(), expected_sha.lower()):
+                raise ValueError(
+                    f"Контрольна сума SHA-256 архіву '{zip_path.name}' не збігається з файлом .sha256! "
+                    "Відновлення скасовано для захисту цілісності даних."
+                )
+
         # 1. Safely unzip archive into staging (protects against Zip Slip, Zip Bomb, and corrupted zip)
         with zipfile.ZipFile(zip_path, "r") as zf:
             _safe_extract_zip(zf, staging_dir)
@@ -687,7 +768,13 @@ async def restore_backup(
             "canister_pools",
             "canister_transactions",
             "fuel_measurements",
+            "password_resets",
             "password_reset_tokens",
+            "email_verification_tokens",
+            "telegram_auth_sessions",
+            "revoked_tokens",
+            "auth_attempts",
+            "issued_reports",
             "idempotency_records",
         }
         required_tables = [t[0] for t in TABLE_ORDER if t[0] not in optional_restore_tables]
@@ -707,69 +794,15 @@ async def restore_backup(
             notes=f"Автоматичний snapshot безпеки перед відновленням з {zip_path.name}"
         )
 
-        # 4. Clear database tables
-        if settings.is_sqlite:
-            await session.execute(text("PRAGMA foreign_keys = OFF;"))
-
-        # Delete in reverse topological order
-        for m2m_name, m2m_table in reversed(M2M_TABLES):
-            await session.execute(delete(m2m_table))
-
-        for table_name, model_cls in reversed(TABLE_ORDER):
-            await session.execute(delete(model_cls))
-
-        # 5. Populate database in forward topological order
-        restored_counts = {}
-        for table_name, model_cls in TABLE_ORDER:
-            rows = tables_data.get(table_name, [])
-            if rows:
-                cleaned_rows = prepare_rows_for_insert(model_cls, rows)
-                await session.execute(insert(model_cls), cleaned_rows)
-            restored_counts[table_name] = len(rows)
-
-        for m2m_name, m2m_table in M2M_TABLES:
-            rows = tables_data.get(m2m_name, [])
-            if rows:
-                await session.execute(insert(m2m_table), rows)
-            restored_counts[m2m_name] = len(rows)
-
-        if settings.is_sqlite:
-            # BAK-03: Re-enable foreign keys and verify integrity check
-            await session.execute(text("PRAGMA foreign_keys = ON;"))
-            fk_check = (await session.execute(text("PRAGMA foreign_key_check;"))).all()
-            if fk_check:
-                raise ValueError(f"Помилка цілісності зовнішніх ключів SQLite після відновлення: {fk_check}")
-        else:
-            # BAK-02: PostgreSQL sequence reset for tables with autoincrement ID (safe sequence detection)
-            for table_name, model_cls in TABLE_ORDER:
-                if "id" in model_cls.__table__.columns:
-                    seq_check_sql = text(f"SELECT pg_get_serial_sequence('{table_name}', 'id');")
-                    seq_res = await session.execute(seq_check_sql)
-                    seq_name = seq_res.scalar()
-                    if seq_name:
-                        setval_sql = text(f"""
-                            SELECT setval(
-                                '{seq_name}',
-                                COALESCE((SELECT MAX(id) FROM {table_name}), 1),
-                                (SELECT MAX(id) FROM {table_name}) IS NOT NULL
-                            );
-                        """)
-                        await session.execute(setval_sql)
-
-        await session.commit()
-
-        # 6. Refresh in-memory system settings cache
-        await load_system_settings(session)
-
-        # 7. Restore media files (uploads) if requested
-        restored_files_count = 0
+        # 3b. Stage media files (uploads) BEFORE committing DB changes (TZ10 K-3)
+        staged_uploads_plan: List[tuple] = []
+        uploads_dest = Path(settings.UPLOAD_DIR).resolve()
+        uploads_stage_dir = staging_dir / "_staged_uploads"
         if restore_files:
-            uploads_dest = Path(settings.UPLOAD_DIR).resolve()
             uploads_dest.mkdir(parents=True, exist_ok=True)
-
             potential_sources = [
                 staging_dir / "server_files" / "uploads",
-                staging_dir / "uploads"
+                staging_dir / "uploads",
             ]
             for u_src in potential_sources:
                 if u_src.exists() and u_src.is_dir():
@@ -778,11 +811,115 @@ async def restore_backup(
                         cur_target = (uploads_dest / rel_dir).resolve()
                         if not cur_target.is_relative_to(uploads_dest):
                             continue
-                        cur_target.mkdir(parents=True, exist_ok=True)
+                        cur_stage = uploads_stage_dir / rel_dir
+                        cur_stage.mkdir(parents=True, exist_ok=True)
                         for f_name in files:
                             safe_f = Path(f_name).name
-                            shutil.copy2(Path(root) / safe_f, cur_target / safe_f)
-                            restored_files_count += 1
+                            src_f = Path(root) / safe_f
+                            staged_f = cur_stage / safe_f
+                            final_f = cur_target / safe_f
+                            shutil.copy2(src_f, staged_f)
+                            staged_uploads_plan.append((staged_f, final_f))
+
+        # 4. Clear & populate database tables with guaranteed PRAGMA foreign_keys restore (TZ10 K-5)
+        restored_counts = {}
+        db_restore_ok = False
+        try:
+            if settings.is_sqlite:
+                await session.execute(text("PRAGMA foreign_keys = OFF;"))
+
+            # Delete in reverse topological order
+            for m2m_name, m2m_table in reversed(M2M_TABLES):
+                await session.execute(delete(m2m_table))
+
+            for table_name, model_cls in reversed(TABLE_ORDER):
+                await session.execute(delete(model_cls))
+
+            # 5. Populate database in forward topological order
+            for table_name, model_cls in TABLE_ORDER:
+                rows = tables_data.get(table_name)
+                if rows is None and table_name == "password_resets":
+                    rows = tables_data.get("password_reset_tokens", [])
+                rows = rows or []
+                if rows:
+                    cleaned_rows = prepare_rows_for_insert(model_cls, rows)
+                    await session.execute(insert(model_cls), cleaned_rows)
+                restored_counts[table_name] = len(rows)
+
+            for m2m_name, m2m_table in M2M_TABLES:
+                rows = tables_data.get(m2m_name, [])
+                if rows:
+                    await session.execute(insert(m2m_table), rows)
+                restored_counts[m2m_name] = len(rows)
+
+            if settings.is_sqlite:
+                await session.execute(text("PRAGMA foreign_keys = ON;"))
+                fk_check = (await session.execute(text("PRAGMA foreign_key_check;"))).all()
+                if fk_check:
+                    raise ValueError(f"Помилка цілісності зовнішніх ключів SQLite після відновлення: {fk_check}")
+            else:
+                for table_name, model_cls in TABLE_ORDER:
+                    if "id" in model_cls.__table__.columns:
+                        seq_check_sql = text(f"SELECT pg_get_serial_sequence('{table_name}', 'id');")
+                        seq_res = await session.execute(seq_check_sql)
+                        seq_name = seq_res.scalar()
+                        if seq_name:
+                            setval_sql = text(f"""
+                                SELECT setval(
+                                    '{seq_name}',
+                                    COALESCE((SELECT MAX(id) FROM {table_name}), 1),
+                                    (SELECT MAX(id) FROM {table_name}) IS NOT NULL
+                                );
+                            """)
+                            await session.execute(setval_sql)
+            db_restore_ok = True
+        finally:
+            if settings.is_sqlite:
+                if not db_restore_ok:
+                    try:
+                        await session.rollback()
+                    except Exception:
+                        pass
+                try:
+                    await session.execute(text("PRAGMA foreign_keys = ON;"))
+                except Exception as fk_err:
+                    logger.warning("Failed to re-enable SQLite foreign_keys pragma: %s", fk_err)
+
+        # 6. Apply staged uploads before DB commit so copy failures roll back DB (TZ10 K-3)
+        restored_files_count = 0
+        overwritten_backups: List[tuple] = []
+        created_files: List[Path] = []
+        rollback_uploads_dir = staging_dir / "_rollback_uploads"
+        try:
+            for idx, (staged_f, final_f) in enumerate(staged_uploads_plan):
+                final_f.parent.mkdir(parents=True, exist_ok=True)
+                if final_f.exists():
+                    rb_file = rollback_uploads_dir / f"{idx}_{final_f.name}"
+                    rb_file.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(final_f, rb_file)
+                    overwritten_backups.append((rb_file, final_f))
+                else:
+                    created_files.append(final_f)
+                shutil.copy2(staged_f, final_f)
+                restored_files_count += 1
+        except Exception:
+            await session.rollback()
+            for rb_file, final_f in overwritten_backups:
+                try:
+                    shutil.copy2(rb_file, final_f)
+                except Exception as rb_err:
+                    logger.error("Failed to rollback overwritten upload %s: %s", final_f, rb_err)
+            for cf in created_files:
+                try:
+                    cf.unlink(missing_ok=True)
+                except Exception as rb_err:
+                    logger.error("Failed to cleanup created upload %s: %s", cf, rb_err)
+            raise
+
+        await session.commit()
+
+        # 7. Refresh in-memory system settings cache
+        await load_system_settings(session)
 
         # 8. Audit log
         total_records = sum(restored_counts.values())
@@ -843,6 +980,8 @@ def rotate_backups(keep_count: int = 7) -> List[str]:
         if is_full and full_count <= 1:
             continue
 
+        if extra["filename"] in _active_backup_files:
+            continue
         target = backup_dir / extra["filename"]
         if target.exists():
             target.unlink(missing_ok=True)
@@ -929,10 +1068,18 @@ async def run_backup_scheduler():
 
             # Trigger only inside the schedule window and only once per schedule period
             if in_schedule_window and not already_run:
-                last_run_day = today_str
                 print(f"[BACKUP_SCHEDULER] Triggering scheduled {b_type} backup at {now} (scheduled for {schedule_time})...", flush=True)
 
                 async with AsyncSessionLocal() as session:
+                    # Re-check PostgreSQL advisory lock so multiple workers do not run simultaneously (TZ10 MP-4)
+                    if not settings.is_sqlite:
+                        try:
+                            lock_res = await session.execute(text("SELECT pg_try_advisory_xact_lock(78916002);"))
+                            if not bool(lock_res.scalar()):
+                                continue
+                        except Exception:
+                            pass
+
                     await create_backup(
                         session=session,
                         backup_type=b_type,
@@ -941,13 +1088,14 @@ async def run_backup_scheduler():
                         notes=f"Автоматичний бекап за розкладом ({schedule_time})"
                     )
 
+                    # Mark day complete ONLY after create_backup succeeds (TZ10 K-7)
+                    last_run_day = today_str
                     try:
                         from backend.app.services.settings_service import update_system_settings, set_runtime_setting
                         set_runtime_setting("backup_last_auto_run_date", today_str)
                         await update_system_settings(session, {"backup_last_auto_run_date": today_str})
                     except Exception as e:
-                        import logging as _logging
-                        _logging.getLogger("sd_gen016.backup").warning(
+                        logger.warning(
                             "Failed to persist backup_last_auto_run_date: %s",
                             e,
                             exc_info=True,

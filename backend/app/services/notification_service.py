@@ -86,33 +86,43 @@ async def get_or_create_vapid_keys(db: AsyncSession) -> Tuple[str, str, str]:
             sub_claim = _clean_sub_claim(sub_row.value_json if sub_row else None)
 
             if pub_row and priv_row:
+                from backend.app.core.secrets import decrypt_secret, encrypt_secret, is_encrypted_secret
                 try:
                     pub_clean = json.loads(pub_row.value_json)
                 except Exception:
                     pub_clean = pub_row.value_json
                 try:
-                    priv_clean = json.loads(priv_row.value_json)
+                    raw_priv = json.loads(priv_row.value_json)
                 except Exception:
-                    priv_clean = priv_row.value_json
+                    raw_priv = priv_row.value_json
+                priv_is_encrypted = is_encrypted_secret(raw_priv)
+                priv_clean = decrypt_secret(raw_priv) if priv_is_encrypted else str(raw_priv or "")
 
                 # NOTIF-01: Перевіряємо валідність приватного ключа та відповідність публічного
                 try:
                     parsed_vapid = Vapid.from_pem(str(priv_clean).encode("utf-8"))
                     expected_pub = _derive_vapid_public_b64(parsed_vapid)
-                    if str(pub_clean).strip() == expected_pub:
-                        return expected_pub, priv_clean, sub_claim
-                    logger.warning("NOTIF-01: Невідповідність VAPID публічного і приватного ключів. Синхронізуємо публічний ключ.")
-                    pub_row.value_json = json.dumps(expected_pub)
-                    await db.commit()
+                    dirty = False
+                    if str(pub_clean).strip() != expected_pub:
+                        logger.warning("NOTIF-01: Невідповідність VAPID публічного і приватного ключів. Синхронізуємо публічний ключ.")
+                        pub_row.value_json = json.dumps(expected_pub)
+                        dirty = True
+                    if not priv_is_encrypted and priv_clean:
+                        priv_row.value_json = json.dumps(encrypt_secret(priv_clean))
+                        dirty = True
+                    if dirty:
+                        await db.commit()
                     return expected_pub, priv_clean, sub_claim
                 except Exception as ex:
                     logger.warning("NOTIF-01: Пошкоджений VAPID приватний ключ (%s). Виконується контрольоване перестворення пари ключів.", ex)
 
             # Generate new VAPID EC P-256 keys
+            from backend.app.core.secrets import encrypt_secret
             vapid = Vapid()
             vapid.generate_keys()
             new_pub_b64 = _derive_vapid_public_b64(vapid)
             new_priv_pem = vapid.private_pem().decode("utf-8")
+            encrypted_priv_pem = encrypt_secret(new_priv_pem)
 
             # Persist / Upsert in database atomically
             if pub_row:
@@ -121,9 +131,9 @@ async def get_or_create_vapid_keys(db: AsyncSession) -> Tuple[str, str, str]:
                 db.add(SystemSetting(key="vapid_public_key", value_json=json.dumps(new_pub_b64), description="VAPID Web Push Public Key (base64url)"))
 
             if priv_row:
-                priv_row.value_json = json.dumps(new_priv_pem)
+                priv_row.value_json = json.dumps(encrypted_priv_pem)
             else:
-                db.add(SystemSetting(key="vapid_private_key_pem", value_json=json.dumps(new_priv_pem), description="VAPID Web Push Private Key (PEM)"))
+                db.add(SystemSetting(key="vapid_private_key_pem", value_json=json.dumps(encrypted_priv_pem), description="VAPID Web Push Private Key (PEM, encrypted)"))
 
             if not sub_row:
                 db.add(SystemSetting(key="vapid_claims_sub", value_json=json.dumps(sub_claim), description="VAPID Web Push Subject Claim"))

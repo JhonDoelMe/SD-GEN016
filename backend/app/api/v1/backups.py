@@ -398,6 +398,7 @@ async def upload_and_restore_backup(
             detail=str(ve)
         )
     except Exception as e:
+        saved_path.unlink(missing_ok=True)
         logger.error(f"Error restoring uploaded backup {target_name}: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

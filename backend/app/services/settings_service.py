@@ -246,6 +246,7 @@ SERVER_ONLY_SETTING_KEYS: frozenset[str] = frozenset({
     "tracebox_url",
     "tracebox_api_key",
     "tracebox_browser_api_key",
+    "vapid_private_key_pem",
 })
 
 # Secret values encrypted at rest inside `system_settings` using Fernet (`enc:v1:`)
@@ -261,6 +262,7 @@ SECRET_SETTING_KEYS: frozenset[str] = frozenset({
     "google_client_secret",
     "tracebox_api_key",
     "tracebox_browser_api_key",
+    "vapid_private_key_pem",
 })
 
 # Mapping from DB key -> .env attribute name for seamless migration / fallback
