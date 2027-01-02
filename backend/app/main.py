@@ -853,19 +853,30 @@ if FRONTEND_DIR.exists():
         if not target_file.is_relative_to(uploads_base) or not target_file.is_file():
             return JSONResponse({"error": "Файл не знайдено"}, status_code=404)
 
-        # Enforce facility isolation (IDOR fix) for receipt photos
+        # Allowlist permitted upload subdirectories and safe raster image extensions
         rel_posix = target_file.relative_to(uploads_base).as_posix()
+        allowed_upload_exts = {".webp", ".png", ".jpg", ".jpeg", ".gif", ".bmp"}
+        if (
+            not rel_posix.startswith(("avatars/", "receipts/"))
+            or target_file.suffix.lower() not in allowed_upload_exts
+        ):
+            return JSONResponse({"error": "Файл не знайдено"}, status_code=404)
+
+        # Enforce facility isolation (IDOR fix) for receipt photos (with stock.facility_id fallback)
         if rel_posix.startswith("receipts/"):
             from backend.app.api.deps import is_user_admin_or_super
-            from backend.app.models.fuel import FuelReceipt
+            from backend.app.models.fuel import FuelReceipt, FuelStock
             if not is_user_admin_or_super(user):
                 if not user.facility_id:
                     return JSONResponse({"error": "Доступ заборонено"}, status_code=403)
                 cand_paths = (f"/uploads/{rel_posix}", rel_posix, f"uploads/{rel_posix}")
                 receipt_res = await db.execute(
-                    select(FuelReceipt.facility_id).where(FuelReceipt.photo_path.in_(cand_paths))
+                    select(FuelReceipt.facility_id, FuelStock.facility_id)
+                    .outerjoin(FuelStock, FuelReceipt.stock_id == FuelStock.id)
+                    .where(FuelReceipt.photo_path.in_(cand_paths))
                 )
-                receipt_fac_id = receipt_res.scalar_one_or_none()
+                row = receipt_res.first()
+                receipt_fac_id = (row[0] if row[0] is not None else row[1]) if row is not None else None
                 if receipt_fac_id is None or int(receipt_fac_id) != int(user.facility_id):
                     return JSONResponse({"error": "Доступ заборонено"}, status_code=403)
 

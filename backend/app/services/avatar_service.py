@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import io
+import os
 import time
+import uuid
 from pathlib import Path
 from typing import Optional
 
@@ -17,7 +19,6 @@ MAX_AVATAR_BYTES = 5 * 1024 * 1024  # 5 MB
 MAX_AVATAR_PIXELS = 25_000_000  # 5000 x 5000 max pixel budget against decompression bombs
 AVATAR_SIZE = (256, 256)
 ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP", "GIF", "BMP"}
-Image.MAX_IMAGE_PIXELS = MAX_AVATAR_PIXELS
 
 
 def _process_and_write_avatar_sync(raw_bytes: bytes, user_id: int) -> str:
@@ -44,7 +45,7 @@ def _process_and_write_avatar_sync(raw_bytes: bytes, user_id: int) -> str:
             avatars_dir = uploads_root / "avatars"
             avatars_dir.mkdir(parents=True, exist_ok=True)
 
-            filename = f"user_{user_id}_{int(time.time() * 1000)}.webp"
+            filename = f"user_{user_id}_{int(time.time() * 1000)}_{uuid.uuid4().hex[:8]}.webp"
             target_path = (avatars_dir / filename).resolve()
             if not target_path.is_relative_to(uploads_root):
                 raise HTTPException(
@@ -52,7 +53,16 @@ def _process_and_write_avatar_sync(raw_bytes: bytes, user_id: int) -> str:
                     detail="Некоректний шлях збереження аватара.",
                 )
 
-            fitted.save(target_path, format="WEBP", quality=85, method=4)
+            tmp_path = target_path.with_suffix(".tmp")
+            try:
+                fitted.save(tmp_path, format="WEBP", quality=85, method=4)
+                os.replace(tmp_path, target_path)
+            except OSError as exc:
+                tmp_path.unlink(missing_ok=True)
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Помилка запису файлу аватара на диск.",
+                ) from exc
             return f"avatars/{filename}"
     except HTTPException:
         raise

@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import datetime
 import io
+import os
 import time
+import uuid
 from pathlib import Path
 from typing import Optional
 
@@ -18,7 +20,6 @@ MAX_RECEIPT_PHOTO_BYTES = 10 * 1024 * 1024  # 10 MB
 MAX_RECEIPT_PHOTO_PIXELS = 36_000_000  # 6000 x 6000 max pixel budget against decompression bombs
 MAX_RECEIPT_DIMENSION = 1600  # Preserve readability of receipt text while keeping file ~150-250 KB
 ALLOWED_RECEIPT_FORMATS = {"JPEG", "PNG", "WEBP", "GIF", "BMP"}
-Image.MAX_IMAGE_PIXELS = max(Image.MAX_IMAGE_PIXELS or 0, MAX_RECEIPT_PHOTO_PIXELS)
 
 
 def _process_and_write_receipt_photo_sync(raw_bytes: bytes, receipt_id: int) -> str:
@@ -57,7 +58,7 @@ def _process_and_write_receipt_photo_sync(raw_bytes: bytes, receipt_id: int) -> 
                 )
             target_dir.mkdir(parents=True, exist_ok=True)
 
-            filename = f"receipt_{receipt_id}_{int(time.time() * 1000)}.webp"
+            filename = f"receipt_{receipt_id}_{int(time.time() * 1000)}_{uuid.uuid4().hex[:8]}.webp"
             target_path = (target_dir / filename).resolve()
             if not target_path.is_relative_to(uploads_root):
                 raise HTTPException(
@@ -65,7 +66,16 @@ def _process_and_write_receipt_photo_sync(raw_bytes: bytes, receipt_id: int) -> 
                     detail="Некоректний шлях збереження фото чека.",
                 )
 
-            transposed.save(target_path, format="WEBP", quality=84, method=4)
+            tmp_path = target_path.with_suffix(".tmp")
+            try:
+                transposed.save(tmp_path, format="WEBP", quality=84, method=4)
+                os.replace(tmp_path, target_path)
+            except OSError as exc:
+                tmp_path.unlink(missing_ok=True)
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Помилка запису файлу фото чека на диск.",
+                ) from exc
             return f"{rel_dir.as_posix()}/{filename}"
     except HTTPException:
         raise
@@ -87,7 +97,7 @@ async def save_receipt_photo(upload: UploadFile, receipt_id: int) -> str:
         total += len(chunk)
         if total > MAX_RECEIPT_PHOTO_BYTES:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                 detail="Розмір файлу фото чека перевищує 10 МБ.",
             )
         chunks.append(chunk)

@@ -393,17 +393,22 @@ async def upload_receipt_photo(
     old_path = receipt.photo_path
     new_path = await save_receipt_photo(file, receipt.id)
     receipt.photo_path = new_path
-    await db.flush()
-    await log_audit(
-        db=db,
-        action="FUEL_RECEIPT_PHOTO_UPLOADED",
-        entity_type="FuelReceipt",
-        entity_id=str(receipt.id),
-        user_id=current_user.id,
-        details={"receipt_number": receipt.receipt_number, "photo_path": new_path},
-        ip_address=get_client_ip(request),
-    )
-    await db.commit()
+    try:
+        await db.flush()
+        await log_audit(
+            db=db,
+            action="FUEL_RECEIPT_PHOTO_UPLOADED",
+            entity_type="FuelReceipt",
+            entity_id=str(receipt.id),
+            user_id=current_user.id,
+            details={"receipt_number": receipt.receipt_number, "photo_path": new_path},
+            ip_address=get_client_ip(request),
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        delete_receipt_photo_file(new_path)
+        raise
     if old_path and old_path != new_path:
         delete_receipt_photo_file(old_path)
     return await _build_receipt_out(db, receipt)

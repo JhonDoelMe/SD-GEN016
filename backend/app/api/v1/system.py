@@ -1321,9 +1321,18 @@ async def apply_system_update_from_upload(
     if not file.filename or not file.filename.lower().endswith(".zip"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Оберіть файл формату .zip")
 
-    content = await file.read()
-    if len(content) > 50 * 1024 * 1024:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Файл перевищує 50 МБ")
+    max_update_bytes = 50 * 1024 * 1024
+    chunks = []
+    total_read = 0
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        total_read += len(chunk)
+        if total_read > max_update_bytes:
+            raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Файл перевищує 50 МБ")
+        chunks.append(chunk)
+    content = b"".join(chunks)
 
     try:
         res = apply_server_update_zip(content)

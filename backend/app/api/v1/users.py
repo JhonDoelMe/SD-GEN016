@@ -528,17 +528,22 @@ async def admin_upload_user_avatar(
     new_path = await save_user_avatar(file, target_user.id)
     target_user.avatar_path = new_path
 
-    await db.flush()
-    await log_audit(
-        db=db,
-        action="USER_AVATAR_UPDATED",
-        entity_type="User",
-        entity_id=str(target_user.id),
-        user_id=current_user.id,
-        details={"login": target_user.login, "avatar_path": new_path},
-        ip_address=get_client_ip(request),
-    )
-    await db.commit()
+    try:
+        await db.flush()
+        await log_audit(
+            db=db,
+            action="USER_AVATAR_UPDATED",
+            entity_type="User",
+            entity_id=str(target_user.id),
+            user_id=current_user.id,
+            details={"login": target_user.login, "avatar_path": new_path},
+            ip_address=get_client_ip(request),
+        )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        delete_avatar_file(new_path)
+        raise
     if old_path and old_path != new_path:
         delete_avatar_file(old_path)
     return target_user
