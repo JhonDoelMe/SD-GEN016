@@ -5,6 +5,27 @@
 
 ---
 
+## [v6.13.0] — 2027-01-02 — Касова книга чеків пального та великий безпековий реліз (ТЗ №9–18), міграція `022` (`versionCode: 76`)
+
+### Звітність та експорт
+- `backend/app/services/fuel_ledger_pdf_service.py`, `backend/app/api/v1/reports.py`: відновлено та посилено **касову книгу чеків пального (PDF A4 Landscape, PAdES)** з фільтром фото, чорно-білим режимом, очищенням EXIF та захистом від symlink/pixel bombs (`6e1bfb6`).
+
+### Безпека та надійність (ТЗ №9–18)
+- **ТЗ №9 — Сповіщення (`72e1299`):** посилено ізоляцію сповіщень/підписок і захист від IDOR.
+- **ТЗ №10 — Бекапи та відновлення (`6103b1e`):** staging `uploads` до DB commit, гарантоване відновлення `PRAGMA foreign_keys = ON` після `rollback()` у SQLite, захист секретів та атомарної публікації архівів.
+- **ТЗ №11 — Офлайн-синхронізація Android/PWA (`830dd46`):** посилено ідемпотентність, атомарність SQLite-черги, відновлення `syncing`-операцій та `OfflineAuthVault`.
+- **ТЗ №12 — OTA, підписані оновлення та rollback (`b223031`):** посилено перевірку Ed25519/SHA-256 та безпечний rollback.
+- **ТЗ №13 — База даних, Alembic та startup (`5c313b7`):** додано міграцію `022_reconcile_missing_tables_and_cols.py`, усунено legacy-сброс `maintenance_schedules`, додано PostgreSQL advisory lock на старті.
+- **ТЗ №14 — Android Native Security (`e3ca3dc`):** посилено `FileDownloadPlugin`, `file_paths.xml`, `OfflineAuthVault` та `MainActivity`.
+- **ТЗ №15 — Зовнішні інтеграції (`6f63900`):** виправлено обробку застарілого кешу YASNO/Alerts за попередній день та backoff при помилках.
+- **ТЗ №16 — Frontend / PWA Web Security (`9e1e2fd`):** посилено екранування в `checkDomainIntegrity()` та валідацію URL-схеми в `getApiBaseUrl()`.
+- **ТЗ №17 — Фонові процеси та multi-worker (`c29d0fc`):** session-level PostgreSQL advisory locks (`pg_try_advisory_lock`/`pg_advisory_unlock`) у `operational_guard_service.py` та `backup_service.py`, чесний трекінг `run_errors`.
+- **ТЗ №18 — File Upload / Storage / File Access (`6b42a45`):** очищення orphan-файлів при помилці `db.commit()`, UUID-суфікси та атомарний запис `.tmp` + `os.replace`, потокове обмеження 50 МБ на ZIP upload, allowlist піддиректорій/розширень на `/uploads/`, fallback `stock.facility_id`, `HTTP 413` для чеків та `HTTP 500` при помилках ФС.
+
+### Документація та артефакти
+- Синхронізовано `README.md`, `docs/releases/RELEASE_NOTES_v6.13.0.md`, `docs/releases/README.md`, заголовки `docs/*.md` та `frontend/views/modals-legal.html` до `v6.13.0` (`versionCode: 76`).
+- Зібрано й підписано оновлені артефакти: Android Release APK, Web-OTA ZIP (Ed25519) та Server Install ZIP (Ed25519).
+
 ## [v6.12.0] — 2027-01-01 — Великий безпековий реліз (ТЗ №1–8), міграція `021` та оновлені артефакти (`versionCode: 75`)
 
 ### База даних та міграції

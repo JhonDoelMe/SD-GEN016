@@ -675,7 +675,8 @@ async def test_alerts_in_ua_empty_timeout_message_formatted(caplog):
     orig_cache = dict(alert_service._GLOBAL_ALERTS_IN_UA_CACHE)
     try:
         # Warm cache fallback -> INFO with ReadTimeout name, no ERROR
-        alert_service._GLOBAL_ALERTS_IN_UA_CACHE.update({"alerts": [], "fetched_at": 1.0, "last_modified": None})
+        import time
+        alert_service._GLOBAL_ALERTS_IN_UA_CACHE.update({"alerts": [], "fetched_at": time.time() - 5.0, "last_modified": None})
         caplog.clear()
         with caplog.at_level(logging.INFO, logger="sd_gen016.alerts"):
             with patch.object(httpx.AsyncClient, "get", side_effect=httpx.ReadTimeout("")):
