@@ -46,7 +46,10 @@
       sessionStorage.clear();
     } catch (e) {}
 
-    const officialUrl = `https://${primaryDomain}`;
+    const _escHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const safeHost = _escHtml(currentHost);
+    const safePrimary = _escHtml(primaryDomain);
+    const officialUrl = `https://${encodeURIComponent(primaryDomain)}`;
 
     // 2. Render blocking alert and auto-redirect to official domain
     const renderAlert = () => {
@@ -56,13 +59,13 @@
             <div style="font-size: 56px; margin-bottom: 16px; line-height: 1;">🚨</div>
             <h1 style="color: #ef4444; font-size: 22px; font-weight: 700; margin: 0 0 12px;">УВАГА: НЕБЕЗПЕЧНИЙ САЙТ-КЛОН!</h1>
             <p style="color: #cbd5e1; font-size: 15px; line-height: 1.6; margin: 0 0 14px;">
-              Ви перейшли за сторонньою несанкціонованою адресою (<span style="color: #f87171; font-weight: 600;">${currentHost}</span>).
+              Ви перейшли за сторонньою несанкціонованою адресою (<span style="color: #f87171; font-weight: 600;">${safeHost}</span>).
             </p>
             <p style="color: #94a3b8; font-size: 13.5px; line-height: 1.5; margin: 0 0 24px;">
               Введення будь-яких логінів та паролів на цьому дзеркалі суворо заблоковано для запобігання перехопленню конфіденційних даних та облікових записів.
             </p>
             <a href="${officialUrl}" style="display: inline-block; background: #2563eb; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 15px; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);">
-              Перейти на офіційний сайт ${primaryDomain}
+              Перейти на офіційний сайт ${safePrimary}
             </a>
             <div style="margin-top: 16px; font-size: 12px; color: #64748b;">
               Автоматичне перенаправлення через 4 секунди...
@@ -108,7 +111,10 @@ window.getDefaultNativeServerUrl = function() {
 window.getApiBaseUrl = function() {
   const customHost = localStorage.getItem('sd_server_host');
   if (customHost && customHost.trim()) {
-    return customHost.trim().replace(/\/+$/, '');
+    const trimmed = customHost.trim().replace(/\/+$/, '');
+    if (/^https:\/\//i.test(trimmed) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(trimmed)) {
+      return trimmed;
+    }
   }
   // When running inside Capacitor / native Android APK or file:// protocol
   if (window.Capacitor || window.location.protocol === 'capacitor:' || window.location.protocol === 'file:') {
