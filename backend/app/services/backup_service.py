@@ -1071,41 +1071,50 @@ async def run_backup_scheduler():
                 print(f"[BACKUP_SCHEDULER] Triggering scheduled {b_type} backup at {now} (scheduled for {schedule_time})...", flush=True)
 
                 async with AsyncSessionLocal() as session:
-                    # Re-check PostgreSQL advisory lock so multiple workers do not run simultaneously (TZ10 MP-4)
+                    # Use session-level advisory lock so it survives create_backup() commit (TZ17 K-3)
+                    lock_held_pg = False
                     if not settings.is_sqlite:
                         try:
-                            lock_res = await session.execute(text("SELECT pg_try_advisory_xact_lock(78916002);"))
+                            lock_res = await session.execute(text("SELECT pg_try_advisory_lock(78916002);"))
                             if not bool(lock_res.scalar()):
                                 continue
+                            lock_held_pg = True
                         except Exception:
-                            pass
+                            lock_held_pg = False
 
-                    await create_backup(
-                        session=session,
-                        backup_type=b_type,
-                        creator="SYSTEM_SCHEDULER",
-                        creator_ip="127.0.0.1",
-                        notes=f"Автоматичний бекап за розкладом ({schedule_time})"
-                    )
-
-                    # Mark day complete ONLY after create_backup succeeds (TZ10 K-7)
-                    last_run_day = today_str
                     try:
-                        from backend.app.services.settings_service import update_system_settings, set_runtime_setting
-                        set_runtime_setting("backup_last_auto_run_date", today_str)
-                        await update_system_settings(session, {"backup_last_auto_run_date": today_str})
-                    except Exception as e:
-                        logger.warning(
-                            "Failed to persist backup_last_auto_run_date: %s",
-                            e,
-                            exc_info=True,
-                            extra={"component": "backup_scheduler", "operation": "persist_state"},
+                        await create_backup(
+                            session=session,
+                            backup_type=b_type,
+                            creator="SYSTEM_SCHEDULER",
+                            creator_ip="127.0.0.1",
+                            notes=f"Автоматичний бекап за розкладом ({schedule_time})"
                         )
-                        print(f"[BACKUP_SCHEDULER] Failed to persist backup_last_auto_run_date: {e}", flush=True)
 
-                    removed = rotate_backups(retention_count)
-                    if removed:
-                        print(f"[BACKUP_SCHEDULER] Rotated {len(removed)} old backups: {removed}", flush=True)
+                        # Mark day complete ONLY after create_backup succeeds (TZ10 K-7)
+                        last_run_day = today_str
+                        try:
+                            from backend.app.services.settings_service import update_system_settings, set_runtime_setting
+                            set_runtime_setting("backup_last_auto_run_date", today_str)
+                            await update_system_settings(session, {"backup_last_auto_run_date": today_str})
+                        except Exception as e:
+                            logger.warning(
+                                "Failed to persist backup_last_auto_run_date: %s",
+                                e,
+                                exc_info=True,
+                                extra={"component": "backup_scheduler", "operation": "persist_state"},
+                            )
+                            print(f"[BACKUP_SCHEDULER] Failed to persist backup_last_auto_run_date: {e}", flush=True)
+
+                        removed = rotate_backups(retention_count)
+                        if removed:
+                            print(f"[BACKUP_SCHEDULER] Rotated {len(removed)} old backups: {removed}", flush=True)
+                    finally:
+                        if lock_held_pg:
+                            try:
+                                await session.execute(text("SELECT pg_advisory_unlock(78916002);"))
+                            except Exception as unlock_err:
+                                logger.warning("Failed to release backup scheduler advisory lock: %s", unlock_err)
 
         except asyncio.CancelledError:
             print("[BACKUP_SCHEDULER] Worker cancelled.", flush=True)

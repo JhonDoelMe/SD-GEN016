@@ -1,9 +1,12 @@
 import asyncio
 import datetime
+import logging
 from typing import Dict, Any, List, Optional
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, text
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
+
+logger = logging.getLogger("sd_gen016.guard")
 
 from backend.app.database import AsyncSessionLocal
 from backend.app.models.generator import Generator, GeneratorRun, GeneratorSchedule
@@ -44,7 +47,8 @@ async def check_operational_guardrails(db: AsyncSession) -> Dict[str, Any]:
         "heartbeats_sent": 0,
         "warmup_done_sent": 0,
         "warmup_due_sent": 0,
-        "active_runs_checked": 0
+        "active_runs_checked": 0,
+        "errors": 0,
     }
 
     # Query all active runs with generators, schedules, and maintenance schedules eagerly loaded
@@ -79,6 +83,8 @@ async def check_operational_guardrails(db: AsyncSession) -> Dict[str, Any]:
     except Exception:
         heartbeat_interval_hours = 4.0
 
+    run_errors = 0
+    last_run_err: Optional[str] = None
     for run in active_runs:
         # OPG-09: Isolate errors per generator run so one failure does not halt check of others
         try:
@@ -284,6 +290,15 @@ async def check_operational_guardrails(db: AsyncSession) -> Dict[str, Any]:
                 await check_and_notify_low_fuel(db, gen, live_fuel_l)
             await check_and_notify_maintenance_due(db, gen.id, current_hours=live_hours)
         except Exception as run_err:
+            run_errors += 1
+            last_run_err = str(run_err)
+            logger.error(
+                "Error processing generator run %s: %s",
+                getattr(run, "id", None),
+                run_err,
+                exc_info=True,
+                extra={"component": "operational_guard", "operation": "check_run"},
+            )
             print(f"[GUARD] Error processing generator run {getattr(run, 'id', None)}: {run_err}", flush=True)
             continue
 
@@ -292,10 +307,15 @@ async def check_operational_guardrails(db: AsyncSession) -> Dict[str, Any]:
     # -------------------------------------------------------------
     results["warmup_due_sent"] = await _check_preventive_warmup_due_notifications(db, current_time)
 
-    # Update health monitoring registry on successful check (OPG-18)
-    guard_health_status["last_successful_check"] = now_utc().isoformat()
-    guard_health_status["consecutive_failures"] = 0
-    guard_health_status["last_error"] = None
+    # Update health monitoring registry honestly (TZ17 K-1)
+    results["errors"] = run_errors
+    if run_errors > 0:
+        guard_health_status["consecutive_failures"] += 1
+        guard_health_status["last_error"] = last_run_err or f"{run_errors} generator run check(s) failed"
+    else:
+        guard_health_status["last_successful_check"] = now_utc().isoformat()
+        guard_health_status["consecutive_failures"] = 0
+        guard_health_status["last_error"] = None
     return results
 
 
@@ -589,7 +609,7 @@ async def check_and_send_weekly_digest(db: AsyncSession) -> bool:
 async def run_operational_guard_loop(interval_seconds: int = 30):
     """
     Background worker that runs every `interval_seconds` to enforce operational safeguards.
-    Monitored via guard_health_status (OPG-18).
+    Monitored via guard_health_status (OPG-18) and serialized across workers via PostgreSQL advisory lock (TZ17 K-2).
     """
     print(f"[GUARD] Operational guard loop started (interval: {interval_seconds}s).", flush=True)
     guard_health_status["is_running"] = True
@@ -597,20 +617,35 @@ async def run_operational_guard_loop(interval_seconds: int = 30):
         try:
             await asyncio.sleep(interval_seconds)
             async with AsyncSessionLocal() as session:
-                await check_operational_guardrails(session)
-                await check_and_send_weekly_digest(session)
-            guard_health_status["consecutive_failures"] = 0
+                bind = session.get_bind()
+                is_pg = bind is not None and "postgres" in str(bind.dialect.name).lower()
+                lock_acquired = True
+                if is_pg:
+                    try:
+                        res = await session.execute(text("SELECT pg_try_advisory_lock(78916017);"))
+                        lock_acquired = bool(res.scalar())
+                    except Exception:
+                        lock_acquired = True
+                if not lock_acquired:
+                    continue
+                try:
+                    await check_operational_guardrails(session)
+                    await check_and_send_weekly_digest(session)
+                finally:
+                    if is_pg:
+                        try:
+                            await session.execute(text("SELECT pg_advisory_unlock(78916017);"))
+                        except Exception as unlock_err:
+                            logger.warning("Failed to release guard advisory lock: %s", unlock_err)
         except asyncio.CancelledError:
             print("[GUARD] Operational guard loop cancelled (shutdown).", flush=True)
             guard_health_status["is_running"] = False
             break
         except Exception as e:
-            import logging as _logging
             guard_health_status["consecutive_failures"] += 1
             guard_health_status["last_error"] = str(e)
-            _glog = _logging.getLogger("sd_gen016.guard")
             if guard_health_status["consecutive_failures"] >= 3:
-                _glog.error(
+                logger.error(
                     "Persistent operational guard loop failure (#%d): %s",
                     guard_health_status["consecutive_failures"],
                     e,
@@ -618,7 +653,7 @@ async def run_operational_guard_loop(interval_seconds: int = 30):
                     extra={"component": "operational_guard", "operation": "guard_loop"},
                 )
             else:
-                _glog.warning(
+                logger.warning(
                     "Transient operational guard loop error (#%d): %s",
                     guard_health_status["consecutive_failures"],
                     e,
