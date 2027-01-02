@@ -93,7 +93,10 @@ async def reinit_database_engine(new_database_url: Optional[str] = None) -> str:
     if main_mod is not None and hasattr(main_mod, "engine"):
         setattr(main_mod, "engine", new_engine)
     if old_engine is not None and old_engine is not new_engine:
-        await old_engine.dispose()
+        try:
+            await old_engine.dispose()
+        except Exception:
+            pass
     return "sqlite" if settings.is_sqlite else "postgresql"
 
 

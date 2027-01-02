@@ -43,27 +43,39 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
+    import logging as _logging
+    _logger = _logging.getLogger("alembic.env")
+    is_pg = connection.dialect.name == "postgresql"
+    if is_pg:
+        connection.execute(sa.text("SELECT pg_advisory_lock(78916014)"))
     try:
-        insp = sa.inspect(connection)
-        if insp.has_table("alembic_version"):
-            with connection.begin_nested():
-                connection.execute(
-                    sa.text(
-                        "UPDATE alembic_version SET version_num = '003_multisite' "
-                        "WHERE version_num = '003_add_facilities_and_multi_site'"
+        try:
+            insp = sa.inspect(connection)
+            if insp.has_table("alembic_version"):
+                with connection.begin_nested():
+                    connection.execute(
+                        sa.text(
+                            "UPDATE alembic_version SET version_num = '003_multisite' "
+                            "WHERE version_num = '003_add_facilities_and_multi_site'"
+                        )
                     )
-                )
-    except Exception:
-        pass
+        except Exception as exc:
+            _logger.warning("Legacy alembic_version normalization skipped: %s", exc)
 
-    # Ensure reflection cache is clean before running migration suite
-    if hasattr(connection, "info_cache"):
-        connection.info_cache.clear()
+        # Ensure reflection cache is clean before running migration suite
+        if hasattr(connection, "info_cache"):
+            connection.info_cache.clear()
 
-    context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(connection=connection, target_metadata=target_metadata)
 
-    with context.begin_transaction():
-        context.run_migrations()
+        with context.begin_transaction():
+            context.run_migrations()
+    finally:
+        if is_pg:
+            try:
+                connection.execute(sa.text("SELECT pg_advisory_unlock(78916014)"))
+            except Exception as unlock_err:
+                _logger.warning("Failed to release PostgreSQL migration advisory lock: %s", unlock_err)
 
 
 async def run_async_migrations() -> None:

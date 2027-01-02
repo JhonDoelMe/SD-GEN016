@@ -142,15 +142,18 @@ def ensure_schema_updates(sync_conn):
         sync_conn.execute(text("ALTER TABLE generator_runs ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT FALSE"))
         sync_conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_generator_runs_idempotency_key ON generator_runs(idempotency_key)"))
         sync_conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE"))
+        sync_conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_notifications_enabled BOOLEAN NOT NULL DEFAULT FALSE"))
         sync_conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS notifications_read_at TIMESTAMP"))
         sync_conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE"))
         sync_conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_email VARCHAR(255)"))
-        sync_conn.execute(text(
+        dup_fix = sync_conn.execute(text(
             "UPDATE generator_runs SET status = 'COMPLETED', end_time = COALESCE(end_time, start_time), "
             "end_hours = COALESCE(end_hours, start_hours), duration_seconds = COALESCE(duration_seconds, 0), "
             "duration_hours = COALESCE(duration_hours, 0.0), calculated_consumption_l = COALESCE(calculated_consumption_l, 0.0) "
             "WHERE status = 'RUNNING' AND id NOT IN (SELECT MAX(id) FROM generator_runs WHERE status = 'RUNNING' GROUP BY generator_id)"
         ))
+        if (dup_fix.rowcount or 0) > 0:
+            logger.warning("Startup reconciliation closed %s duplicate RUNNING generator_runs row(s).", dup_fix.rowcount)
         sync_conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_generator_runs_one_active ON generator_runs(generator_id) WHERE status = 'RUNNING'"))
     else:
         if "fuel_stocks" in tables:
@@ -217,13 +220,8 @@ def ensure_schema_updates(sync_conn):
             except Exception:
                 pass
 
-    # 4. Fix maintenance schedule anomaly: interval=300, next_due=535 -> next_due=300, last_performed=0
-    if "maintenance_schedules" in tables:
-        sync_conn.execute(text(
-            "UPDATE maintenance_schedules SET last_performed_hours = 0.0, next_due_hours = interval_hours "
-            "WHERE (last_performed_hours = 235.0 AND next_due_hours = 535.0) "
-            "OR (last_performed_hours = 235.0 AND next_due_hours > 300.0)"
-        ))
+    # 4. Removed legacy hardcoded UPDATE on maintenance_schedules (TZ13 K-1):
+    # valid schedules with last_performed_hours=235.0 must never be reset on restart.
 
     # 5. Synchronize sequences for PostgreSQL to avoid duplicate key errors on auto-incrementing IDs
     if sync_conn.dialect.name == "postgresql":
@@ -234,7 +232,8 @@ def ensure_schema_updates(sync_conn):
             "maintenance_schedules", "maintenance_records",
             "generator_schedules", "generator_runs", "fuel_measurements", "faults",
             "audit_logs", "system_adjustments", "idempotency_records",
-            "push_subscriptions", "notification_logs", "password_resets"
+            "push_subscriptions", "notification_logs", "password_resets",
+            "email_verification_tokens", "telegram_auth_sessions", "issued_reports",
         )
         for tbl in serial_tables:
             if tbl in tables:
@@ -289,8 +288,10 @@ async def lifespan(app: FastAPI):
             "CRITICAL SECURITY FAILURE: APP_SECRET_KEY is unset, default, or shorter than 32 characters in production."
         )
 
-    # 1. Create DB schema if needed and apply missing columns to existing DBs
+    # 1. Create DB schema if needed and apply missing columns to existing DBs (serialized via advisory lock on PostgreSQL)
     async with engine.begin() as conn:
+        if not settings.is_sqlite:
+            await conn.execute(text("SELECT pg_advisory_xact_lock(78916013)"))
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(ensure_schema_updates)
 
