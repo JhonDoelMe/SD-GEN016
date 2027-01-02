@@ -58,3 +58,39 @@ async def test_k2_k3_alerts_reject_stale_cache_and_backoff_on_429():
     with patch("httpx.AsyncClient") as ac3:
         ac3.return_value.__aenter__.return_value = mock_client
         assert await ua_prov.fetch_alert("Дніпропетровська область", "Самар") is None
+
+
+@pytest.mark.asyncio
+async def test_ukrainealarm_502_warm_cache_cooldown_and_info_log(caplog):
+    import logging
+
+    als._GLOBAL_UKRAINE_ALARM_CACHE["fetched_at"] = time.time() - 90.0
+    als._GLOBAL_UKRAINE_ALARM_CACHE["data"] = []
+    als._GLOBAL_UKRAINE_ALARM_CACHE["blocked_until"] = 0.0
+
+    ua_prov = als.UkraineAlarmProvider("fake-ua-key")
+    mock_client = AsyncMock()
+    mock_client.get.return_value = MagicMock(status_code=502)
+    before = time.time()
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="sd_gen016.alerts"):
+        with patch("httpx.AsyncClient") as ac:
+            ac.return_value.__aenter__.return_value = mock_client
+            res = await ua_prov.fetch_alert("Дніпропетровська область", "Самар")
+
+    assert res is not None
+    assert als._GLOBAL_UKRAINE_ALARM_CACHE["blocked_until"] >= before + 25
+    assert any(r.levelno == logging.INFO and "502" in r.message for r in caplog.records)
+    assert not any(r.levelno >= logging.WARNING for r in caplog.records)
+
+    # Without warm cache, 502 still logs WARNING and returns None
+    als._GLOBAL_UKRAINE_ALARM_CACHE["fetched_at"] = 0.0
+    als._GLOBAL_UKRAINE_ALARM_CACHE["blocked_until"] = 0.0
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="sd_gen016.alerts"):
+        with patch("httpx.AsyncClient") as ac2:
+            ac2.return_value.__aenter__.return_value = mock_client
+            res_cold = await ua_prov.fetch_alert("Дніпропетровська область", "Самар")
+
+    assert res_cold is None
+    assert any(r.levelno == logging.WARNING and "502" in r.message for r in caplog.records)

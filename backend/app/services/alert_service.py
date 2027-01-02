@@ -811,6 +811,12 @@ class UkraineAlarmProvider(BaseAlertProvider):
                         )
                         if fetched_at == 0.0 or (now_ts - fetched_at) > MAX_STALE_ALERT_SECONDS:
                             return None
+                    elif res.status_code in (500, 502, 503, 504):
+                        _GLOBAL_UKRAINE_ALARM_CACHE["blocked_until"] = now_ts + 30
+                        if fetched_at == 0.0 or (now_ts - fetched_at) > MAX_STALE_ALERT_SECONDS:
+                            logger.warning("ukrainealarm API status: %s (кеш відсутній або застарів)", res.status_code)
+                            return None
+                        logger.info("Тимчасова помилка ukrainealarm HTTP %s (cooldown 30s) — використовуємо кеш", res.status_code)
                     else:
                         logger.warning(f"ukrainealarm API status: {res.status_code}")
                         if fetched_at == 0.0 or (now_ts - fetched_at) > MAX_STALE_ALERT_SECONDS:
