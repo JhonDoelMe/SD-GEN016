@@ -5,6 +5,22 @@
 
 ---
 
+## [v7.0.0] — 2027-01-02 — Мажорний етап: завершення критичного аудиту ТЗ №1–20 та посилення Telegram, Email і Setup Wizard (`versionCode: 77`)
+
+### Безпека Telegram, Email та Setup Wizard (ТЗ №19 — `406cfa0`)
+- `backend/app/services/telegram/client.py`: `_is_admin_or_super()` і `_find_user_by_telegram_id()` тепер блокують деактивованих користувачів (`is_active=False`).
+- `backend/app/services/telegram/auth.py`: атомарний claim `TelegramAuthSession` (`UPDATE ... WHERE status='pending' AND expires_at >= now`) та заборона прив'язки до відсутнього або деактивованого користувача.
+- `backend/app/services/email_service.py`: додано timestamp і перевірку TTL (`180 днів`) для нових токенів відписки/повторної підписки (із сумісністю для старих 3-частинних токенів).
+- `backend/app/api/v1/setup.py`: regex-валідація `pg_host`/`pg_db` (захист від DSN injection), токен приймається виключно через заголовок `X-Setup-Token`, міжпроцесний lock `data/.setup.lock` та rollback DB engine при помилках.
+- Тести: `backend/tests/test_tz19_audit_fixes.py`.
+
+### Фінальний міжмодульний аудит (ТЗ №20)
+- Додано [`FINAL_CROSS_MODULE_CRITICAL_AUDIT.md`](FINAL_CROSS_MODULE_CRITICAL_AUDIT.md): підтверджено **`CRITICAL: 0`**, **`HIGH: 0`** по всіх 6 міжмодульних контурах (Generator/Fuel/Maintenance/Faults, Offline Sync, Backup/Restore/Storage, OTA/Signing/Android, RBAC/Telegram, Background Workers).
+
+### Документація та артефакти
+- Синхронізовано `README.md`, `docs/releases/RELEASE_NOTES_v7.0.0.md`, `docs/releases/README.md`, заголовки `docs/*.md` та `frontend/views/modals-legal.html` до `v7.0.0` (`versionCode: 77`).
+- Зібрано й підписано оновлені артефакти: Android Release APK, Web-OTA ZIP (Ed25519) та Server Install ZIP (Ed25519).
+
 ## [v6.13.0] — 2027-01-02 — Касова книга чеків пального та великий безпековий реліз (ТЗ №9–18), міграція `022` (`versionCode: 76`)
 
 ### Звітність та експорт

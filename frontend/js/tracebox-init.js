@@ -8,7 +8,7 @@
             url: cfg.url,
             apiKey: cfg.api_key,
             environment: cfg.environment || 'production',
-            release: cfg.release || '6.13.0',
+            release: cfg.release || '7.0.0',
             platform: window.Capacitor ? 'android' : 'javascript',
             captureConsole: true,
             captureFetch: true,

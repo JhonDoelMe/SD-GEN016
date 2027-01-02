@@ -4,14 +4,14 @@
 
 # SERVICE DESK ДЛЯ ЕКСПЛУАТАЦІЇ БЕНЗИНОВИХ ТА ДИЗЕЛЬНИХ ГЕНЕРАТОРІВ (SD-GEN016)
 
-[![Release](https://img.shields.io/badge/Release-v6.13.0-blue.svg)](https://github.com/JhonDoelMe/SD-GEN016/releases)
+[![Release](https://img.shields.io/badge/Release-v7.0.0-blue.svg)](https://github.com/JhonDoelMe/SD-GEN016/releases)
 [![Python](https://img.shields.io/badge/Python-3.14-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
 [![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0+-red.svg)](https://www.sqlalchemy.org/)
 [![Tests](https://img.shields.io/badge/Tests-288%20Passed%20(Backend%20%2B%20OTA)-brightgreen.svg)]()
 [![Auth](https://img.shields.io/badge/Auth-Telegram%20Bot%20%2B%20Google%20OAuth%202.0%20PKCE-229ED9.svg)]()
 [![Email](https://img.shields.io/badge/Email-PDF%20PAdES%20Digest%20%2B%20SMTP%20Failover-blue.svg)]()
-[![PWA](https://img.shields.io/badge/PWA-v6.13.0%20(Offline%20IndexedDB)-purple.svg)]()
+[![PWA](https://img.shields.io/badge/PWA-v7.0.0%20(Offline%20IndexedDB)-purple.svg)]()
 [![Android APK](https://img.shields.io/badge/Android%20APK-WorkManager%20%2B%20SQLite%20%2B%20Web--OTA%20%2B%20FCM-3DDC84.svg)]()
 [![Config](https://img.shields.io/badge/Setup-Zero--.env%20CMS%20Wizard%20%2B%20Fernet%20DB-orange.svg)]()
 [![Web Push](https://img.shields.io/badge/Push-VAPID%20Web%20%2B%20FCM%20v1-blue.svg)]()
@@ -295,9 +295,9 @@ python -m pytest backend/tests ota-server/tests -q
 
 Повний комплект документації доступний у директорії [`docs/`](docs/) та історії релізів ([`CHANGELOG.md`](CHANGELOG.md)):
 - 📘 **[`docs/USER_AND_ADMIN_MANUAL.md`](docs/USER_AND_ADMIN_MANUAL.md) — Повний посібник із початкового налаштування системи та щоденного користування (для адміністраторів та операторів)**;
-- [`CHANGELOG.md`](CHANGELOG.md) — Повна історія релізів проєкту до **`v6.13.0`** (усі виправлення ТЗ №1–8, міграція `021`, `v6.11.0` OTA Release Monitor `/ota/`, Ed25519 маніфести, Local Release Gate; а також `v6.10.0`, `v6.9.1`, `v6.8.1`, `v6.5.0`, `v6.0.0`, Zero-`.env` та Web-OTA);
-- [`docs/releases/README.md`](docs/releases/README.md) — **Індекс усіх описів випусків (включно з `v6.13.0`, `v6.11.0`, `v6.10.0` та зведеним `v6.6.7 – v6.9.1`)**;
-- [`docs/releases/RELEASE_NOTES_v6.13.0.md`](docs/releases/RELEASE_NOTES_v6.13.0.md) — **Глобальний реліз v6.13.0: консолідовані виправлення ТЗ №1–8, міграція `021` та оновлені артефакти**;
+- [`CHANGELOG.md`](CHANGELOG.md) — Повна історія релізів проєкту до **`v7.0.0`** (усі виправлення ТЗ №1–8, міграція `021`, `v6.11.0` OTA Release Monitor `/ota/`, Ed25519 маніфести, Local Release Gate; а також `v6.10.0`, `v6.9.1`, `v6.8.1`, `v6.5.0`, `v6.0.0`, Zero-`.env` та Web-OTA);
+- [`docs/releases/README.md`](docs/releases/README.md) — **Індекс усіх описів випусків (включно з `v7.0.0`, `v6.11.0`, `v6.10.0` та зведеним `v6.6.7 – v6.9.1`)**;
+- [`docs/releases/RELEASE_NOTES_v7.0.0.md`](docs/releases/RELEASE_NOTES_v7.0.0.md) — **Глобальний реліз v7.0.0: консолідовані виправлення ТЗ №1–8, міграція `021` та оновлені артефакти**;
 - [`docs/releases/RELEASE_NOTES_v6.11.0.md`](docs/releases/RELEASE_NOTES_v6.11.0.md) — **Глобальний реліз v6.11.0: OTA Release Monitor (`/ota/`), криптографічний захист Ed25519 та Local Release Gate**;
 - [`docs/releases/RELEASE_NOTES_v6.10.0.md`](docs/releases/RELEASE_NOTES_v6.10.0.md) — **Глобальний реліз v6.10.0: лист головним адміністраторам при новій реєстрації, відв'язування Google/Telegram (користувач + адміністратор), оновлена документація та довідка простою українською мовою**;
 - [`docs/releases/RELEASE_NOTES_v6.6.7_to_v6.9.1.md`](docs/releases/RELEASE_NOTES_v6.6.7_to_v6.9.1.md) — **Зведений опис випусків v6.6.7 – v6.9.1: приблизна геолокація на Android та у браузері, посилення безпеки, захищені сесії, моніторинг помилок**;
