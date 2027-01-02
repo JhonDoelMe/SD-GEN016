@@ -26,6 +26,7 @@ HIGH_PRIORITY_EVENTS = {
     "EMPTY_TANK",
     "LOW_FUEL",
     "WEATHER_WARNING",
+    "YASNO_OUTAGE_ALERT",
     "YASNO_OUTAGE_SOON",
     "TEST",
 }
@@ -36,21 +37,32 @@ _cached_expires_at: float = 0.0
 _cached_project_id: Optional[str] = None
 
 
+def _parse_service_account_json(raw_json: str, source_label: str) -> Optional[Dict[str, Any]]:
+    try:
+        data = json.loads(raw_json)
+        if isinstance(data, dict) and data.get("project_id") and data.get("private_key") and data.get("client_email"):
+            return data
+        logger.warning("FCM: Incomplete service account JSON from %s (missing required fields)", source_label)
+    except Exception as exc:
+        logger.warning("FCM: Invalid service account JSON from %s: %s", source_label, exc)
+    return None
+
+
 def _load_service_account() -> Optional[Dict[str, Any]]:
     """Load Firebase service account credentials from DB runtime settings, env JSON, or filesystem."""
     from backend.app.services.settings_service import get_runtime_setting
 
     runtime_json = (get_runtime_setting("firebase_service_account_json", "") or "").strip()
+    if runtime_json:
+        parsed = _parse_service_account_json(runtime_json, "runtime_settings")
+        if parsed is not None:
+            return parsed
+
     env_json = (settings.FIREBASE_SERVICE_ACCOUNT_JSON or "").strip()
-    raw_json = runtime_json or env_json
-    if raw_json:
-        try:
-            data = json.loads(raw_json)
-            if isinstance(data, dict) and data.get("project_id") and data.get("private_key") and data.get("client_email"):
-                return data
-        except Exception as exc:
-            logger.warning("FCM: Invalid FIREBASE_SERVICE_ACCOUNT_JSON: %s", exc)
-            return None
+    if env_json:
+        parsed = _parse_service_account_json(env_json, "FIREBASE_SERVICE_ACCOUNT_JSON")
+        if parsed is not None:
+            return parsed
 
     candidates = []
     if settings.FIREBASE_SERVICE_ACCOUNT_PATH:
@@ -64,9 +76,9 @@ def _load_service_account() -> Optional[Dict[str, Any]]:
     for path in candidates:
         try:
             if path.is_file():
-                data = json.loads(path.read_text(encoding="utf-8"))
-                if isinstance(data, dict) and data.get("project_id") and data.get("private_key") and data.get("client_email"):
-                    return data
+                parsed = _parse_service_account_json(path.read_text(encoding="utf-8"), str(path))
+                if parsed is not None:
+                    return parsed
         except Exception as exc:
             logger.warning("FCM: Failed reading %s: %s", path, exc)
     return None
@@ -131,11 +143,46 @@ async def _get_access_token(creds: Dict[str, Any]) -> Tuple[str, str]:
 
 
 def _is_token_unregistered(status_code: int, body_text: str) -> bool:
+    """Strictly detect permanently unregistered/invalid FCM device tokens from FCM HTTP v1 JSON errors."""
+    if status_code not in (400, 404):
+        return False
+    try:
+        payload = json.loads(body_text or "")
+    except Exception:
+        return False
+    if not isinstance(payload, dict):
+        return False
+    err = payload.get("error")
+    if not isinstance(err, dict):
+        return False
+
+    err_status = str(err.get("status") or "").upper()
+    err_msg = str(err.get("message") or "").lower()
+    details = err.get("details")
+    detail_codes = set()
+    if isinstance(details, list):
+        for item in details:
+            if isinstance(item, dict):
+                code = str(item.get("errorCode") or "").strip().upper()
+                if code:
+                    detail_codes.add(code)
+
+    if "UNREGISTERED" in detail_codes:
+        return True
+
     if status_code == 404:
-        return True
-    if status_code == 400 and ("UNREGISTERED" in body_text or "registration token is not a valid FCM registration token" in body_text):
-        return True
-    return "UNREGISTERED" in body_text
+        # Never deactivate devices on project/route 404 errors (e.g. wrong project_id)
+        if "project" in err_msg or "projects/" in err_msg:
+            return False
+        if err_status == "NOT_FOUND" and "registration token" in err_msg:
+            return True
+        return False
+
+    if status_code == 400:
+        is_invalid_arg = err_status == "INVALID_ARGUMENT" or "INVALID_ARGUMENT" in detail_codes
+        if is_invalid_arg and "registration token is not a valid fcm registration token" in err_msg:
+            return True
+    return False
 
 
 async def send_fcm_message(

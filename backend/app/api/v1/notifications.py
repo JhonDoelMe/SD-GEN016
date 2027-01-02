@@ -58,7 +58,14 @@ async def subscribe_push_notifications(
     current_user: User = Depends(get_current_user)
 ):
     """Register or update current device push subscription for the logged in user."""
-    facility_id = verify_facility_access(current_user, sub_in.facility_id or current_user.facility_id)
+    target_fac_id = sub_in.facility_id if sub_in.facility_id is not None else current_user.facility_id
+    if not current_user.is_superadmin and target_fac_id is not None:
+        if current_user.facility_id is None or int(target_fac_id) != int(current_user.facility_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Доступ заборонено: неможливо зареєструвати підписку для іншого об'єкта"
+            )
+    facility_id = verify_facility_access(current_user, target_fac_id)
     sub = await subscribe_device(
         db=db,
         user_id=current_user.id,
@@ -67,7 +74,7 @@ async def subscribe_push_notifications(
         auth=sub_in.keys.auth,
         user_agent=sub_in.user_agent,
         facility_id=facility_id,
-        is_admin=is_user_admin_or_super(current_user)
+        is_admin=bool(current_user.is_superadmin)
     )
     return sub
 
@@ -86,7 +93,7 @@ async def unsubscribe_push_notifications(
         db=db,
         endpoint=endpoint,
         user_id=current_user.id,
-        is_admin=is_user_admin_or_super(current_user)
+        is_admin=bool(current_user.is_superadmin)
     )
     return {"success": ok}
 
@@ -104,7 +111,14 @@ async def subscribe_fcm_notifications(
     current_user: User = Depends(get_current_user),
 ):
     """Register or update native Android FCM device token for the logged in user."""
-    facility_id = verify_facility_access(current_user, fcm_in.facility_id or current_user.facility_id)
+    target_fac_id = fcm_in.facility_id if fcm_in.facility_id is not None else current_user.facility_id
+    if not current_user.is_superadmin and target_fac_id is not None:
+        if current_user.facility_id is None or int(target_fac_id) != int(current_user.facility_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Доступ заборонено: неможливо зареєструвати підписку для іншого об'єкта"
+            )
+    facility_id = verify_facility_access(current_user, target_fac_id)
     sub = await subscribe_device(
         db=db,
         user_id=current_user.id,
@@ -113,7 +127,7 @@ async def subscribe_fcm_notifications(
         auth="android",
         user_agent=fcm_in.user_agent or "SD-GEN016 Android APK",
         facility_id=facility_id,
-        is_admin=is_user_admin_or_super(current_user),
+        is_admin=bool(current_user.is_superadmin),
     )
     return sub
 
@@ -129,7 +143,7 @@ async def unsubscribe_fcm_notifications(
         db=db,
         endpoint=f"fcm://{fcm_out.token}",
         user_id=current_user.id,
-        is_admin=is_user_admin_or_super(current_user),
+        is_admin=bool(current_user.is_superadmin),
     )
     return {"success": ok}
 
@@ -206,6 +220,7 @@ async def get_notification_logs(
     q = (
         select(NotificationLog)
         .options(raiseload(NotificationLog.generator), raiseload(NotificationLog.facility))
+        .where(~NotificationLog.event_type.like("PERSONAL_%"))
         .order_by(NotificationLog.created_at.desc())
         .limit(limit)
     )
@@ -239,7 +254,17 @@ async def clear_notification_logs(
         )
 
     stmt = delete(NotificationLog)
-    if not current_user.is_superadmin and current_user.facility_id:
+    if not current_user.is_superadmin:
+        if current_user.facility_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Доступ заборонено: адміністратора не прив'язано до жодного об'єкта"
+            )
+        if facility_id is not None and int(facility_id) != int(current_user.facility_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Доступ заборонено: неможливо очистити журнал іншого об'єкта"
+            )
         stmt = stmt.where(NotificationLog.facility_id == current_user.facility_id)
     elif facility_id is not None:
         stmt = stmt.where(NotificationLog.facility_id == facility_id)
@@ -247,12 +272,18 @@ async def clear_notification_logs(
     res = await db.execute(stmt)
 
     client_ip = get_client_ip(request) if request else None
+    scoped_facility_id = current_user.facility_id if not current_user.is_superadmin else facility_id
     await log_audit(
         db=db,
         action="NOTIFICATION_LOGS_CLEARED",
         entity_type="NotificationLog",
         entity_id=None,
-        details=f"Користувач {current_user.login} очистив журнал сповіщень. Видалено записів: {res.rowcount}",
+        details={
+            "message": f"Користувач {current_user.login} очистив журнал сповіщень",
+            "actor": current_user.login,
+            "facility_id": scoped_facility_id,
+            "deleted_count": int(res.rowcount or 0),
+        },
         user_id=current_user.id,
         ip_address=client_ip
     )
@@ -293,7 +324,10 @@ async def get_notification_bell_feed(
     q = (
         select(NotificationLog)
         .options(raiseload(NotificationLog.generator), raiseload(NotificationLog.facility))
-        .where(NotificationLog.event_type.notin_(excluded_types))
+        .where(
+            NotificationLog.event_type.notin_(excluded_types),
+            ~NotificationLog.event_type.like("PERSONAL_%"),
+        )
         .order_by(NotificationLog.created_at.desc(), NotificationLog.id.desc())
         .limit(limit)
     )

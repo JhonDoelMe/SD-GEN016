@@ -416,7 +416,7 @@ def build_notification_keyboard(
     can_refuel = _user_has_permission(user, "fuel:transfer") if user else False
 
     action_row: List[Dict[str, Any]] = []
-    if ev in ("GENERATOR_START", "OUTSIDE_WORK_HOURS", "RUNNING_HEARTBEAT"):
+    if ev in ("GENERATOR_START", "OUTSIDE_WORK_HOURS", "RUNNING_HEARTBEAT", "GENERATOR_HEARTBEAT"):
         if can_operate and generator_id:
             action_row.append({"text": "⏹️ Зупинити", "callback_data": f"gen_ask_stop:{int(generator_id)}"})
         action_row.append({"text": "📊 Стан", "callback_data": "gen_status"})
@@ -429,7 +429,7 @@ def build_notification_keyboard(
     elif ev in ("CRITICAL_FAULT", "MAINTENANCE_DUE"):
         action_row.append({"text": "🔧 Поломки / ТО", "callback_data": "faults_hub"})
         action_row.append({"text": "📊 Стан", "callback_data": "gen_status"})
-    elif ev in ("YASNO_OUTAGE", "AIR_ALERT_START", "AIR_ALERT_END", "WEATHER_WARNING"):
+    elif ev in ("YASNO_OUTAGE", "YASNO_OUTAGE_ALERT", "AIR_ALERT_START", "AIR_ALERT_END", "WEATHER_WARNING"):
         env_cb = f"env_fac:{int(facility_id)}" if facility_id else "env_status"
         action_row.append({"text": "🌤️ Обстановка", "callback_data": env_cb})
         action_row.append({"text": "📊 Стан", "callback_data": "gen_status"})

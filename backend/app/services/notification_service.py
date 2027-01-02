@@ -5,7 +5,8 @@ import datetime
 import asyncio
 from typing import Dict, Any, Optional, Tuple, List
 from fastapi import HTTPException, status
-from sqlalchemy import select, func, and_
+from sqlalchemy import select, func, and_, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from py_vapid import Vapid
@@ -22,6 +23,25 @@ from backend.app.services.fcm_service import send_fcm_message
 from backend.app.core.timezone import now_utc, now_facility, get_facility_tz, is_within_work_schedule
 
 logger = logging.getLogger(__name__)
+
+_vapid_lock = asyncio.Lock()
+_rate_limit_lock = asyncio.Lock()
+_GEO_PERSONAL_EVENTS = ("AIR_ALERT_START", "AIR_ALERT_END", "WEATHER_WARNING")
+
+
+def _derive_vapid_public_b64(vapid_obj: Vapid) -> str:
+    raw_pub = vapid_obj.public_key.public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+    return base64.urlsafe_b64encode(raw_pub).decode("ascii").rstrip("=")
+
+
+async def _acquire_rate_limit_pg_lock(db: AsyncSession, event_type: str, generator_id: int) -> None:
+    bind = db.get_bind()
+    if bind is not None and getattr(getattr(bind, "dialect", None), "name", "") == "postgresql":
+        # Stable 64-bit signed advisory lock key scoped to (event_type, generator_id)
+        import hashlib
+        digest = hashlib.sha256(f"notif_rl:{event_type}:{int(generator_id)}".encode("utf-8")).digest()
+        lock_id = int.from_bytes(digest[:8], "big", signed=True)
+        await db.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": lock_id})
 
 
 def _clean_sub_claim(raw_val: Any) -> str:
@@ -48,60 +68,76 @@ def _clean_sub_claim(raw_val: Any) -> str:
 async def get_or_create_vapid_keys(db: AsyncSession) -> Tuple[str, str, str]:
     """
     Retrieve existing VAPID keys from system_settings or generate and persist new ones.
-    NOTIF-01: Перевіряє цілісність пари ключів та валідність приватного ключа.
-    При відновленні неповної або пошкодженої пари оновлення виконується атомарно без конфліктів primary key.
+    NOTIF-01: Перевіряє цілісність пари ключів, валідність приватного ключа та математичну
+    відповідність публічного ключа приватному. Конкурентний перший запуск захищений lock + IntegrityError retry.
     """
-    q = select(SystemSetting).where(SystemSetting.key.in_(["vapid_public_key", "vapid_private_key_pem", "vapid_claims_sub"]))
-    res = await db.execute(q)
-    rows_map = {r.key: r for r in res.scalars().all()}
+    async with _vapid_lock:
+        for attempt in range(2):
+            q = select(SystemSetting).where(
+                SystemSetting.key.in_(["vapid_public_key", "vapid_private_key_pem", "vapid_claims_sub"])
+            )
+            res = await db.execute(q)
+            rows_map = {r.key: r for r in res.scalars().all()}
 
-    pub_row = rows_map.get("vapid_public_key")
-    priv_row = rows_map.get("vapid_private_key_pem")
-    sub_row = rows_map.get("vapid_claims_sub")
+            pub_row = rows_map.get("vapid_public_key")
+            priv_row = rows_map.get("vapid_private_key_pem")
+            sub_row = rows_map.get("vapid_claims_sub")
 
-    sub_claim = _clean_sub_claim(sub_row.value_json if sub_row else None)
+            sub_claim = _clean_sub_claim(sub_row.value_json if sub_row else None)
 
-    if pub_row and priv_row:
-        try:
-            pub_clean = json.loads(pub_row.value_json)
-        except Exception:
-            pub_clean = pub_row.value_json
-        try:
-            priv_clean = json.loads(priv_row.value_json)
-        except Exception:
-            priv_clean = priv_row.value_json
+            if pub_row and priv_row:
+                try:
+                    pub_clean = json.loads(pub_row.value_json)
+                except Exception:
+                    pub_clean = pub_row.value_json
+                try:
+                    priv_clean = json.loads(priv_row.value_json)
+                except Exception:
+                    priv_clean = priv_row.value_json
 
-        # NOTIF-01: Перевіряємо валідність приватного ключа
-        try:
-            Vapid.from_pem(priv_clean.encode("utf-8"))
-            return pub_clean, priv_clean, sub_claim
-        except Exception as ex:
-            logger.warning("NOTIF-01: Пошкоджений VAPID приватний ключ (%s). Виконується контрольоване перестворення пари ключів.", ex)
+                # NOTIF-01: Перевіряємо валідність приватного ключа та відповідність публічного
+                try:
+                    parsed_vapid = Vapid.from_pem(str(priv_clean).encode("utf-8"))
+                    expected_pub = _derive_vapid_public_b64(parsed_vapid)
+                    if str(pub_clean).strip() == expected_pub:
+                        return expected_pub, priv_clean, sub_claim
+                    logger.warning("NOTIF-01: Невідповідність VAPID публічного і приватного ключів. Синхронізуємо публічний ключ.")
+                    pub_row.value_json = json.dumps(expected_pub)
+                    await db.commit()
+                    return expected_pub, priv_clean, sub_claim
+                except Exception as ex:
+                    logger.warning("NOTIF-01: Пошкоджений VAPID приватний ключ (%s). Виконується контрольоване перестворення пари ключів.", ex)
 
-    # Generate new VAPID EC P-256 keys
-    vapid = Vapid()
-    vapid.generate_keys()
-    raw_pub = vapid.public_key.public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
-    new_pub_b64 = base64.urlsafe_b64encode(raw_pub).decode("ascii").rstrip("=")
-    new_priv_pem = vapid.private_pem().decode("utf-8")
+            # Generate new VAPID EC P-256 keys
+            vapid = Vapid()
+            vapid.generate_keys()
+            new_pub_b64 = _derive_vapid_public_b64(vapid)
+            new_priv_pem = vapid.private_pem().decode("utf-8")
 
-    # Persist / Upsert in database atomically
-    if pub_row:
-        pub_row.value_json = json.dumps(new_pub_b64)
-    else:
-        db.add(SystemSetting(key="vapid_public_key", value_json=json.dumps(new_pub_b64), description="VAPID Web Push Public Key (base64url)"))
+            # Persist / Upsert in database atomically
+            if pub_row:
+                pub_row.value_json = json.dumps(new_pub_b64)
+            else:
+                db.add(SystemSetting(key="vapid_public_key", value_json=json.dumps(new_pub_b64), description="VAPID Web Push Public Key (base64url)"))
 
-    if priv_row:
-        priv_row.value_json = json.dumps(new_priv_pem)
-    else:
-        db.add(SystemSetting(key="vapid_private_key_pem", value_json=json.dumps(new_priv_pem), description="VAPID Web Push Private Key (PEM)"))
+            if priv_row:
+                priv_row.value_json = json.dumps(new_priv_pem)
+            else:
+                db.add(SystemSetting(key="vapid_private_key_pem", value_json=json.dumps(new_priv_pem), description="VAPID Web Push Private Key (PEM)"))
 
-    if not sub_row:
-        db.add(SystemSetting(key="vapid_claims_sub", value_json=json.dumps(sub_claim), description="VAPID Web Push Subject Claim"))
+            if not sub_row:
+                db.add(SystemSetting(key="vapid_claims_sub", value_json=json.dumps(sub_claim), description="VAPID Web Push Subject Claim"))
 
-    await db.commit()
-    logger.info("NOTIF-01: Успішно збережено нову пару VAPID ключів.")
-    return new_pub_b64, new_priv_pem, sub_claim
+            try:
+                await db.commit()
+                logger.info("NOTIF-01: Успішно збережено нову пару VAPID ключів.")
+                return new_pub_b64, new_priv_pem, sub_claim
+            except IntegrityError:
+                await db.rollback()
+                if attempt == 1:
+                    raise
+                logger.info("NOTIF-01: Конкурентне створення VAPID ключів — повторне зчитування з БД.")
+        raise RuntimeError("Не вдалося ініціалізувати VAPID ключі")
 
 
 async def get_vapid_public_key(db: AsyncSession) -> str:
@@ -119,53 +155,61 @@ async def subscribe_device(
     facility_id: Optional[int] = None,
     is_admin: bool = False
 ) -> PushSubscription:
-    q = select(PushSubscription).where(PushSubscription.endpoint == endpoint)
-    res = await db.execute(q)
-    sub = res.scalars().first()
+    for attempt in range(2):
+        q = select(PushSubscription).where(PushSubscription.endpoint == endpoint)
+        res = await db.execute(q)
+        sub = res.scalars().first()
 
-    now = now_utc(naive=True)
-    if sub:
-        # NOTIF-02: Захист власності підписки. Звичайний користувач може оновлювати лише власну підписку.
-        # Збіг криптографічних ключів не є підставою для зміни власника.
-        if sub.user_id != user_id and not is_admin:
-            logger.warning(
-                "NOTIF-02: Спроба перепризначення підписки ID %s користувача %s на користувача %s без прав адміністратора",
-                sub.id, sub.user_id, user_id
-            )
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Ця підписка вже зареєстрована за іншим користувачем. Зміна власника заборонена."
-            )
-        if is_admin and sub.user_id != user_id:
-            logger.info(
-                "NOTIF-02: Адміністративне перепризначення підписки ID %s з користувача %s на користувача %s",
-                sub.id, sub.user_id, user_id
-            )
-            sub.user_id = user_id
+        now = now_utc(naive=True)
+        if sub:
+            # NOTIF-02: Захист власності підписки. Звичайний користувач може оновлювати лише власну підписку.
+            # Збіг криптографічних ключів не є підставою для зміни власника.
+            if sub.user_id != user_id and not is_admin:
+                logger.warning(
+                    "NOTIF-02: Спроба перепризначення підписки ID %s користувача %s на користувача %s без прав адміністратора",
+                    sub.id, sub.user_id, user_id
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Ця підписка вже зареєстрована за іншим користувачем. Зміна власника заборонена."
+                )
+            if is_admin and sub.user_id != user_id:
+                logger.info(
+                    "NOTIF-02: Адміністративне перепризначення підписки ID %s з користувача %s на користувача %s",
+                    sub.id, sub.user_id, user_id
+                )
+                sub.user_id = user_id
 
-        sub.facility_id = facility_id
-        sub.p256dh = p256dh
-        sub.auth = auth
-        sub.user_agent = user_agent
-        sub.is_active = True
-        sub.updated_at = now
-    else:
-        sub = PushSubscription(
-            user_id=user_id,
-            facility_id=facility_id,
-            endpoint=endpoint,
-            p256dh=p256dh,
-            auth=auth,
-            user_agent=user_agent,
-            is_active=True,
-            created_at=now,
-            updated_at=now
-        )
-        db.add(sub)
+            sub.facility_id = facility_id
+            sub.p256dh = p256dh
+            sub.auth = auth
+            sub.user_agent = user_agent
+            sub.is_active = True
+            sub.updated_at = now
+        else:
+            sub = PushSubscription(
+                user_id=user_id,
+                facility_id=facility_id,
+                endpoint=endpoint,
+                p256dh=p256dh,
+                auth=auth,
+                user_agent=user_agent,
+                is_active=True,
+                created_at=now,
+                updated_at=now
+            )
+            db.add(sub)
 
-    await db.commit()
-    await db.refresh(sub)
-    return sub
+        try:
+            await db.commit()
+            await db.refresh(sub)
+            return sub
+        except IntegrityError:
+            await db.rollback()
+            if attempt == 1:
+                raise
+            logger.info("NOTIF-02: Конкурентна реєстрація endpoint — повторна перевірка власності.")
+    raise RuntimeError("Не вдалося зареєструвати push-підписку")
 
 
 async def unsubscribe_device(
@@ -265,7 +309,7 @@ def _send_single_webpush_sync(sub_info: Dict[str, Any], payload_str: str, vapid_
         return False, False
 
 
-async def _dispatch_telegram_notifications(
+async def _dispatch_telegram_notifications_stats(
     db: AsyncSession,
     title: str,
     body: str,
@@ -275,8 +319,13 @@ async def _dispatch_telegram_notifications(
     now: datetime.datetime,
     schedule_cache: Dict[Tuple[str, Optional[int]], List[Dict[str, Any]]],
     event_type: str = "",
-) -> int:
-    """Sends system notifications to opted-in Telegram bot users (respecting facility RBAC and Quiet Mode)."""
+    target_user_ids: Optional[List[int]] = None,
+) -> Tuple[int, int]:
+    """
+    Sends system notifications to opted-in Telegram bot users (respecting target_user_id(s),
+    personal geo overrides, facility RBAC, and Quiet Mode).
+    Returns: (sent_count, failed_count).
+    """
     try:
         from backend.app.services.telegram_service import (
             get_telegram_bot_token,
@@ -285,7 +334,10 @@ async def _dispatch_telegram_notifications(
             _esc_html,
         )
         if not get_telegram_bot_token():
-            return 0
+            return 0, 0
+
+        if target_user_ids is not None and len(target_user_ids) == 0:
+            return 0, 0
 
         from backend.app.models.user import User, Role
         q = (
@@ -299,13 +351,19 @@ async def _dispatch_telegram_notifications(
         )
         if target_user_id is not None:
             q = q.where(User.id == target_user_id)
+        elif target_user_ids is not None:
+            q = q.where(User.id.in_(target_user_ids))
         tg_users = list((await db.execute(q)).scalars().all())
         if not tg_users:
-            return 0
+            return 0, 0
 
         recipients_by_chat: Dict[int, User] = {}
+        is_targeted = target_user_id is not None or target_user_ids is not None
         for u in tg_users:
-            if target_user_id is None:
+            if not is_targeted:
+                if event_type in _GEO_PERSONAL_EVENTS:
+                    if getattr(u, "alert_city", None) or getattr(u, "alert_region", None):
+                        continue
                 if await _is_user_in_quiet_hours(db, u, generator_id, facility_id, now, schedule_cache):
                     continue
                 is_admin_or_super = u.is_superadmin or any(
@@ -319,7 +377,7 @@ async def _dispatch_telegram_notifications(
             recipients_by_chat[int(u.telegram_id)] = u
 
         if not recipients_by_chat:
-            return 0
+            return 0, 0
 
         msg_text = f"🔔 <b>{_esc_html(title)}</b>\n{_esc_html(body)}"
         tasks = [
@@ -336,10 +394,40 @@ async def _dispatch_telegram_notifications(
             for chat_id, u in recipients_by_chat.items()
         ]
         res_list = await asyncio.gather(*tasks, return_exceptions=True)
-        return sum(1 for r in res_list if r is True)
+        tg_sent = sum(1 for r in res_list if r is True)
+        tg_failed = len(res_list) - tg_sent
+        return tg_sent, tg_failed
     except Exception as exc:
         logger.warning("Telegram notification dispatch skipped/failed: %s", exc)
-        return 0
+        return 0, 0
+
+
+async def _dispatch_telegram_notifications(
+    db: AsyncSession,
+    title: str,
+    body: str,
+    generator_id: Optional[int],
+    facility_id: Optional[int],
+    target_user_id: Optional[int],
+    now: datetime.datetime,
+    schedule_cache: Dict[Tuple[str, Optional[int]], List[Dict[str, Any]]],
+    event_type: str = "",
+    target_user_ids: Optional[List[int]] = None,
+) -> int:
+    """Backwards-compatible wrapper returning sent Telegram notification count."""
+    sent, _failed = await _dispatch_telegram_notifications_stats(
+        db=db,
+        title=title,
+        body=body,
+        generator_id=generator_id,
+        facility_id=facility_id,
+        target_user_id=target_user_id,
+        now=now,
+        schedule_cache=schedule_cache,
+        event_type=event_type,
+        target_user_ids=target_user_ids,
+    )
+    return sent
 
 
 async def _load_active_schedules_for_scope(
@@ -392,6 +480,10 @@ async def _load_active_schedules_for_scope(
             ]
         if cache[key]:
             return cache[key]
+
+    if generator_id is not None or facility_id is not None:
+        # Never fall back to unrelated facilities' schedules when a concrete scope was requested
+        return []
 
     key = ("global", None)
     if key not in cache:
@@ -475,86 +567,109 @@ async def send_push_notification(
         return {"sent": 0, "failed": 0, "skipped": True, "reason": "Сповіщення про повітряні тривоги вимкнено"}
 
     now = now_utc(naive=True)
+    is_personal_target = target_user_ids is not None and facility_id is None
+    log_event_type = (
+        f"PERSONAL_{event_type}"
+        if (is_personal_target and not str(event_type).startswith("PERSONAL_"))
+        else event_type
+    )
 
-    # 3. Rate limiting for MAINTENANCE_DUE (strictly <= max_maintenance_notifications_per_day, default 2)
-    if event_type == "MAINTENANCE_DUE" and generator_id:
-        max_daily = max(1, int(get_runtime_setting("max_maintenance_notifications_per_day", 2)))
+    # 3-4. Atomic rate limiting + pre-flush placeholder log entry for deduplicated event types
+    log_entry: Optional[NotificationLog] = None
+    is_rate_limited_event = bool(
+        generator_id and event_type in ("MAINTENANCE_DUE", "LOW_FUEL", "EMPTY_TANK", "OUTSIDE_WORK_HOURS")
+    )
+    if is_rate_limited_event:
+        async with _rate_limit_lock:
+            await _acquire_rate_limit_pg_lock(db, event_type, int(generator_id))
 
-        # NOTIF-05: Визначаємо календарний початок доби згідно з локальним часовим поясом об'єкта
-        target_tz_str = None
-        if facility_id:
-            fac = await db.get(Facility, facility_id)
-            if fac and fac.timezone:
-                target_tz_str = fac.timezone
-        elif generator_id:
-            gen = await db.get(Generator, generator_id)
-            if gen and gen.facility_id:
-                fac = await db.get(Facility, gen.facility_id)
-                if fac and fac.timezone:
-                    target_tz_str = fac.timezone
+            if event_type == "MAINTENANCE_DUE":
+                max_daily = max(1, int(get_runtime_setting("max_maintenance_notifications_per_day", 2)))
 
-        fac_now = now_facility(target_tz_str)
-        today_start_fac = fac_now.replace(hour=0, minute=0, second=0, microsecond=0)
-        today_start_utc = today_start_fac.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+                # NOTIF-05: Визначаємо календарний початок доби згідно з локальним часовим поясом об'єкта
+                target_tz_str = None
+                if facility_id:
+                    fac = await db.get(Facility, facility_id)
+                    if fac and fac.timezone:
+                        target_tz_str = fac.timezone
+                elif generator_id:
+                    gen = await db.get(Generator, generator_id)
+                    if gen and gen.facility_id:
+                        fac = await db.get(Facility, gen.facility_id)
+                        if fac and fac.timezone:
+                            target_tz_str = fac.timezone
 
-        # Отримуємо всі сповіщення ТО за сьогодні для даного генератора
-        q_today = select(NotificationLog).where(
-            and_(
-                NotificationLog.event_type == "MAINTENANCE_DUE",
-                NotificationLog.generator_id == generator_id,
-                NotificationLog.created_at >= today_start_utc
-            )
-        ).order_by(NotificationLog.created_at.desc())
-        res_today = await db.execute(q_today)
-        logs_today = res_today.scalars().all()
-        today_count = len(logs_today)
+                fac_now = now_facility(target_tz_str)
+                today_start_fac = fac_now.replace(hour=0, minute=0, second=0, microsecond=0)
+                today_start_utc = today_start_fac.astimezone(datetime.timezone.utc).replace(tzinfo=None)
 
-        is_overdue_alert = "прострочено" in title.lower()
+                q_today = select(NotificationLog).where(
+                    and_(
+                        NotificationLog.event_type == "MAINTENANCE_DUE",
+                        NotificationLog.generator_id == generator_id,
+                        NotificationLog.created_at >= today_start_utc
+                    )
+                ).order_by(NotificationLog.created_at.desc())
+                res_today = await db.execute(q_today)
+                logs_today = res_today.scalars().all()
+                today_count = len(logs_today)
 
-        # Ескалація пріоритету: якщо надходить критичне сповіщення про прострочене ТО,
-        # воно не блокується попереднім попередженням про наближення ТО
-        if today_count >= max_daily:
-            if is_overdue_alert:
-                has_overdue_today = any("прострочено" in (l.title or "").lower() for l in logs_today)
-                if has_overdue_today:
+                is_overdue_alert = "прострочено" in title.lower()
+
+                if today_count >= max_daily:
+                    if is_overdue_alert:
+                        has_overdue_today = any("прострочено" in (l.title or "").lower() for l in logs_today)
+                        if has_overdue_today:
+                            return {
+                                "sent": 0, "failed": 0, "skipped": True, "rate_limited": True,
+                                "reason": f"Денний ліміт нагадувань про ТО ({max_daily} на добу) для цього генератора вже досягнуто"
+                            }
+                    else:
+                        return {
+                            "sent": 0, "failed": 0, "skipped": True, "rate_limited": True,
+                            "reason": f"Денний ліміт нагадувань про ТО ({max_daily} на добу) для цього генератора вже досягнуто"
+                        }
+
+                if logs_today:
+                    last_time = logs_today[0].created_at
+                    if (now - last_time).total_seconds() < 10800:  # 3 hours
+                        if not (is_overdue_alert and "прострочено" not in (logs_today[0].title or "").lower()):
+                            return {
+                                "sent": 0, "failed": 0, "skipped": True, "rate_limited": True,
+                                "reason": "Нагадування про ТО було надіслано менше 3 годин тому"
+                            }
+
+            elif event_type in ("LOW_FUEL", "EMPTY_TANK", "OUTSIDE_WORK_HOURS"):
+                q_last_ev = select(NotificationLog.created_at).where(
+                    and_(
+                        NotificationLog.event_type == event_type,
+                        NotificationLog.generator_id == generator_id
+                    )
+                ).order_by(NotificationLog.created_at.desc()).limit(1)
+                res_ev = await db.execute(q_last_ev)
+                last_ev_time = res_ev.scalar()
+                if last_ev_time and (now - last_ev_time).total_seconds() < 10800:  # 3 hours
                     return {
-                        "sent": 0, "failed": 0, "skipped": True, "rate_limited": True,
-                        "reason": f"Денний ліміт нагадувань про ТО ({max_daily} на добу) для цього генератора вже досягнуто"
-                    }
-            else:
-                return {
-                    "sent": 0, "failed": 0, "skipped": True, "rate_limited": True,
-                    "reason": f"Денний ліміт нагадувань про ТО ({max_daily} на добу) для цього генератора вже досягнуто"
-                }
-
-        # Також вимагається інтервал не менше 3 годин між однотипними нагадуваннями
-        if logs_today:
-            last_time = logs_today[0].created_at
-            if (now - last_time).total_seconds() < 10800:  # 3 hours
-                if not (is_overdue_alert and "прострочено" not in (logs_today[0].title or "").lower()):
-                    return {
-                        "sent": 0, "failed": 0, "skipped": True, "rate_limited": True,
-                        "reason": "Нагадування про ТО було надіслано менше 3 годин тому"
+                        "sent": 0,
+                        "failed": 0,
+                        "skipped": True,
+                        "rate_limited": True,
+                        "reason": f"Сповіщення {event_type} вже надсилалося менше 3 годин тому"
                     }
 
-    # 4. Rate limiting for LOW_FUEL / EMPTY_TANK / OUTSIDE_WORK_HOURS (cooldown: 3 hours per event type)
-    if event_type in ("LOW_FUEL", "EMPTY_TANK", "OUTSIDE_WORK_HOURS") and generator_id:
-        q_last_ev = select(NotificationLog.created_at).where(
-            and_(
-                NotificationLog.event_type == event_type,
-                NotificationLog.generator_id == generator_id
+            log_entry = NotificationLog(
+                event_type=log_event_type,
+                generator_id=generator_id,
+                facility_id=facility_id,
+                title=title,
+                body=body,
+                recipients_count=0,
+                success_count=0,
+                failure_count=0,
+                created_at=now
             )
-        ).order_by(NotificationLog.created_at.desc()).limit(1)
-        res_ev = await db.execute(q_last_ev)
-        last_ev_time = res_ev.scalar()
-        if last_ev_time and (now - last_ev_time).total_seconds() < 10800:  # 3 hours
-            return {
-                "sent": 0,
-                "failed": 0,
-                "skipped": True,
-                "rate_limited": True,
-                "reason": f"Сповіщення {event_type} вже надсилалося менше 3 годин тому"
-            }
+            db.add(log_entry)
+            await db.flush()
 
     # 5. Fetch active subscriptions (with User eagerly loaded)
     sub_query = select(PushSubscription).options(selectinload(PushSubscription.user)).where(PushSubscription.is_active == True)
@@ -602,29 +717,38 @@ async def send_push_notification(
         if is_admin_or_super:
             subscriptions.append(s)
             seen_endpoints.add(s.endpoint)
-        elif not facility_id or user.facility_id is None or s.facility_id is None or s.facility_id == facility_id or user.facility_id == facility_id:
+        elif facility_id is None:
+            subscriptions.append(s)
+            seen_endpoints.add(s.endpoint)
+        elif user.facility_id is not None and int(user.facility_id) == int(facility_id):
             subscriptions.append(s)
             seen_endpoints.add(s.endpoint)
 
     if not subscriptions:
-        tg_sent = await _dispatch_telegram_notifications(
-            db, title, body, generator_id, facility_id, target_user_id, now, schedule_cache, event_type=event_type
+        tg_sent, tg_failed = await _dispatch_telegram_notifications_stats(
+            db, title, body, generator_id, facility_id, target_user_id, now, schedule_cache,
+            event_type=event_type, target_user_ids=target_user_ids,
         )
-        # Log notification attempt even with 0 push subscribers
-        log_entry = NotificationLog(
-            event_type=event_type,
-            generator_id=generator_id,
-            facility_id=facility_id,
-            title=title,
-            body=body,
-            recipients_count=tg_sent,
-            success_count=tg_sent,
-            failure_count=0,
-            created_at=now
-        )
-        db.add(log_entry)
+        tg_total = tg_sent + tg_failed
+        if log_entry is None:
+            log_entry = NotificationLog(
+                event_type=log_event_type,
+                generator_id=generator_id,
+                facility_id=facility_id,
+                title=title,
+                body=body,
+                recipients_count=tg_total,
+                success_count=tg_sent,
+                failure_count=tg_failed,
+                created_at=now
+            )
+            db.add(log_entry)
+        else:
+            log_entry.recipients_count = tg_total
+            log_entry.success_count = tg_sent
+            log_entry.failure_count = tg_failed
         await db.commit()
-        return {"sent": tg_sent, "failed": 0, "recipients": tg_sent}
+        return {"sent": tg_sent, "failed": tg_failed, "recipients": tg_total}
 
     # 6. Prepare VAPID keys, pre-flush log entry for unique tag deduplication, and build payload
     pub_b64, priv_pem, sub_claim = await get_or_create_vapid_keys(db)
@@ -635,19 +759,22 @@ async def send_push_notification(
     except Exception:
         vapid_obj = Vapid.from_string(priv_pem)
 
-    log_entry = NotificationLog(
-        event_type=event_type,
-        generator_id=generator_id,
-        facility_id=facility_id,
-        title=title,
-        body=body,
-        recipients_count=len(subscriptions),
-        success_count=0,
-        failure_count=0,
-        created_at=now
-    )
-    db.add(log_entry)
-    await db.flush()
+    if log_entry is None:
+        log_entry = NotificationLog(
+            event_type=log_event_type,
+            generator_id=generator_id,
+            facility_id=facility_id,
+            title=title,
+            body=body,
+            recipients_count=len(subscriptions),
+            success_count=0,
+            failure_count=0,
+            created_at=now
+        )
+        db.add(log_entry)
+        await db.flush()
+    else:
+        log_entry.recipients_count = len(subscriptions)
 
     payload = json.dumps({
         "title": title,
@@ -721,18 +848,20 @@ async def send_push_notification(
                     s.updated_at = now
 
     # 7. Also dispatch to opted-in Telegram bot users & finalize log counts
-    tg_sent = await _dispatch_telegram_notifications(
-        db, title, body, generator_id, facility_id, target_user_id, now, schedule_cache, event_type=event_type
+    tg_sent, tg_failed = await _dispatch_telegram_notifications_stats(
+        db, title, body, generator_id, facility_id, target_user_id, now, schedule_cache,
+        event_type=event_type, target_user_ids=target_user_ids,
     )
-    log_entry.recipients_count = len(subscriptions) + tg_sent
+    tg_total = tg_sent + tg_failed
+    log_entry.recipients_count = len(subscriptions) + tg_total
     log_entry.success_count = success_count + tg_sent
-    log_entry.failure_count = failure_count
+    log_entry.failure_count = failure_count + tg_failed
     await db.commit()
 
     return {
         "sent": success_count + tg_sent,
-        "failed": failure_count,
-        "recipients": len(subscriptions) + tg_sent
+        "failed": failure_count + tg_failed,
+        "recipients": len(subscriptions) + tg_total
     }
 
 

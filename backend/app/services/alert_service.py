@@ -1307,6 +1307,21 @@ async def check_user_location_override_alerts(db: AsyncSession) -> None:
 
             loc_label = city or region
             if (prev_level == "green" and curr_level in ("yellow", "red")) or (prev_level == "yellow" and curr_level == "red"):
+                # Cross-worker deduplication using persisted PERSONAL_AIR_ALERT_* log state
+                from backend.app.models.notification import NotificationLog
+                last_log = (
+                    await db.execute(
+                        select(NotificationLog.event_type)
+                        .where(
+                            NotificationLog.event_type.in_(["PERSONAL_AIR_ALERT_START", "PERSONAL_AIR_ALERT_END"]),
+                            NotificationLog.title.like(f"%— 📍 {loc_label}"),
+                        )
+                        .order_by(NotificationLog.created_at.desc(), NotificationLog.id.desc())
+                        .limit(1)
+                    )
+                ).scalar_one_or_none()
+                if last_log == "PERSONAL_AIR_ALERT_START" and prev_level == "green":
+                    continue
                 icon = alert_data.get("threat_icon") or "🚨"
                 threat_title = alert_data.get("threat_title") or "Повітряна тривога"
                 await send_push_notification(
@@ -1318,6 +1333,20 @@ async def check_user_location_override_alerts(db: AsyncSession) -> None:
                     target_user_ids=user_ids,
                 )
             elif prev_level in ("yellow", "red") and curr_level == "green":
+                from backend.app.models.notification import NotificationLog
+                last_log = (
+                    await db.execute(
+                        select(NotificationLog.event_type)
+                        .where(
+                            NotificationLog.event_type.in_(["PERSONAL_AIR_ALERT_START", "PERSONAL_AIR_ALERT_END"]),
+                            NotificationLog.title.like(f"%— 📍 {loc_label}"),
+                        )
+                        .order_by(NotificationLog.created_at.desc(), NotificationLog.id.desc())
+                        .limit(1)
+                    )
+                ).scalar_one_or_none()
+                if last_log == "PERSONAL_AIR_ALERT_END":
+                    continue
                 await send_push_notification(
                     db=db,
                     title=f"🟢 Відбій тривоги — 📍 {loc_label}",
