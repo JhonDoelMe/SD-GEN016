@@ -81,6 +81,7 @@
     dismissOtaUpdateModal: () => window.dismissOtaUpdateModal?.(),
     downloadReportExcel: () => window.downloadReportExcel?.(),
     downloadReportPdf: () => window.downloadReportPdf?.(),
+    downloadFuelLedgerPdf: () => window.downloadFuelLedgerPdf?.(),
     cleanupShortRunsPrompt: () => window.cleanupShortRunsPrompt?.(),
     loadMeasurementTab: () => window.loadMeasurementTab?.(),
     loadNetworkOverview: (el) => window.loadNetworkOverview?.(el.dataset.cspArg === 'true'),

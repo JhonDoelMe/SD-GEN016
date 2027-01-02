@@ -1414,3 +1414,46 @@ window.downloadReportPdf = async function () {
   }
 };
 
+window.downloadFuelLedgerPdf = async function () {
+  const btn = document.getElementById('btnDownloadFuelLedgerPdf');
+  if (btn?.disabled) return;
+
+  const startInput = document.getElementById('repStartDate')?.value;
+  const endInput = document.getElementById('repEndDate')?.value;
+  const perPage = document.getElementById('ledgerPerPageTwo')?.checked === false ? 1 : 2;
+  const grayscale = Boolean(document.getElementById('ledgerGrayscale')?.checked);
+  const includeWithoutPhoto = !Boolean(document.getElementById('ledgerOnlyWithPhoto')?.checked);
+
+  const params = [
+    `per_page=${perPage}`,
+    `grayscale=${grayscale}`,
+    `include_without_photo=${includeWithoutPhoto}`,
+  ];
+  if (currentFacilityId) params.push(`facility_id=${encodeURIComponent(currentFacilityId)}`);
+  if (startInput) params.push(`start_date=${encodeURIComponent(startInput)}`);
+  if (endInput) params.push(`end_date=${encodeURIComponent(endInput)}`);
+
+  const url = `/api/v1/reports/export-fuel-ledger-pdf?${params.join('&')}`;
+  if (btn) btn.disabled = true;
+
+  try {
+    showToast('Формування Журналу чеків (A4 Альбом PDF)...', 'info');
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const dl = await window.downloadAuthorizedFile({
+      url,
+      fallbackFilename: `Fuel_Receipts_Ledger_${dateStr}.pdf`,
+      mimeType: 'application/pdf',
+      defaultErrorMessage: 'Помилка сервера при створенні Журналу чеків',
+    });
+    window.showDownloadResultToast(
+      dl,
+      'Журнал приходів палива з чеками (.pdf) завантажено!',
+      'Журнал чеків'
+    );
+  } catch (err) {
+    showToast(err.message || 'Помилка завантаження Журналу чеків', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+

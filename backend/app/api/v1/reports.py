@@ -1,6 +1,6 @@
 import datetime
 from typing import Any, Dict, Optional
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +21,7 @@ from backend.app.services.report_service import (
     validate_report_date_range,
 )
 from backend.app.services.pdf_report_service import generate_signed_pdf_report
+from backend.app.services.fuel_ledger_pdf_service import generate_fuel_receipt_ledger_pdf
 from backend.app.services.pdf_signing_service import serialize_issued_report, verify_pdf_file
 
 router = APIRouter(prefix="/reports", tags=["Звітність"])
@@ -130,6 +131,52 @@ async def export_pdf_report(
     date_str = now_facility().strftime("%Y%m%d_%H%M%S")
     filename = f"ServiceDesk_Report_{date_str}.pdf"
 
+    return Response(
+        content=signed.pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Report-UID": signed.report_uid,
+            "X-Report-SHA256": signed.sha256_hash,
+            "X-Report-Signed": "pades" if signed.signed_pades else "sha256-only",
+        }
+    )
+
+
+@router.get("/export-fuel-ledger-pdf")
+async def export_fuel_ledger_pdf(
+    facility_id: Optional[int] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    per_page: int = Query(2, ge=1, le=2),
+    grayscale: bool = False,
+    include_without_photo: bool = True,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("reports:export")),
+):
+    """Експорт Журналу приходів палива (касова книга) з фото чеків у форматі PDF (A4 Альбом)."""
+    eff_facility_id = verify_facility_access(current_user, facility_id)
+    start_dt = parse_report_dt(start_date, is_end=False)
+    end_dt = parse_report_dt(end_date, is_end=True)
+    validate_report_date_range(start_dt, end_dt)
+
+    issued_by = f"{current_user.full_name} ({current_user.login})" if current_user.full_name else current_user.login
+    try:
+        signed = await generate_fuel_receipt_ledger_pdf(
+            db=db,
+            facility_id=eff_facility_id,
+            start_date=start_dt,
+            end_date=end_dt,
+            issued_by=issued_by,
+            per_page=per_page,
+            grayscale=bool(grayscale),
+            include_without_photo=bool(include_without_photo),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    date_str = now_facility().strftime("%Y%m%d_%H%M%S")
+    filename = f"Fuel_Receipts_Ledger_{date_str}.pdf"
     return Response(
         content=signed.pdf_bytes,
         media_type="application/pdf",

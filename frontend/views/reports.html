@@ -2,10 +2,26 @@
       <div class="panel">
         <div class="panel-header">
           <h3>Експлуатаційна звітність</h3>
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
             <button type="button" class="btn-toolbar btn-toolbar-green-solid" data-csp-click="downloadReportExcel">Експорт в Excel (.xlsx)</button>
             <button type="button" class="btn-toolbar btn-toolbar-danger-solid" data-csp-click="downloadReportPdf">Експорт в PDF (.pdf)</button>
+            <button type="button" id="btnDownloadFuelLedgerPdf" class="btn-toolbar btn-toolbar-primary" data-csp-click="downloadFuelLedgerPdf" title="Касова книга: фото чеків + реєстр приходів (A4 Альбом, PAdES)">Журнал чеків (PDF)</button>
           </div>
+        </div>
+        <div role="group" aria-label="Параметри журналу чеків (PDF)" style="display: flex; gap: 0.65rem 1.15rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; padding: 0.55rem 0.85rem; border-radius: 0.5rem; background: var(--bg-secondary, rgba(148, 163, 184, 0.08)); border: 1px solid var(--border-color); font-size: 0.83rem; color: var(--text-muted);">
+          <span style="font-weight: 600; color: var(--text-primary);">Журнал чеків:</span>
+          <label for="ledgerPerPageTwo" style="display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; min-height: 28px;">
+            <input type="checkbox" id="ledgerPerPageTwo" checked>
+            <span>2 чеки на аркуш</span>
+          </label>
+          <label for="ledgerGrayscale" style="display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; min-height: 28px;">
+            <input type="checkbox" id="ledgerGrayscale">
+            <span>Ч/Б режим (друк)</span>
+          </label>
+          <label for="ledgerOnlyWithPhoto" style="display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; min-height: 28px;">
+            <input type="checkbox" id="ledgerOnlyWithPhoto">
+            <span>Тільки з фото</span>
+          </label>
         </div>
 
         <!-- Quick Period Presets -->
