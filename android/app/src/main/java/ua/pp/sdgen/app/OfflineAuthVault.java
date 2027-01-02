@@ -70,11 +70,11 @@ public final class OfflineAuthVault {
                 editor.putBoolean(PREF_AUTH_NOTIFIED, false);
             }
         }
-        editor.apply();
+        editor.commit();
     }
 
     public static synchronized void clearAuthToken(Context ctx) {
-        prefs(ctx).edit().remove(PREF_TOKEN_ENC).apply();
+        prefs(ctx).edit().remove(PREF_TOKEN_ENC).commit();
     }
 
     public static synchronized void clearAll(Context ctx) {
@@ -82,7 +82,7 @@ public final class OfflineAuthVault {
             .remove(PREF_TOKEN_ENC)
             .remove(PREF_USER_SCOPE)
             .remove(PREF_AUTH_NOTIFIED)
-            .apply();
+            .commit();
     }
 
     public static synchronized String getAuthToken(Context ctx) {

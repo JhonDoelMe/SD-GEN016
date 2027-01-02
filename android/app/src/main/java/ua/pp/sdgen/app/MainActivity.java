@@ -176,6 +176,14 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (intent != null && intent.getData() != null) {
+            String scheme = intent.getData().getScheme();
+            if (scheme != null && !"sdgen016".equalsIgnoreCase(scheme)
+                && !"https".equalsIgnoreCase(scheme)
+                && !"ua.pp.sdgen.app".equalsIgnoreCase(scheme)) {
+                return;
+            }
+        }
         setIntent(intent);
         notifyWebViewResume("intent");
     }

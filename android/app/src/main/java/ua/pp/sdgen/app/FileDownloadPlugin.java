@@ -38,8 +38,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
 import java.net.URL;
 import java.util.Locale;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -57,12 +59,25 @@ public class FileDownloadPlugin extends Plugin {
     private static final int CONNECT_TIMEOUT_MS = 15000;
     private static final int READ_TIMEOUT_MS = 60000;
     private static final long MAX_CACHE_AGE_MS = 24L * 60L * 60L * 1000L;
+    private static final long MAX_DOWNLOAD_BYTES = 50L * 1024L * 1024L;
+    private static final int MAX_BASE64_CHARS = 45 * 1024 * 1024;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private volatile String pendingCacheFilePath = null;
-    private volatile String pendingSafeFileName = null;
-    private volatile String pendingMimeType = null;
-    private volatile boolean pendingOpenAfterSave = true;
+    private final ConcurrentHashMap<String, PendingSave> pendingSaves = new ConcurrentHashMap<>();
+
+    private static final class PendingSave {
+        final String cacheFilePath;
+        final String safeFileName;
+        final String mimeType;
+        final boolean openAfterSave;
+
+        PendingSave(String cacheFilePath, String safeFileName, String mimeType, boolean openAfterSave) {
+            this.cacheFilePath = cacheFilePath;
+            this.safeFileName = safeFileName;
+            this.mimeType = mimeType;
+            this.openAfterSave = openAfterSave;
+        }
+    }
 
     @PluginMethod
     public void saveAndOpen(PluginCall call) {
@@ -139,10 +154,8 @@ public class FileDownloadPlugin extends Plugin {
                 if (!savedToDownloads) {
                     Activity activity = getActivity();
                     if (activity != null) {
-                        pendingCacheFilePath = cacheFile.getAbsolutePath();
-                        pendingSafeFileName = safeFileName;
-                        pendingMimeType = mimeType;
-                        pendingOpenAfterSave = openAfterSave;
+                        String cbId = call.getCallbackId();
+                        pendingSaves.put(cbId, new PendingSave(cacheFile.getAbsolutePath(), safeFileName, mimeType, openAfterSave));
 
                         Intent createDocIntent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                         createDocIntent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -153,6 +166,7 @@ public class FileDownloadPlugin extends Plugin {
                             try {
                                 startActivityForResult(call, createDocIntent, "handleCreateDocumentResult");
                             } catch (Exception ex) {
+                                pendingSaves.remove(cbId);
                                 call.reject("Не вдалося зберегти файл у Завантаження: " + ex.getMessage(), ex);
                             }
                         });
@@ -203,11 +217,11 @@ public class FileDownloadPlugin extends Plugin {
         if (call == null) {
             return;
         }
-        final String cachePath = pendingCacheFilePath;
-        final String safeFileName = pendingSafeFileName != null ? pendingSafeFileName : "sdgen_report.bin";
-        final String mimeType = pendingMimeType != null ? pendingMimeType : "application/octet-stream";
-        final boolean openAfterSave = pendingOpenAfterSave;
-        pendingCacheFilePath = null;
+        PendingSave ps = pendingSaves.remove(call.getCallbackId());
+        final String cachePath = ps != null ? ps.cacheFilePath : null;
+        final String safeFileName = (ps != null && ps.safeFileName != null) ? ps.safeFileName : "sdgen_report.bin";
+        final String mimeType = (ps != null && ps.mimeType != null) ? ps.mimeType : "application/octet-stream";
+        final boolean openAfterSave = ps == null || ps.openAfterSave;
 
         if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
             resolveResult(call, safeFileName, false, "", null, false, false, true, "Збереження скасовано користувачем");
@@ -334,7 +348,13 @@ public class FileDownloadPlugin extends Plugin {
         if (commaIdx >= 0 && base64Input.substring(0, Math.min(commaIdx, 256)).contains("base64")) {
             payload = base64Input.substring(commaIdx + 1);
         }
+        if (payload.length() > MAX_BASE64_CHARS) {
+            throw new IOException("Розмір файлу перевищує допустимий ліміт.");
+        }
         byte[] decoded = Base64.decode(payload, Base64.DEFAULT);
+        if (decoded.length > MAX_DOWNLOAD_BYTES) {
+            throw new IOException("Розмір файлу перевищує допустимий ліміт (50 МБ).");
+        }
         try (FileOutputStream fos = new FileOutputStream(destFile)) {
             fos.write(decoded);
             fos.flush();
@@ -347,15 +367,30 @@ public class FileDownloadPlugin extends Plugin {
         }
         URL parsed = new URL(downloadUrl);
         String host = parsed.getHost() != null ? parsed.getHost().trim().toLowerCase(Locale.ROOT) : "";
-        if (host.isEmpty() || "localhost".equals(host) || host.startsWith("127.") || "169.254.169.254".equals(host)) {
+        if (host.isEmpty() || "localhost".equals(host) || "0.0.0.0".equals(host) || "::1".equals(host)
+            || host.startsWith("127.") || "169.254.169.254".equals(host)) {
             throw new IOException("Неприпустимий хост для завантаження файлу.");
+        }
+        // Resolve DNS and reject loopback/private/link-local/ULA addresses (TZ14 K-1)
+        InetAddress[] addrs = InetAddress.getAllByName(host);
+        if (addrs == null || addrs.length == 0) {
+            throw new IOException("Не вдалося визначити IP-адресу сервера.");
+        }
+        for (InetAddress addr : addrs) {
+            byte[] raw = addr.getAddress();
+            boolean isIpv6Ula = (raw != null && raw.length == 16 && (raw[0] & 0xFE) == 0xFC);
+            if (addr.isAnyLocalAddress() || addr.isLoopbackAddress() || addr.isLinkLocalAddress()
+                || addr.isSiteLocalAddress() || addr.isMulticastAddress() || isIpv6Ula) {
+                throw new IOException("Завантаження з локальних або приватних мереж заборонено.");
+            }
         }
 
         HttpURLConnection conn = (HttpURLConnection) parsed.openConnection();
         conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
         conn.setReadTimeout(READ_TIMEOUT_MS);
         conn.setInstanceFollowRedirects(false);
-        if (authHeader != null && !authHeader.isEmpty()) {
+        // Forward authHeader ONLY to the configured API origin (TZ14 K-1)
+        if (authHeader != null && !authHeader.isEmpty() && isSameApiOrigin(parsed)) {
             conn.setRequestProperty("Authorization", authHeader);
         }
 
@@ -364,6 +399,7 @@ public class FileDownloadPlugin extends Plugin {
             if (code < 200 || code >= 300) {
                 throw new IOException("Сервер повернув HTTP " + code);
             }
+            long totalRead = 0L;
             try (
                 InputStream in = new BufferedInputStream(conn.getInputStream());
                 FileOutputStream out = new FileOutputStream(destFile)
@@ -371,12 +407,36 @@ public class FileDownloadPlugin extends Plugin {
                 byte[] buf = new byte[16384];
                 int read;
                 while ((read = in.read(buf)) != -1) {
+                    totalRead += read;
+                    if (totalRead > MAX_DOWNLOAD_BYTES) {
+                        throw new IOException("Розмір файлу перевищує допустимий ліміт (50 МБ).");
+                    }
                     out.write(buf, 0, read);
                 }
                 out.flush();
+            } catch (IOException ioEx) {
+                //noinspection ResultOfMethodCallIgnored
+                destFile.delete();
+                throw ioEx;
             }
         } finally {
             conn.disconnect();
+        }
+    }
+
+    private boolean isSameApiOrigin(URL target) {
+        try {
+            String apiBase = OfflineAuthVault.getApiBaseUrl(getContext());
+            URL apiUrl = new URL(apiBase);
+            String targetHost = target.getHost().trim().toLowerCase(Locale.ROOT);
+            String apiHost = apiUrl.getHost().trim().toLowerCase(Locale.ROOT);
+            int targetPort = target.getPort() != -1 ? target.getPort() : target.getDefaultPort();
+            int apiPort = apiUrl.getPort() != -1 ? apiUrl.getPort() : apiUrl.getDefaultPort();
+            return "https".equalsIgnoreCase(target.getProtocol())
+                && targetHost.equals(apiHost)
+                && targetPort == apiPort;
+        } catch (Exception e) {
+            return false;
         }
     }
 
