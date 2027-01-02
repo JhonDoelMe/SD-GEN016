@@ -9,13 +9,17 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import io
 import json
 import logging
 import os
 import re
+import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -276,18 +280,26 @@ def apply_server_update_zip(
 
     if expected_sha256:
         actual_sha = hashlib.sha256(zip_bytes).hexdigest().lower()
-        if actual_sha != expected_sha256.strip().lower():
+        if not hmac.compare_digest(actual_sha, expected_sha256.strip().lower()):
             raise ValueError("SHA-256 контрольна сума архіву не збігається!")
 
     from backend.app.config import settings
-    effective_pub = (public_key_b64 if public_key_b64 is not None else settings.OTA_ED25519_PUBLIC_KEY).strip()
-    if effective_pub or settings.OTA_REQUIRE_SIGNATURE:
+    configured_pub = (settings.OTA_ED25519_PUBLIC_KEY or "").strip()
+    caller_pub = (public_key_b64 or "").strip()
+    # Never allow caller-supplied key to override a configured/pinned OTA_ED25519_PUBLIC_KEY (TZ12 K-1)
+    effective_pub = configured_pub if configured_pub else caller_pub
+    require_sig = bool(settings.OTA_REQUIRE_SIGNATURE or settings.is_production or effective_pub)
+    if require_sig:
         verify_ota_ed25519_signature(zip_bytes, signature_ed25519, effective_pub)
 
     req_file = base / "backend" / "requirements.txt"
     old_req_sha = hashlib.sha256(req_file.read_bytes()).hexdigest() if req_file.is_file() else ""
 
     with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
+        corrupt_entry = zf.testzip()
+        if corrupt_entry:
+            raise ValueError(f"Пошкоджений ZIP-архів оновлення (CRC помилка: {corrupt_entry}).")
+
         infos = [i for i in zf.infolist() if not i.is_dir()]
         if len(infos) > MAX_ZIP_FILES:
             raise ValueError(f"Занадто багато файлів в архіві ({len(infos)} > {MAX_ZIP_FILES})")
@@ -296,8 +308,10 @@ def apply_server_update_zip(
             raise ValueError("Перевищено ліміт розпакованого розміру архіву (150 МБ)")
 
         raw_names = [i.filename.replace("\\", "/") for i in infos]
-        for rn in raw_names:
-            if rn.startswith("/") or ".." in rn.split("/"):
+        for info, rn in zip(infos, raw_names):
+            if stat.S_ISLNK((info.external_attr >> 16) & 0o170000):
+                raise ValueError(f"Виявлено заборонене символьне посилання в архіві: {rn}")
+            if rn.startswith("/") or ":" in rn or ".." in rn.split("/"):
                 raise ValueError(f"Виявлено небезпечний шлях в архіві: {rn}")
 
         prefix = _strip_common_root_prefix(raw_names)
@@ -306,6 +320,8 @@ def apply_server_update_zip(
         for info, rn in zip(infos, raw_names):
             rel = rn[len(prefix):] if prefix and rn.startswith(prefix) else rn
             rel = rel.lstrip("/")
+            if rel in rel_set:
+                raise ValueError(f"Виявлено дублікат файлу в архіві оновлення: {rel}")
             rel_set.add(rel)
             if is_allowed_update_path(rel):
                 mapped.append((info, rel))
@@ -313,43 +329,84 @@ def apply_server_update_zip(
         if "backend/app/main.py" not in rel_set or "version.json" not in rel_set:
             raise ValueError("Архів не є коректним пакетом SD-GEN016 (відсутні backend/app/main.py або version.json).")
 
+        # Downgrade protection BEFORE modifying live files (TZ12 K-2)
+        ver_info = next((info for info, rel in mapped if rel == "version.json"), None)
+        if ver_info is not None:
+            try:
+                cand_ver_data = json.loads(zf.read(ver_info.filename).decode("utf-8"))
+                cand_ver = str(cand_ver_data.get("versionName") or "0.0.0")
+                cand_build = int(cand_ver_data.get("versionCode") or 0)
+            except Exception as exc:
+                raise ValueError(f"Некоректний version.json в архіві оновлення: {exc}") from exc
+            if (prev_build > 0 and cand_build > 0 and cand_build < prev_build) or (
+                _parse_semver(cand_ver) < _parse_semver(prev_ver)
+            ):
+                raise ValueError(
+                    f"Заборонено downgrade серверного пакета ({prev_ver} build {prev_build} -> {cand_ver} build {cand_build})."
+                )
+
         backup_file = _create_pre_update_backup(base)
 
+        # Backup existing code files so partial failures roll back cleanly (TZ12 K-2)
+        code_backup_dir = Path(tempfile.mkdtemp(prefix="sdgen_code_rb_"))
+        overwritten_files: list[Tuple[Path, Path]] = []
+        created_files: list[Path] = []
         updated_count = 0
-        for info, rel in mapped:
-            target = (base / rel).resolve()
-            if not target.is_relative_to(base.resolve()):
-                raise ValueError(f"Спроба виходу за межі каталогу: {rel}")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(zf.read(info.filename))
-            updated_count += 1
+        try:
+            for idx, (info, rel) in enumerate(mapped):
+                target = (base / rel).resolve()
+                if not target.is_relative_to(base.resolve()):
+                    raise ValueError(f"Спроба виходу за межі каталогу: {rel}")
+                if target.exists() and target.is_file():
+                    rb_copy = code_backup_dir / f"{idx}.bak"
+                    shutil.copy2(target, rb_copy)
+                    overwritten_files.append((rb_copy, target))
+                else:
+                    created_files.append(target)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(zf.read(info.filename))
+                updated_count += 1
 
-    new_ver, new_build = read_current_version(base)
-    new_req_sha = hashlib.sha256(req_file.read_bytes()).hexdigest() if req_file.is_file() else ""
+            new_ver, new_build = read_current_version(base)
+            new_req_sha = hashlib.sha256(req_file.read_bytes()).hexdigest() if req_file.is_file() else ""
 
-    deps_updated = False
-    if install_deps and new_req_sha and new_req_sha != old_req_sha:
-        subprocess.run(
-            [sys.executable, "-m", "pip", "install", "-r", str(req_file)],
-            cwd=str(base),
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=300,
-        )
-        deps_updated = True
+            deps_updated = False
+            if install_deps and new_req_sha and new_req_sha != old_req_sha:
+                subprocess.run(
+                    [sys.executable, "-m", "pip", "install", "-r", str(req_file)],
+                    cwd=str(base),
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=300,
+                )
+                deps_updated = True
 
-    migrations_applied = False
-    if run_migrations:
-        subprocess.run(
-            [sys.executable, "-m", "alembic", "upgrade", "head"],
-            cwd=str(base),
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-        migrations_applied = True
+            migrations_applied = False
+            if run_migrations:
+                subprocess.run(
+                    [sys.executable, "-m", "alembic", "upgrade", "head"],
+                    cwd=str(base),
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                )
+                migrations_applied = True
+        except Exception:
+            for rb_copy, target in overwritten_files:
+                try:
+                    shutil.copy2(rb_copy, target)
+                except Exception as rb_err:
+                    logger.error("Failed to rollback file %s: %s", target, rb_err)
+            for cf in created_files:
+                try:
+                    cf.unlink(missing_ok=True)
+                except Exception as rb_err:
+                    logger.error("Failed to remove newly created file %s: %s", cf, rb_err)
+            raise
+        finally:
+            shutil.rmtree(code_backup_dir, ignore_errors=True)
 
     restart_triggered = False
     tmp_dir = base / "tmp"

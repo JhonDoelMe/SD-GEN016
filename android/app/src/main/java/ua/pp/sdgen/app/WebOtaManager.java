@@ -129,8 +129,8 @@ public final class WebOtaManager {
                 rollbackToConfirmedLocked(ctx, prefs, capPrefs);
                 return false;
             }
-            prefs.edit().putInt(KEY_PENDING_ATTEMPTS, attempts + 1).apply();
-            capPrefs.edit().putString(CAP_SERVER_PATH, pendingDir.getAbsolutePath()).apply();
+            prefs.edit().putInt(KEY_PENDING_ATTEMPTS, attempts + 1).commit();
+            capPrefs.edit().putString(CAP_SERVER_PATH, pendingDir.getAbsolutePath()).commit();
             return true;
         }
 
@@ -220,7 +220,7 @@ public final class WebOtaManager {
                     .remove(KEY_PENDING_BUILD)
                     .remove(KEY_PENDING_VERSION)
                     .putInt(KEY_PENDING_ATTEMPTS, 0)
-                    .apply();
+                    .commit();
                 pruneInactiveBundleDirs(ctx, pendingDir.getAbsolutePath(), null);
             }
         }
@@ -241,16 +241,29 @@ public final class WebOtaManager {
 
         File tmpDir = new File(root, "bundle-" + webBuild + ".tmp-" + System.currentTimeMillis());
         File finalDir = new File(root, "bundle-" + webBuild);
+        File backupDir = new File(root, "bundle-" + webBuild + ".bak-" + System.currentTimeMillis());
+        boolean backedUpExisting = false;
         try {
             unzipSafe(zipFile, tmpDir);
             if (!isBundleDirValid(tmpDir)) {
                 throw new IOException("Розпакований Web-бандл не містить index.html або frontend/js/ota-updater.js.");
             }
             if (finalDir.exists()) {
-                deleteRecursively(finalDir);
+                if (!finalDir.renameTo(backupDir)) {
+                    throw new IOException("Не вдалося зберегти резервну копію попередньої директорії Web-бандлу.");
+                }
+                backedUpExisting = true;
             }
             if (!tmpDir.renameTo(finalDir)) {
+                if (backedUpExisting && backupDir.exists()) {
+                    // Restore previous bundle dir if activation rename fails (TZ12 K-4)
+                    //noinspection ResultOfMethodCallIgnored
+                    backupDir.renameTo(finalDir);
+                }
                 throw new IOException("Не вдалося активувати директорію Web-бандлу.");
+            }
+            if (backedUpExisting) {
+                deleteRecursively(backupDir);
             }
 
             SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -264,8 +277,8 @@ public final class WebOtaManager {
                 .putString(KEY_ACTIVE_PATH, finalDir.getAbsolutePath())
                 .putLong(KEY_ACTIVE_BUILD, webBuild)
                 .putString(KEY_ACTIVE_VERSION, versionName != null ? versionName : "")
-                .apply();
-            capPrefs.edit().putString(CAP_SERVER_PATH, finalDir.getAbsolutePath()).apply();
+                .commit();
+            capPrefs.edit().putString(CAP_SERVER_PATH, finalDir.getAbsolutePath()).commit();
 
             String confirmedPath = prefs.getString(KEY_CONFIRMED_PATH, "");
             pruneInactiveBundleDirs(ctx, finalDir.getAbsolutePath(), confirmedPath);
@@ -356,7 +369,7 @@ public final class WebOtaManager {
                 .remove(KEY_PENDING_BUILD)
                 .remove(KEY_PENDING_VERSION)
                 .putInt(KEY_PENDING_ATTEMPTS, 0)
-                .apply();
+                .commit();
         } else {
             prefs.edit()
                 .remove(KEY_ACTIVE_PATH)
@@ -369,9 +382,9 @@ public final class WebOtaManager {
                 .remove(KEY_PENDING_BUILD)
                 .remove(KEY_PENDING_VERSION)
                 .putInt(KEY_PENDING_ATTEMPTS, 0)
-                .apply();
+                .commit();
         }
-        capPrefs.edit().putString(CAP_SERVER_PATH, fallbackPath).apply();
+        capPrefs.edit().putString(CAP_SERVER_PATH, fallbackPath).commit();
 
         if (failedPending != null && !failedPending.isEmpty() && !failedPending.equals(fallbackPath)) {
             deleteRecursively(new File(failedPending));
@@ -416,6 +429,7 @@ public final class WebOtaManager {
         long totalExtracted = 0L;
         int entryCount = 0;
         byte[] buffer = new byte[32 * 1024];
+        java.util.HashSet<String> seenNames = new java.util.HashSet<>();
 
         try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zipFile)))) {
             ZipEntry entry;
@@ -427,6 +441,13 @@ public final class WebOtaManager {
                 String name = entry.getName();
                 if (name == null || name.isEmpty()) {
                     continue;
+                }
+                String normalizedName = name.replace('\\', '/');
+                if (normalizedName.startsWith("/") || normalizedName.contains(":")) {
+                    throw new IOException("Виявлено небезпечний абсолютний або системний шлях у ZIP-архіві: " + name);
+                }
+                if (!entry.isDirectory() && !seenNames.add(normalizedName)) {
+                    throw new IOException("Виявлено дублікат файлу у ZIP-архіві: " + name);
                 }
                 File outFile = new File(targetDir, name);
                 String canonicalOut = outFile.getCanonicalPath();
